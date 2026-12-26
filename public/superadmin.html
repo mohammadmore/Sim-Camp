@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=20">
     <title>پنل سوپرادمین - سیمولیشن کمپ</title>
     <style>
         /* ---- Superadmin panel layout (page-local; shared tokens live in style.css) ---- */
@@ -142,7 +142,7 @@
         .t-img-thumb { width: 64px; height: 36px; border-radius: 6px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--surface-2); display: flex; align-items: center; justify-content: center; position: relative; font-size: 16px; }
         .t-img-thumb img { width: 100%; height: 100%; object-fit: cover; }
         .t-img-thumb .lucide { width: 16px; height: 16px; opacity: 0.5; }
-        .t-img-badge { position: absolute; bottom: 1px; right: 2px; font-size: 11px; line-height: 1.1; font-weight: 700; background: rgba(0,0,0,0.65); color: #fff; padding: 0 3px; border-radius: 3px; pointer-events: none; direction: ltr; }
+        .t-img-badge { position: absolute; bottom: 1px; right: 2px; font-size: 12px; line-height: 1.1; font-weight: 700; background: rgba(0,0,0,0.65); color: #fff; padding: 0 3px; border-radius: 3px; pointer-events: none; direction: ltr; }
         .t-react-box { margin-top: 10px; padding: 10px; border-radius: var(--radius-sm); border: 1px dashed var(--glass-border); }
         .t-react-box > span { font-size: 12px; line-height: 1.7; opacity: 0.9; font-weight: 600; }
         .t-react-box .img-row { margin-top: 6px; }
@@ -216,7 +216,7 @@
         window.onAuthExpired = function () {
             Auth.clear();
             if (typeof superadminLogout === 'function') superadminLogout();
-            alert('نشست سوپرادمین منقضی شده است. لطفاً دوباره وارد شوید.');
+            uiAlert('نشست سوپرادمین منقضی شده است. لطفاً دوباره وارد شوید.');
         };
     </script>
     <script>
@@ -286,18 +286,19 @@
 
     <img id="mainSystemLogo" src="" alt="Simulation Camp Logo" style="display: none; width: calc(60% + 60px); max-width: 460px; aspect-ratio: 12/5; object-fit: contain; margin-bottom: 20px; background: transparent; border: none; box-shadow: none;">
     <!-- Superadmin Login -->
-    <div id="loginSection" class="glass" style="padding: 30px; text-align: center;">
-        <h2>ورود سوپرادمین</h2>
+    <div id="loginSection" role="main" class="glass" style="padding: 30px; text-align: center;">
+        <h1 style="font-size: 24px;">ورود سوپرادمین</h1>
         <div id="saUserRow" style="display: none;"><input type="text" id="saUsername" placeholder="نام کاربری برگزارکننده" class="settings-input" dir="ltr" autocomplete="username"></div>
         <input type="password" id="saPassword" placeholder="رمز عبور" class="settings-input" onkeydown="if(event.key === 'Enter') superadminLogin()">
+        <div id="saCodeRow" style="display: none;"><input type="text" id="saCode" placeholder="کد ۶ رقمی برنامه احراز هویت" class="settings-input" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" onkeydown="if(event.key === 'Enter') superadminLogin()"></div>
         <button type="button" onclick="superadminLogin()" class="login-btn btn-primary" title="ورود به پنل مدیریت">ورود</button>
         <p id="saErrorMsg" style="color: var(--error-color); display: none;"></p>
         <button type="button" onclick="SAF.toggleOrgLogin()" class="org-login-link">ورود به‌عنوان برگزارکننده</button>
     </div>
 
     <!-- Superadmin Dashboard -->
-    <div id="dashboardSection" style="display: none; width: 90%; max-width: 1000px; text-align: center;">
-        <h2 style="margin-top: 0; margin-bottom: 25px; font-size: 28px;">داشبورد سوپرادمین</h2>
+    <div id="dashboardSection" role="main" style="display: none; width: 90%; max-width: 1000px; text-align: center;">
+        <h1 style="margin-top: 0; margin-bottom: 25px; font-size: 28px;">داشبورد سوپرادمین</h1>
         
         <div class="action-buttons-container">
             <button type="button" onclick="openSetupMode(null)" class="main-action-btn btn-primary" title="ایجاد رویداد جدید به صورت دستی">
@@ -307,32 +308,29 @@
                 <i data-lucide="file-spreadsheet"></i> <span class="btn-text">ورود اکسل</span>
             </button>
 
-            <button type="button" onclick="SAF.openLeagues()" class="main-action-btn super-only" title="جدول چند مسابقه (لیگ)">
+            <button type="button" onclick="SAF.openLeagues()" class="main-action-btn quiet super-only" title="جدول چند مسابقه (لیگ)">
                 <i data-lucide="trophy"></i> <span class="btn-text">لیگ‌ها</span>
             </button>
-            <button type="button" onclick="SAF.openOrganizers()" class="main-action-btn super-only" title="حساب برگزارکننده‌ها">
+            <button type="button" onclick="SAF.openOrganizers()" class="main-action-btn quiet super-only" title="حساب برگزارکننده‌ها">
                 <i data-lucide="building-2"></i> <span class="btn-text">برگزارکننده‌ها</span>
             </button>
-            <button type="button" onclick="openGlobalSettings()" class="main-action-btn super-only" title="تنظیمات کلی سیستم و سوپرادمین">
+            <button type="button" onclick="openGlobalSettings()" class="main-action-btn quiet super-only" title="تنظیمات کلی سیستم و سوپرادمین">
                 <i data-lucide="settings"></i> <span class="btn-text">تنظیمات</span>
             </button>
-            <button type="button" onclick="openTrash()" class="main-action-btn" title="مسابقه‌های حذف‌شده (قابل بازگرداندن)">
+            <button type="button" onclick="openTrash()" class="main-action-btn quiet" title="مسابقه‌های حذف‌شده (قابل بازگرداندن)">
                 <i data-lucide="trash"></i> <span class="btn-text">سطل زباله</span> <span id="trashCountBadge" class="count-badge" style="display:none"></span>
             </button>
-            <button type="button" onclick="openBackupMenu()" class="main-action-btn" title="دانلود فایل پشتیبان یا بازیابی از آن">
+            <button type="button" onclick="openBackupMenu()" class="main-action-btn quiet" title="دانلود فایل پشتیبان یا بازیابی از آن">
                 <i data-lucide="hard-drive-download"></i> <span class="btn-text">پشتیبان‌گیری</span>
             </button>
             <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none" onchange="importBackupFile(this)">
-            <button type="button" onclick="SAF.changeOrgPassword()" class="main-action-btn org-only" style="display: none;" title="تغییر رمز عبور من">
+            <button type="button" onclick="SAF.changeOrgPassword()" class="main-action-btn quiet org-only" style="display: none;" title="تغییر رمز عبور من">
                 <i data-lucide="key-round"></i> <span class="btn-text">رمز من</span>
             </button>
-            <button type="button" id="cpanelPackageBtn" onclick="downloadCpanelPackage()" class="main-action-btn super-only" title="دانلود بسته آماده برای استقرار روی هاست سی‌پنل">
-                <i data-lucide="archive"></i> <span class="btn-text">بسته cPanel</span>
-            </button>
-            <button type="button" onclick="showSuperadminHelp()" class="main-action-btn" title="راهنما">
+            <button type="button" onclick="showSuperadminHelp()" class="main-action-btn quiet" title="راهنما">
                 <i data-lucide="circle-help"></i> <span class="btn-text">راهنما</span>
             </button>
-            <button type="button" onclick="superadminLogout()" class="main-action-btn btn-danger" title="خروج از حساب سوپرادمین">
+            <button type="button" onclick="superadminLogout()" class="main-action-btn quiet logout" title="خروج از حساب سوپرادمین">
                 <i data-lucide="log-out"></i> <span class="btn-text">خروج</span>
             </button>
         </div>
@@ -374,6 +372,7 @@
                 <input type="password" id="saNewPass2" class="settings-input" placeholder="تکرار رمز جدید" autocomplete="new-password">
                 <button type="submit" class="sa-save btn-primary">تغییر رمز</button>
             </form>
+            <div id="safTotp" class="sa-section"></div>
         </div>
     </div>
     
@@ -864,11 +863,11 @@
                             .then(res => res.json())
                             .then(resData => {
                                 if (resData.success) {
-                                    alert("مسابقه با موفقیت از اکسل ایجاد شد!" + (generatedOpPassword ? "\n\nرمز ورود اپراتور اصلی (نام کاربری admin): " + generatedOpPassword + "\nاین رمز را یادداشت کنید." : ""));
+                                    uiAlert("مسابقه با موفقیت از اکسل ایجاد شد!" + (generatedOpPassword ? "\n\nرمز ورود اپراتور اصلی (نام کاربری admin): " + generatedOpPassword + "\nاین رمز را یادداشت کنید." : ""));
                                     closeExcelGuide();
                                     loadCamps();
                                 } else {
-                                    alert("خطا در ایجاد مسابقه: " + (resData.message || resData.error));
+                                    uiAlert("خطا در ایجاد مسابقه: " + (resData.message || resData.error));
                                 }
                             });
                         }
@@ -878,7 +877,7 @@
                         errDiv.innerHTML = "<b>خطا در پردازش فایل:</b> " + esc(error);
                         errDiv.style.display = "block";
                     } else {
-                        alert("خطا در پردازش فایل اکسل: " + error);
+                        uiAlert("خطا در پردازش فایل اکسل: " + error);
                     }
                 }
                 event.target.value = "";
@@ -890,7 +889,7 @@
             fetch('/superadmin/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(SAF.loginBody(pass))
+                body: JSON.stringify(Object.assign(SAF.loginBody(pass), { code: toEnDigits(document.getElementById('saCode').value).trim() || undefined }))
             })
             .then(res => res.json())
             .then(data => {
@@ -898,15 +897,24 @@
                     Auth.set(data.token);
                     SAF.onLogin(data.role);
                     document.getElementById('saPassword').value = '';
+                    document.getElementById('saCode').value = '';
+                    document.getElementById('saCodeRow').style.display = 'none';
+                    document.getElementById('saErrorMsg').style.display = 'none';
                     hideModal('loginSection');
                     setTimeout(() => { showModal('dashboardSection', 'block'); }, 280);
                     loadCamps();
                     Help.once('superadmin', 'راهنمای پنل سوپرادمین', SUPERADMIN_HELP);
                 } else {
                     Auth.clear();
+                    document.getElementById('saCodeRow').style.display = data.needCode ? '' : 'none';
+                    document.getElementById('saCode').value = '';
+                    if (data.needCode) document.getElementById('saCode').focus();
                     document.getElementById('saErrorMsg').innerText = data.message || data.error;
                     document.getElementById('saErrorMsg').style.display = 'block';
                 }
+            }).catch(() => {
+                document.getElementById('saErrorMsg').innerText = 'خطا در برقراری ارتباط با سرور';
+                document.getElementById('saErrorMsg').style.display = 'block';
             });
         }
 
@@ -1154,11 +1162,11 @@
 
         function campById(id) { return allFetchedCamps.find(c => c.id === id) || {}; }
 
-        function duplicateCamp(id) {
+        async function duplicateCamp(id) {
             const src = campById(id);
-            const title = prompt('عنوان مسابقه جدید (تیم‌ها، مراحل و کاربران کپی می‌شوند؛ امتیازها خیر):', `${src.title || ''} (دوره جدید)`);
+            const title = await uiPrompt('عنوان مسابقه جدید (تیم‌ها، مراحل و کاربران کپی می‌شوند؛ امتیازها خیر):', `${src.title || ''} (دوره جدید)`);
             if (title === null) return;
-            const rawId = prompt('لینک اختصاصی مسابقه جدید (اختیاری؛ حروف انگلیسی، عدد، - و _). خالی بگذارید تا لینک تصادفی ساخته شود:', '');
+            const rawId = await uiPrompt('لینک اختصاصی مسابقه جدید (اختیاری؛ حروف انگلیسی، عدد، - و _). خالی بگذارید تا لینک تصادفی ساخته شود:', '');
             if (rawId === null) return;
             const customId = normalizeCustomId(rawId);
             if (customId && !CAMP_ID_RE.test(customId)) return window.showToast(CAMP_ID_HELP, 'error');
@@ -1169,10 +1177,10 @@
         }
 
         // Deleting moves the camp to the trash (restorable for 30 days); the live board and logins stop at once.
-        function deleteCamp(id) {
+        async function deleteCamp(id) {
             const camp = campById(id);
             const name = camp.title || 'بدون عنوان';
-            if (!confirm(`«${name}» به سطل زباله منتقل شود؟\n\nلینک‌های ورود و تابلوی زنده از کار می‌افتند. تا ۳۰ روز می‌توانید آن را از «سطل زباله» بازگردانید؛ بعد از آن برای همیشه پاک می‌شود.`)) return;
+            if (!await uiConfirm(`«${name}» به سطل زباله منتقل شود؟\n\nلینک‌های ورود و تابلوی زنده از کار می‌افتند. تا ۳۰ روز می‌توانید آن را از «سطل زباله» بازگردانید؛ بعد از آن برای همیشه پاک می‌شود.`)) return;
             fetch(`/superadmin/camps/${id}/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
                 .then(jsonOrThrow)
                 .then(() => {
@@ -1217,8 +1225,8 @@
                 .catch(e => window.showToast('بازگرداندن انجام نشد: ' + e.message, 'error'));
         }
 
-        function purgeCamp(id, title) {
-            const typed = prompt(`حذف دائمی «${title || id}»\n\nهمه تیم‌ها، امتیازها، کاربران و تاریخچه برای همیشه پاک می‌شود و قابل بازگشت نیست (مگر از فایل پشتیبان).\n\nبرای تأیید، کلمه «حذف» را بنویسید:`);
+        async function purgeCamp(id, title) {
+            const typed = await uiPrompt(`حذف دائمی «${title || id}»\n\nهمه تیم‌ها، امتیازها، کاربران و تاریخچه برای همیشه پاک می‌شود و قابل بازگشت نیست (مگر از فایل پشتیبان).\n\nبرای تأیید، کلمه «حذف» را بنویسید:`);
             if (typed === null) return;
             if (!I18N.typed(typed, 'حذف')) return window.showToast('تأیید نشد؛ مسابقه حذف نشد.', 'error');
             fetch(`/superadmin/camps/${encodeURIComponent(id)}/purge`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
@@ -1267,12 +1275,12 @@
             input.value = '';
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = () => {
+            reader.onload = async () => {
                 let backup;
                 try { backup = JSON.parse(reader.result); } catch (e) { return window.showToast('فایل انتخاب‌شده JSON معتبر نیست.', 'error'); }
                 if (!backup || backup.format !== 'sim-camp-backup') return window.showToast('این فایل، فایل پشتیبان سیم‌کمپ نیست.', 'error');
                 const n = Array.isArray(backup.camps) ? backup.camps.length : 0;
-                if (!confirm(`${fmtNum(n)} مسابقه از این فایل بازیابی شود؟`)) return;
+                if (!await uiConfirm(`${fmtNum(n)} مسابقه از این فایل بازیابی شود؟`)) return;
                 window.showToast('در حال بازیابی…', 'info');
                 fetch('/superadmin/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: reader.result })
                     .then(jsonOrThrow)
@@ -1314,12 +1322,6 @@
                 block('نتایج و تقدیرنامه (چاپ)', results, 'جدول نتایج و تقدیرنامه‌ها برای چاپ یا ذخیره PDF.') + SAF.linksExtra(id), { ok: false });
         }
 
-        function downloadCpanelPackage() {
-            fetch('cpanel_export.zip', { method: 'HEAD' }).then(r => {
-                if (r.ok) { window.location.href = 'cpanel_export.zip'; return; }
-                window.showToast('بسته cPanel هنوز ساخته نشده است. در سرور دستور «npm run build:cpanel» را اجرا کنید.', 'error');
-            }).catch(() => window.showToast('دریافت بسته انجام نشد.', 'error'));
-        }
 
         const SUPERADMIN_HELP = `
             <ul>
@@ -1355,8 +1357,8 @@
             if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
-        function backToDashboard(force) {
-            if (force !== true && !FormGuard.confirmDiscard('setup')) return;
+        async function backToDashboard(force) {
+            if (force !== true && !await FormGuard.confirmDiscard('setup')) return;
             FormGuard.reset('setup');
             const sm = document.getElementById('setupModal');
             if (sm) {
@@ -1518,16 +1520,12 @@
                         updatePreview();
 
                         c.teams.forEach(t => {
-        try {
-            console.log("t:", t);
-            addTeam(t.name, t.color, t.id, t.score, t.stageScores, t.scoreLogs, t.image || '', t.happyImage || '', t.sadImage || '', t.judgeStageScores || {});
-        } catch(e) {
-            console.error("ADDTEAM ERROR:", e);
-        }
-    });
+                            addTeam(t.name, t.color, t.id, t.score, t.stageScores, t.scoreLogs, t.image || '', t.happyImage || '', t.sadImage || '', t.judgeStageScores || {});
+                        });
                         c.stages.forEach(s => addStage(s.name, s.id, s.unit, s.timeOrder, s.multiplier));
                         if(c.users) c.users.forEach(u => addUser(u.firstName, u.lastName, u.username, '', u.role, u.profilePic, u.id, !!u.hasPassword));
                         SAF.onCampLoaded(c);
+                        takeSetupBase();
                         FormGuard.reset('setup');
                     }
                 });
@@ -1638,7 +1636,7 @@
                 if (clearBtn) clearBtn.style.display = 'inline-flex';
                 if (typeof showToast === 'function') showToast("عکس ۱۶:۹ با موفقیت تنظیم شد.", "success");
             } catch (err) {
-                alert("خطا در تنظیم تصویر: " + err.message);
+                uiAlert("خطا در تنظیم تصویر: " + err.message);
             } finally {
                 fileInput.value = '';
             }
@@ -1810,7 +1808,7 @@
                 if (clearBtn) clearBtn.style.display = 'inline-flex';
                 if (typeof showToast === 'function') showToast("عکس کاربر با موفقیت تنظیم شد.", "success");
             } catch (err) {
-                alert("خطا در تنظیم تصویر: " + err.message);
+                uiAlert("خطا در تنظیم تصویر: " + err.message);
             } finally {
                 fileInput.value = '';
             }
@@ -1975,17 +1973,14 @@
             return null;
         }
 
-        function createCamp() { console.log("createCamp clicked");
-            const campId = document.getElementById('editCampId').value;
+        // The camp form as the server gets it. Also taken when the form opens (setupBase), so only real changes are applied.
+        function collectSetup() {            const campId = document.getElementById('editCampId').value;
             const orgName = document.getElementById('orgName').value;
             const campTitle = document.getElementById('campTitle').value;
             const campType = document.getElementById('campType').value;
             const password = document.getElementById('opPassword').value;
             const logo = logoMode === 'url' ? document.getElementById('logoUrl').value : document.getElementById('logoBase64').value;
             
-            if(!orgName || (!password && !campId)) return alert("نام سازمان و رمز عبور الزامی است.");
-            if(!campTitle) return alert("عنوان مسابقه الزامی است.");
-
             const teamElements = document.querySelectorAll('#teamsList .dynamic-item');
             const teams = Array.from(teamElements).map(el => {
                 const nameInput = el.querySelector('.t-name') || el.querySelector('input');
@@ -1999,11 +1994,7 @@
                     color: colorBtn ? colorBtn.dataset.value : '#3b82f6', 
                     image: imageInput ? imageInput.value.trim() : '',
                     happyImage: happyImgInput ? happyImgInput.value.trim() : '',
-                    sadImage: sadImgInput ? sadImgInput.value.trim() : '',
-                    score: parseInt(el.dataset.score) || 0,
-                    stageScores: (el.dataset.stagescores && el.dataset.stagescores !== 'undefined') ? JSON.parse(el.dataset.stagescores) : {},
-                    judgeStageScores: (el.dataset.judgestagescores && el.dataset.judgestagescores !== 'undefined') ? JSON.parse(el.dataset.judgestagescores) : {},
-                    scoreLogs: (el.dataset.scorelogs && el.dataset.scorelogs !== 'undefined') ? JSON.parse(el.dataset.scorelogs) : []
+                    sadImage: sadImgInput ? sadImgInput.value.trim() : ''
                 };
             }).filter(t => t.name !== '');
 
@@ -2043,34 +2034,15 @@
                 };
             }).filter(u => u.username !== '' && (u.password !== '' || u.hasPassword));
 
-            if(teams.length < 2) return alert("حداقل ۲ تیم وارد کنید.");
-            if(stages.length < 1) return alert("حداقل ۱ مرحله وارد کنید.");
-
-            const validationError = validateData(teams, stages, users);
-            if (validationError) {
-                showFloatingError(validationError.message);
-                if (validationError.element) {
-                    setTimeout(() => validationError.element.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
-                }
-                return;
-            }
-
             const fieldJudgingMode = document.getElementById('fieldJudgingMode').value;
             const rawVals = document.getElementById('fieldJudgingValuesInput').value;
-            const fieldJudgingValues = rawVals.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x) && x > 0);
+            const fieldJudgingValues = numberList(rawVals).map(x => parseInt(x)).filter(x => !isNaN(x) && x > 0);
 
             const rawLadder = document.getElementById('tieredPointsLadder') ? document.getElementById('tieredPointsLadder').value : '500, 400, 300, 200, 100';
-            const cleanLadder = rawLadder.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x));
+            const cleanLadder = numberList(rawLadder).map(x => parseInt(x)).filter(x => !isNaN(x));
 
-            const customId = campId ? '' : normalizeCustomId(document.getElementById('customCampId').value);
-            if (customId && !CAMP_ID_RE.test(customId)) {
-                showFloatingError(CAMP_ID_HELP);
-                document.getElementById('customCampId').focus();
-                return;
-            }
-            const campData = { 
+            const campData = {
                 campId: campId || null,
-                customId: customId || undefined,
                 orgName: orgName, 
                 title: campTitle,
                 campType: campType,
@@ -2085,7 +2057,45 @@
                 positiveTags: currentPosTags,
                 negativeTags: currentNegTags
             };
-            Object.assign(campData, SAF.extraForSave());
+            return Object.assign(campData, SAF.extraForSave());
+        }
+
+        let setupBase = null;
+        function takeSetupBase() {
+            const { campId, password, notify, ownerId, ...base } = collectSetup();
+            setupBase = { base, notify: JSON.stringify(notify), ownerId };
+        }
+
+        function createCamp() {
+            const campData = collectSetup();
+            const { campId, teams, stages, users } = campData;
+            if(!campData.orgName || (!campData.password && !campId)) return uiAlert("نام سازمان و رمز عبور الزامی است.");
+            if(!campData.title) return uiAlert("عنوان مسابقه الزامی است.");
+            if(teams.length < 2) return uiAlert("حداقل ۲ تیم وارد کنید.");
+            if(stages.length < 1) return uiAlert("حداقل ۱ مرحله وارد کنید.");
+
+            const validationError = validateData(teams, stages, users);
+            if (validationError) {
+                showFloatingError(validationError.message);
+                if (validationError.element) {
+                    setTimeout(() => validationError.element.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+                }
+                return;
+            }
+
+            const customId = campId ? '' : normalizeCustomId(document.getElementById('customCampId').value);
+            if (customId && !CAMP_ID_RE.test(customId)) {
+                showFloatingError(CAMP_ID_HELP);
+                document.getElementById('customCampId').focus();
+                return;
+            }
+            if (customId) campData.customId = customId;
+            if (campId && setupBase) {
+                // Sections opened later (advanced settings) bring their own starting values.
+                campData.base = Object.assign({}, setupBase.base, SAF.advancedBase());
+                if (JSON.stringify(campData.notify) === setupBase.notify) delete campData.notify;
+                if (campData.ownerId === setupBase.ownerId) delete campData.ownerId;
+            }
 
             fetch('/setup', {
                 method: 'POST',
@@ -2107,6 +2117,7 @@
                     } else {
                         // New camp: keep the form open with the links, then allow editing it right away.
                         document.getElementById('editCampId').value = data.campId;
+                        takeSetupBase();
                         document.getElementById('setupFormTitle').innerText = 'ویرایش مسابقه';
                         showCampLinkMode(data.campId);
                         const link = `operator.html?id=${data.campId}`;

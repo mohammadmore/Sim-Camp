@@ -9,6 +9,8 @@
     let currentCamp = null;    // camp being edited (adminState) or null for a new one
     let pendingAdvanced = null; // settings from a template, used until the advanced section is opened
     let advRendered = false;
+    let advBase = {};           // the advanced section as it was opened
+    S.advancedBase = () => (advRendered ? advBase : {});
 
     const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then(jsonOrThrow);
     const get = url => fetch(url).then(jsonOrThrow);
@@ -22,6 +24,7 @@
         try { sessionStorage.setItem('sa_role', role); } catch (e) { /* ignore */ }
         applyRole();
         S.loadSettings();
+        S.renderTotp();
     };
     S.restore = function () {
         get('/superadmin/me').then(d => S.onLogin(d.role)).catch(() => { /* expired: handled by onAuthExpired */ });
@@ -29,7 +32,7 @@
     function applyRole() {
         document.querySelectorAll('.super-only').forEach(el => { el.style.display = isSuper() ? '' : 'none'; });
         document.querySelectorAll('.org-only').forEach(el => { el.style.display = isSuper() ? 'none' : ''; });
-        const h = document.querySelector('#dashboardSection > h2');
+        const h = document.querySelector('#dashboardSection > h1');
         if (h) h.textContent = isSuper() ? 'داشبورد سوپرادمین' : 'داشبورد برگزارکننده';
     }
     S.isSuper = isSuper;
@@ -78,6 +81,34 @@
         };
     }
 
+    // ---- Two-step sign-in ---------------------------------------------------------------------
+    S.renderTotp = function () {
+        const el = document.getElementById('safTotp');
+        if (!el || !isSuper()) return;
+        get('/superadmin/totp').then(({ enabled }) => {
+            el.innerHTML = `<h4><i data-lucide="shield-check"></i> ورود دومرحله‌ای سوپرادمین</h4>
+                <p class="manage-note">علاوه بر رمز، یک کد ۶ رقمی از برنامه‌ای مثل Google Authenticator هم لازم می‌شود. وضعیت: <b>${enabled ? 'روشن' : 'خاموش'}</b></p>
+                <div id="totpSetup"></div>
+                <button type="button" id="totpBtn" class="sa-save ${enabled ? 'btn-danger' : 'btn-primary'}">${enabled ? 'خاموش کردن' : 'روشن کردن'}</button>`;
+            if (typeof refreshIcons === 'function') refreshIcons();
+            el.querySelector('#totpBtn').onclick = async () => {
+                const password = await uiPrompt('رمز عبور فعلی:', '', { password: 'current' });
+                if (!password) return;
+                if (enabled) return post('/superadmin/totp', { op: 'disable', password }).then(() => { toast('ورود دومرحله‌ای خاموش شد.'); S.renderTotp(); }).catch(fail);
+                post('/superadmin/totp', { op: 'start', password }).then(r => {
+                    el.querySelector('#totpBtn').style.display = 'none';
+                    const box = el.querySelector('#totpSetup');
+                    box.innerHTML = `<p class="manage-note">این کد QR را با برنامه احراز هویت اسکن کنید (یا کلید را دستی وارد کنید)، سپس کد ۶ رقمی را بنویسید.</p>
+                        <div class="totp-qr">${qrSvg(r.url, 4)}</div><input type="text" readonly class="settings-input" dir="ltr" value="${esc(r.secret)}" onclick="this.select()" aria-label="کلید ورود دومرحله‌ای">
+                        <input type="text" id="totpCode" class="settings-input" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="کد ۶ رقمی برنامه احراز هویت">
+                        <button type="button" id="totpOk" class="sa-save btn-primary">تأیید و روشن کردن</button>`;
+                    box.querySelector('#totpOk').onclick = () => post('/superadmin/totp', { op: 'enable', password, code: toEnDigits(box.querySelector('#totpCode').value).trim() })
+                        .then(() => { toast('ورود دومرحله‌ای روشن شد.'); S.renderTotp(); }).catch(fail);
+                }).catch(fail);
+            };
+        }).catch(() => {});
+    };
+
     // ---- Organizers -------------------------------------------------------------------------
     S.openOrganizers = function () {
         get('/superadmin/organizers').then(d => {
@@ -98,7 +129,7 @@
                 m.querySelector('#orgId').value = o.id; m.querySelector('#orgName2').value = o.name; m.querySelector('#orgUser').value = o.username; m.querySelector('#orgDisabled').checked = o.disabled;
                 m.querySelector('.sa-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             });
-            m.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirm('این برگزارکننده حذف شود؟ مسابقه‌هایش برای سوپرادمین باقی می‌مانند.') && post('/superadmin/organizers', { op: 'delete', id: b.dataset.del }).then(S.openOrganizers).catch(fail));
+            m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => await uiConfirm('این برگزارکننده حذف شود؟ مسابقه‌هایش برای سوپرادمین باقی می‌مانند.') && post('/superadmin/organizers', { op: 'delete', id: b.dataset.del }).then(S.openOrganizers).catch(fail));
             m.querySelector('#orgSave').onclick = () => post('/superadmin/organizers', {
                 op: 'save', id: m.querySelector('#orgId').value || undefined, name: m.querySelector('#orgName2').value, username: m.querySelector('#orgUser').value,
                 password: m.querySelector('#orgPass').value, disabled: m.querySelector('#orgDisabled').checked
@@ -107,10 +138,10 @@
     };
 
     // Organizer's own password.
-    S.changeOrgPassword = function () {
-        const cur = prompt('رمز عبور فعلی:'); if (cur === null) return;
-        const p1 = prompt('رمز جدید (حداقل ۶ کاراکتر):'); if (!p1) return;
-        if (prompt('تکرار رمز جدید:') !== p1) return toast('تکرار رمز مطابقت ندارد.', 'error');
+    S.changeOrgPassword = async function () {
+        const cur = await uiPrompt('رمز عبور فعلی:', '', { password: 'current' }); if (cur === null) return;
+        const p1 = await uiNewPassword('رمز عبور جدید');
+        if (!p1) return;
         post('/superadmin/org_password', { currentPassword: cur, newPassword: p1 }).then(r => { Auth.set(r.token); toast('رمز عوض شد.'); }).catch(fail);
     };
 
@@ -137,7 +168,7 @@
                 leagues: [...m.querySelectorAll('.lg-item')].map(it => ({
                     id: it.dataset.id || undefined, name: it.querySelector('.lg-name').value.trim(),
                     campIds: [...it.querySelectorAll('.lg-camp:checked')].map(i => i.value), mode: it.querySelector('.lg-mode').value,
-                    rankPoints: toEnDigits(it.querySelector('.lg-points').value).split(/[,،\s]+/).map(x => parseInt(x, 10)).filter(x => !isNaN(x))
+                    rankPoints: numberList(it.querySelector('.lg-points').value).map(x => parseInt(x, 10)).filter(x => !isNaN(x))
                 })).filter(x => x.name)
             }).then(() => { toast('لیگ‌ها ذخیره شد.'); S.openLeagues(); }).catch(fail);
         }).catch(fail);
@@ -151,8 +182,8 @@
     S.cardExtras = camp => `<button type="button" onclick="SAF.saveAsTemplate(${jsArg(camp.id)}, ${jsArg(camp.title || '')})" title="ذخیره تنظیمات این مسابقه به‌عنوان قالب"><i data-lucide="layout-template"></i> قالب</button>`;
     S.ownerLabel = camp => (isSuper() && camp.owner ? `<div style="font-size: 12px; opacity: 0.75; margin-top: 4px;">برگزارکننده: ${esc(camp.owner)}</div>` : '');
 
-    S.saveAsTemplate = function (campId, title) {
-        const name = prompt('نام قالب (تیم‌ها، مراحل، برچسب‌ها و تنظیمات امکانات ذخیره می‌شود؛ امتیازها و کاربران نه):', title);
+    S.saveAsTemplate = async function (campId, title) {
+        const name = await uiPrompt('نام قالب (تیم‌ها، مراحل، برچسب‌ها و تنظیمات امکانات ذخیره می‌شود؛ امتیازها و کاربران نه):', title);
         if (!name) return;
         post('/superadmin/templates', { op: 'save', campId, name }).then(() => { toast('قالب ذخیره شد.'); S.loadSettings(); }).catch(fail);
     };
@@ -171,8 +202,8 @@
                 <div class="manage-row"><button type="button" onclick="SAF.clientKey(${jsArg(campId)}, 'create')">ساخت لینک تازه</button><button type="button" onclick="SAF.clientKey(${jsArg(campId)}, 'revoke')">باطل کردن لینک</button></div>
                 <div id="clientKeyOut" class="manage-note"></div></div></div>`;
     };
-    S.clientKey = function (campId, op) {
-        if (op === 'revoke' && !confirm('لینک گزارش فعلی باطل شود؟')) return;
+    S.clientKey = async function (campId, op) {
+        if (op === 'revoke' && !await uiConfirm('لینک گزارش فعلی باطل شود؟')) return;
         post(`/superadmin/camps/${encodeURIComponent(campId)}/client_key`, { op }).then(r => {
             const out = document.getElementById('clientKeyOut');
             if (op === 'revoke') { out.textContent = 'لینک گزارش باطل شد.'; return; }
@@ -232,10 +263,10 @@
         const apply = box.querySelector('#safApplyTpl');
         if (apply) apply.onclick = () => applyTemplate(box.querySelector('#safTemplate').value);
         const del = box.querySelector('#safDelTpl');
-        if (del) del.onclick = () => {
+        if (del) del.onclick = async () => {
             const t = templates.find(x => x.id === box.querySelector('#safTemplate').value);
             if (!t || t.builtin) return toast('یک قالب ذخیره‌شده را انتخاب کنید.', 'error');
-            if (confirm(`قالب «${t.name}» حذف شود؟`)) post('/superadmin/templates', { op: 'delete', id: t.id }).then(() => S.loadSettings().then(renderFormExtras)).catch(fail);
+            if (await uiConfirm(`قالب «${t.name}» حذف شود؟`)) post('/superadmin/templates', { op: 'delete', id: t.id }).then(() => S.loadSettings().then(renderFormExtras)).catch(fail);
         };
     }
     function channelRow(ch) {
@@ -267,6 +298,7 @@
             mode: currentCamp ? 'superadmin' : 'superadmin-new'
         });
         advRendered = true;
+        advBase = currentCamp && el._adv ? JSON.parse(JSON.stringify(AdvancedEditor.collect(el))) : {};
     }
 
     function applyTemplate(id) {

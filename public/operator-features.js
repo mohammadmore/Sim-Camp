@@ -110,8 +110,8 @@
     };
     O.takeScoreExtras = function () { const p = pending; pending = {}; return p; };
 
-    O.fileAppeal = function (teamId) {
-        const text = prompt(`متن اعتراض درباره «${teamName(teamId)}» (برای سرداور/اپراتور ارسال می‌شود):`);
+    O.fileAppeal = async function (teamId) {
+        const text = await uiPrompt(`متن اعتراض درباره «${teamName(teamId)}» (برای سرداور/اپراتور ارسال می‌شود):`);
         if (!text || !text.trim()) return;
         api('appeal', { teamId, stageId: O.state.activeStageId || null, text: text.trim() }).then(() => toast('اعتراض ثبت شد و روی تابلو «در حال بررسی» نمایش داده می‌شود.')).catch(fail);
     };
@@ -304,9 +304,9 @@
             .then(() => { toast('لحظه کلیدی ثبت شد.'); m.style.display = 'none'; }).catch(fail);
     };
 
-    TOOLS.freeze = function () {
+    TOOLS.freeze = async function () {
         const on = !O.state.frozen;
-        if (!confirm(on ? 'جدول مخفی شود؟\n\nتابلو و صفحه‌های عمومی امتیازها را در همین لحظه ثابت نشان می‌دهند و انیمیشن امتیازها پخش نمی‌شود. شما و داورها امتیاز واقعی را می‌بینید.' : 'جدول دوباره نمایش داده شود؟ همه امتیازهای ثبت‌شده روی تابلو ظاهر می‌شوند.')) return;
+        if (!await uiConfirm(on ? 'جدول مخفی شود؟\n\nتابلو و صفحه‌های عمومی امتیازها را در همین لحظه ثابت نشان می‌دهند و انیمیشن امتیازها پخش نمی‌شود. شما و داورها امتیاز واقعی را می‌بینید.' : 'جدول دوباره نمایش داده شود؟ همه امتیازهای ثبت‌شده روی تابلو ظاهر می‌شوند.')) return;
         api('live', { action: 'freeze', on }).then(() => toast(on ? 'جدول مخفی شد.' : 'جدول نمایش داده شد.')).catch(fail);
     };
 
@@ -410,8 +410,8 @@
                 ${r.revealed ? `<button type="button" data-r="${esc(r.id)}" data-op="hide">پنهان از تابلو</button>` : ''}
                 <button type="button" class="manage-danger" data-r="${esc(r.id)}" data-op="reset">از نو</button></div></section>`).join('')
             || '<p class="manage-note">هنوز دوری تعریف نشده است. از «مدیریت مسابقه ← تنظیمات پیشرفته ← دورهای تصمیم‌گیری» تعریف کنید.</p>');
-        m.querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
-            if (b.dataset.op === 'reset' && !confirm('انتخاب‌های این دور پاک شود؟ (اثرهای اعمال‌شده از «تاریخچه تغییرات» قابل برگرداندن است)')) return;
+        m.querySelectorAll('[data-op]').forEach(b => b.onclick = async () => {
+            if (b.dataset.op === 'reset' && !await uiConfirm('انتخاب‌های این دور پاک شود؟ (اثرهای اعمال‌شده از «تاریخچه تغییرات» قابل برگرداندن است)')) return;
             api('rounds', { roundId: b.dataset.r, op: b.dataset.op }).then(() => { toast('انجام شد.'); setTimeout(TOOLS.rounds, 400); }).catch(fail);
         });
     };
@@ -432,12 +432,12 @@
             m.querySelectorAll('[data-m]').forEach(btn => btn.onclick = () => api('bracket', { op: 'winner', matchId: btn.dataset.m, teamId: btn.dataset.t }).then(r => { O.state.bracket = r.bracket; draw(r.bracket); }).catch(fail));
         };
         draw(b);
-        m.querySelector('#brGen').onclick = () => {
-            if (b && !confirm('جدول فعلی پاک و جدول جدید ساخته شود؟')) return;
+        m.querySelector('#brGen').onclick = async () => {
+            if (b && !await uiConfirm('جدول فعلی پاک و جدول جدید ساخته شود؟')) return;
             api('bracket', { op: 'generate', size: parseInt(m.querySelector('#brSize').value, 10), title: m.querySelector('#brTitle').value }).then(r => { O.state.bracket = r.bracket; TOOLS.bracket(); }).catch(fail);
         };
         const clr = m.querySelector('#brClear');
-        if (clr) clr.onclick = () => confirm('جدول حذفی حذف شود؟') && api('bracket', { op: 'clear' }).then(() => { O.state.bracket = null; TOOLS.bracket(); }).catch(fail);
+        if (clr) clr.onclick = async () => await uiConfirm('جدول حذفی حذف شود؟') && api('bracket', { op: 'clear' }).then(() => { O.state.bracket = null; TOOLS.bracket(); }).catch(fail);
     };
 
     TOOLS.peer = function () {
@@ -486,8 +486,8 @@
         }).catch(e => { pane.innerHTML = `<p class="manage-note">${esc(e.message)}</p>`; });
     };
 
-    O.undo = function (auditId, label) {
-        if (!confirm(`«${label}» برگردانده شود؟`)) return;
+    O.undo = async function (auditId, label) {
+        if (!await uiConfirm(`«${label}» برگردانده شود؟`)) return;
         api('undo', { auditId }).then(() => { toast('تغییر برگردانده شد.'); if (typeof renderManageAudit === 'function') renderManageAudit(); }).catch(fail);
     };
 

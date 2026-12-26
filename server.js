@@ -1,16 +1,19 @@
 import express from 'express';
+import compression from 'compression';
 import path from 'path';
 import crypto from 'crypto';
+import zlib from 'zlib';
+import { promisify } from 'util';
 import { fileURLToPath } from 'url';
 
 import { store as rawStore, adapterName, ConflictError, ExistsError, NotFoundError } from './db/index.js';
-import { createCampRepo, TooLargeError, MEDIA_NAME_RE, MEDIA_TYPES, mediaNameFor } from './lib/campRepo.js';
+import { createCampRepo, TooLargeError, MEDIA_NAME_RE, MEDIA_TYPES, mediaNameFor, collectMediaNames, stableStringify } from './lib/campRepo.js';
 import { BACKUP_FORMAT, buildBackup, allCampIds } from './lib/backup.js';
 import { buildUndo, applyUndo, UNDO_KEEP } from './lib/undo.js';
 import {
     DEFAULT_POSITIVE_TAGS, DEFAULT_NEGATIVE_TAGS, DEFAULT_FIELD_JUDGING_VALUES, DEFAULT_LADDER, OVERRIDE_KEY,
     isValidId, isPlainObject, parseMaybeJson, isDnfValue, num, round2, parseLadder, normalizeTeam, recomputeTeamScore,
-    applyJudgesToStage, computeTieredResults, mergeTeams, publicUser, displayName, teamBudget
+    applyJudgesToStage, computeTieredResults, mergeTeams, publicUser, displayName, teamBudget, cleanStageScore, shortName, renameJudges
 } from './lib/campLogic.js';
 import {
     parseExtras, effectiveDisplay, effectiveFeatures, maskNotify, ensurePins, cleanMembers, cleanCriteria, cleanSchedule,
@@ -18,16 +21,19 @@ import {
     DISPLAY_KEYS, FEATURE_KEYS, DISPLAY_PRESETS, DEFAULT_SKILLS, DEFAULT_TAG_SKILLS, TAG_PACKS, BUILTIN_TEMPLATES
 } from './lib/features.js';
 import { notifyChannels, notifyHeading, standingsText } from './lib/notify.js';
+import { mergeForm } from './lib/merge.js';
 import { registerFeatureRoutes } from './routes/features.js';
 import {
-    hashPassword, isHashed, verifyPassword, randomPassword, randomSecret, createToken, verifyToken, createRateLimiter
+    hashPassword, isHashed, verifyPassword, randomPassword, randomSecret, createToken, verifyToken, createRateLimiter,
+    verifyDecoy, newTotpSecret, verifyTotp
 } from './lib/auth.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = parseInt(process.env.PORT, 10) || 3000;
-// Firestore rejects documents above 1 MiB; keep a safety margin.
+// A number, or a socket path from the host's app server.
+const PORT = /^\d+$/.test(process.env.PORT || '') ? parseInt(process.env.PORT, 10) : (process.env.PORT || 3000);
 // Scores and images are stored outside the camp document, so this is rarely reached.
-const MAX_CAMP_BYTES = adapterName === 'firebase' ? 950 * 1024 : 15 * 1024 * 1024;
+// (Also below MySQL's usual max_allowed_packet.)
+const MAX_CAMP_BYTES = 8 * 1024 * 1024;
 const ROLES = ['operator', 'head_referee', 'referee'];
 const AUDIT_LIMIT = 500;
 const MIN_PASSWORD = 6;
@@ -38,9 +44,15 @@ const envInt = (name, def) => { const v = parseInt(process.env[name], 10); retur
 const DB_TIMEOUT_MS = envInt('DB_TIMEOUT_MS', 10000);        // one database call
 const LOCK_WAIT_MS = envInt('LOCK_WAIT_MS', 20000);          // waiting for other writes to the same camp
 const LOCK_HOLD_MS = envInt('LOCK_HOLD_MS', 15000);          // one write operation
-const RATE_READ_PER_MIN = envInt('RATE_READ_PER_MIN', 3000); // per IP (a whole venue may share one IP)
+// Visitors share a limit per IP (a whole venue may have one); each signed-in user has their own,
+// so the audience's phones can never use up the referees' share.
+const RATE_READ_PER_MIN = envInt('RATE_READ_PER_MIN', 15000);
 const RATE_WRITE_PER_MIN = envInt('RATE_WRITE_PER_MIN', 1200);
-const SSE_MAX_PER_IP = envInt('SSE_MAX_PER_IP', 100);
+const RATE_USER_PER_MIN = envInt('RATE_USER_PER_MIN', 600);
+const SSE_MAX_PER_IP = envInt('SSE_MAX_PER_IP', 300);
+const LIVE_STREAM = process.env.LIVE_STREAM !== '0';         // 0: boards poll instead (hosts that limit long connections)
+const BROADCAST_MS = envInt('BROADCAST_MS', 250);            // at most one board update per camp in this time
+const SSE_MAX_BACKLOG = 4 * 1024 * 1024;                     // a board that cannot keep up reconnects
 const SSE_MAX_TOTAL = envInt('SSE_MAX_TOTAL', 3000);
 const BODY_LIMIT_SMALL = process.env.BODY_LIMIT_SMALL || '256kb';
 const BODY_LIMIT_LARGE = process.env.BODY_LIMIT_LARGE || '10mb';
@@ -66,17 +78,43 @@ const { getSetting, setSetting } = store;
 let ready = false;          // true once the session secret / superadmin password are loaded
 let lastStartupError = null;
 
+const gzip = promisify(zlib.gzip);
 const app = express();
 app.disable('x-powered-by');
-// Behind a reverse proxy / Cloud Run the client address is in X-Forwarded-For.
-const trustProxy = process.env.TRUST_PROXY;
-app.set('trust proxy', trustProxy === undefined ? 1 : (/^\d+$/.test(trustProxy) ? parseInt(trustProxy, 10) : trustProxy === 'true' ? true : trustProxy === 'false' ? false : trustProxy));
+// Behind a reverse proxy the client address is in X-Forwarded-For (cPanel: 1 proxy).
+const trustProxy = (process.env.TRUST_PROXY || '1').trim();
+let trustProxyError = null;
+try {
+    app.set('trust proxy', /^\d+$/.test(trustProxy) ? parseInt(trustProxy, 10) : trustProxy === 'true' ? true : trustProxy === 'false' ? false : trustProxy);
+} catch (e) {
+    trustProxyError = `TRUST_PROXY="${trustProxy}" is not valid (${e.message}); use a number of proxies, e.g. 1.`;
+    app.set('trust proxy', 1);
+}
+// Installed in a sub-folder (cPanel "Application URL" example.com/camp): BASE_PATH=/camp.
+const BASE_PATH = '/' + String(process.env.BASE_PATH || process.env.PASSENGER_BASE_URI || '').trim().replace(/^\/+|\/+$/g, '');
+if (BASE_PATH !== '/') app.use((req, res, next) => {
+    if (req.url === BASE_PATH || req.url.startsWith(BASE_PATH + '?')) return res.redirect(BASE_PATH + '/superadmin.html');
+    if (req.url.startsWith(BASE_PATH + '/')) req.url = req.url.slice(BASE_PATH.length);
+    next();
+});
 app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
+    // The pages use inline scripts, so the policy limits where code, data and frames may come from.
+    const embeddable = req.path === '/widget.html';
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob:; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors " + (embeddable ? '*' : "'self'"));
+    if (!embeddable) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
     next();
 });
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(compression({ filter: (req, res) => !/event-stream/.test(String(res.getHeader('Content-Type') || '')) && compression.filter(req, res) }));
+app.use(express.static(path.join(__dirname, 'public'), {
+    setHeaders(res, file) {
+        // Files with a version in their name never change; everything else is checked on each visit (304).
+        const fixed = /[\\/]vendor[\\/]/.test(file);
+        res.setHeader('Cache-Control', fixed ? 'public, max-age=2592000' : 'no-cache');
+    }
+}));
 
 // ---------------------------------------------------------------------------
 // Errors & helpers
@@ -195,18 +233,31 @@ function parseCamp(raw) {
 }
 
 // A team as others may see it: no PIN, secret cards or private records; the budget as one number.
-function publicTeam(t, showNotes = true) {
+// forPublic: no usernames, and (unless fullNames) members as first name and initial.
+function publicTeam(t, { showNotes = true, forPublic = false, fullNames = true } = {}) {
     const { pin, secretCards, records, ...rest } = t;
+    if (forPublic) {
+        rest.judgeStageScores = Object.fromEntries(Object.entries(t.judgeStageScores).map(([sid, map]) => [sid, Object.fromEntries(
+            Object.entries(map).map(([k, e], i) => (k === OVERRIDE_KEY || !isPlainObject(e) ? [k === OVERRIDE_KEY ? k : 'j' + (i + 1), e] : ['j' + (i + 1), { ...e, judgeKey: 'j' + (i + 1), judgeName: e.judgeName === k ? '' : e.judgeName, recordedBy: undefined }])))]));
+        if (!fullNames) rest.members = t.members.map(m => ({ ...m, name: shortName(m.name) }));
+    }
     return {
         ...rest,
         budget: teamBudget(t),
         scoreLogs: t.scoreLogs.map(l => {
             if (!l) return l;
             const out = l.user ? { ...l, user: publicUser(l.user) } : { ...l };
+            if (forPublic) { delete out.cancelledBy; if (out.user) out.user = anonymousUser(out.user); }
             if (!showNotes) { delete out.note; delete out.photo; }
             return out;
         })
     };
+}
+
+// What the public sees of a referee: a display name and picture, never the username they sign in with.
+function anonymousUser(u) {
+    const { username, id, ...rest } = publicUser(u) || {};
+    return rest;
 }
 
 // While the standings are frozen ("hidden table"), the public sees them as they were at that moment.
@@ -230,11 +281,11 @@ function publicState(camp, view = 'public') {
     const member = view === 'member';
     const {
         password, users, auditLog, deletedAt, clientKey, ownerId, notify, assignments, chanceCards, judgeMessage,
-        appeals, moments, decisions, rounds, registration, calibration, scoreCap, frozen, draw, ...rest
+        appeals, moments, decisions, rounds, registration, calibration, scoreCap, frozen, draw, lockedBy, ...rest
     } = camp;
     const display = effectiveDisplay(camp.display);
     const masked = frozen && !member;
-    const teams = (masked ? frozenTeams(camp) : camp.teams).map(t => publicTeam(t, display.notes || member));
+    const teams = (masked ? frozenTeams(camp) : camp.teams).map(t => publicTeam(t, { showNotes: display.notes || member, forPublic: !member, fullNames: effectiveFeatures(camp.features).fullNames }));
     const out = {
         ...rest, locked: isLocked(camp), archived: !!camp.archived, teams,
         display, features: effectiveFeatures(camp.features),
@@ -285,22 +336,49 @@ function sendToClients(id, payload) {
     const clients = sseClients.get(id);
     if (!clients) return;
     for (const client of clients) {
+        // A stalled connection must not pile up updates in memory: drop it, the board reconnects.
+        if (client.writableLength > SSE_MAX_BACKLOG) { clients.delete(client); client.destroy(); continue; }
         try { client.write(payload); } catch (e) { clients.delete(client); }
     }
 }
 
-// Called by the cache after every change, whether made here or by another server instance.
+// Boards get the whole state once, then only what changed: top-level fields and changed teams.
+const lastSent = new Map(); // campId -> { fields: Map(key -> json), teams: Map(id -> json), order }
+function boardParts(entry) {
+    const { teams, ...fields } = publicState(repo.campOf(entry));
+    return {
+        fields: new Map(Object.entries(fields).filter(([, v]) => v !== undefined).map(([k, v]) => [k, stableStringify(v)])),
+        teams: new Map(teams.map(t => [t.id, stableStringify(t)])),
+        order: JSON.stringify(teams.map(t => t.id))
+    };
+}
+function boardPatch(prev, next) {
+    const fields = [...next.fields].filter(([k, v]) => prev.fields.get(k) !== v).map(([k, v]) => `${JSON.stringify(k)}:${v}`);
+    const removed = [...prev.fields.keys()].filter(k => !next.fields.has(k));
+    const teams = [...next.teams].filter(([id, v]) => prev.teams.get(id) !== v).map(([, v]) => v);
+    if (!fields.length && !removed.length && !teams.length && prev.order === next.order) return null;
+    return `{"fields":{${fields.join(',')}},"removed":${JSON.stringify(removed)},"teams":[${teams.join(',')}],"order":${next.order}}`;
+}
+
+// Called by the cache after every change, whether made here or by another server process.
 const pendingBroadcast = new Set();
 function scheduleBroadcast(id, entry) {
     if (!sseClients.get(id)?.size) return;
     if (!entry) return sendToClients(id, 'event: deleted\ndata: {}\n\n');
     if (pendingBroadcast.has(id)) return;
     pendingBroadcast.add(id);
-    setImmediate(() => { // several changes in a row become one update
+    setTimeout(async () => { // several changes in a row become one update
         pendingBroadcast.delete(id);
-        if (entry.doc.deletedAt) return sendToClients(id, 'event: deleted\ndata: {}\n\n');
-        sendToClients(id, `data: ${repo.jsonOf(entry).json}\n\n`);
-    });
+        try {
+            const current = await repo.get(id); // the newest state, also when the entry was reloaded
+            if (!sseClients.get(id)?.size) return;
+            if (!current || current.doc.deletedAt) return sendToClients(id, 'event: deleted\ndata: {}\n\n');
+            const next = boardParts(current);
+            const patch = boardPatch(lastSent.get(id) || { fields: new Map(), teams: new Map(), order: '' }, next);
+            lastSent.set(id, next);
+            if (patch) sendToClients(id, `event: patch\ndata: ${patch}\n\n`);
+        } catch (e) { console.error('[board]', e.message); }
+    }, BROADCAST_MS);
 }
 
 // Full-screen "score" animation on live boards for each new instant score.
@@ -313,7 +391,7 @@ function sendSplash(id, entry, log) {
     if (!team) return;
     sendToClients(id, `event: splash\ndata: ${JSON.stringify({
         teamId: team.id, delta: log.value, teamName: team.name, score: team.score,
-        user: publicUser(log.user), tag: log.tag || '', logId: log.id,
+        user: anonymousUser(log.user), tag: log.tag || '', logId: log.id,
         image: team.image || '', happyImage: team.happyImage || '', sadImage: team.sadImage || '',
         teamColor: team.color || '#3b82f6'
     })}\n\n`);
@@ -349,7 +427,7 @@ async function loadCampOr404(id, opts) {
 
 setInterval(() => {
     for (const [id, clients] of sseClients.entries()) {
-        if (clients.size === 0) { sseClients.delete(id); continue; }
+        if (clients.size === 0) { sseClients.delete(id); lastSent.delete(id); continue; }
         sendToClients(id, 'event: ping\ndata: 1\n\n'); // keeps proxies open and lets boards detect a dead connection
     }
 }, 15000).unref();
@@ -426,7 +504,19 @@ async function mutateCamp(id, { allowLocked = false, allowDeleted = false } = {}
 // ---------------------------------------------------------------------------
 let SESSION_SECRET = process.env.SESSION_SECRET || null;
 let superadminHash = null;
-const loginLimiter = createRateLimiter({ max: 10, windowMs: 5 * 60 * 1000 });
+const loginLimiter = createRateLimiter({ max: 10, windowMs: 5 * 60 * 1000 });     // per account and IP
+const loginIpLimiter = createRateLimiter({ max: 150, windowMs: 5 * 60 * 1000 });  // all accounts of one IP
+let totpLastStep = 0;
+const TOO_MANY_TRIES = 'تلاش‌های ناموفق زیاد بود. چند دقیقه دیگر دوباره امتحان کنید.';
+
+// Counts an attempt before the password is checked (parallel guesses count too). Returns a
+// function to call after a successful sign-in, which takes only this attempt back.
+function loginAttempt(req, account) {
+    const ip = clientIp(req), keys = [[loginLimiter, `${account}|${ip}`], [loginIpLimiter, ip]];
+    const ok = keys.map(([l, k]) => l.check(k)).every(Boolean);
+    if (!ok) throw new HttpError(429, TOO_MANY_TRIES);
+    return () => keys.forEach(([l, k]) => l.refund(k));
+}
 
 async function initSecurity() {
     if (!SESSION_SECRET) {
@@ -434,6 +524,7 @@ async function initSecurity() {
         SESSION_SECRET = await getSetting('session_secret') || await store.createSettingIfAbsent('session_secret', randomSecret());
     }
     superadminHash = await loadSuperadminHash({ generate: true });
+    if (process.env.SUPERADMIN_PASS_RESET === '1') await setSetting('superadmin_totp', null);
     ready = true;
 }
 
@@ -485,8 +576,6 @@ setInterval(() => { refreshSuperadminHash(true).catch(() => {}); }, 60000).unref
 // Configuration problems that do not stop the server but are reported by /health.
 function configWarnings() {
     const w = [];
-    const info = rawStore.info();
-    if (info.mode === 'web') w.push('FIREBASE_SERVICE_ACCOUNT is not set: using the Firebase Web SDK, which needs open (insecure) Firestore rules.');
     if (process.env.SUPERADMIN_PASS === 'admin123') w.push('SUPERADMIN_PASS is the well-known default "admin123".');
     if (adapterName === 'memory') w.push('DB_ADAPTER=memory: data is lost when the server restarts.');
     return w;
@@ -495,17 +584,7 @@ function configWarnings() {
 // Fatal configuration errors are reported clearly at startup instead of failing on the first request.
 function validateConfig() {
     const errors = [];
-    const adapter = process.env.DB_ADAPTER || 'firebase';
-    if (!['firebase', 'memory', 'sql'].includes(adapter)) errors.push(`DB_ADAPTER="${adapter}" is not supported (firebase | memory | sql).`);
-    if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-        try {
-            const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-            if (!sa.private_key || !sa.client_email) errors.push('FIREBASE_SERVICE_ACCOUNT is missing private_key or client_email.');
-        } catch (e) {
-            errors.push('FIREBASE_SERVICE_ACCOUNT is not valid JSON (paste the whole service-account file on one line).');
-        }
-    }
-    if (process.env.PORT && !(parseInt(process.env.PORT, 10) > 0)) errors.push(`PORT="${process.env.PORT}" is not a valid port.`);
+    if (adapterName === 'mysql' && (!process.env.DB_NAME || !process.env.DB_USER)) errors.push('DB_NAME and DB_USER (and DB_PASSWORD) are required for MySQL.');
     return errors;
 }
 
@@ -533,6 +612,14 @@ async function saveOrganizers(list) {
     organizersCache = { list, until: Date.now() + 10000 };
 }
 
+// A session in use is extended before it runs out (a competition day can be longer than a session).
+function renewToken(req, res) {
+    const p = verifyToken(readToken(req), SESSION_SECRET);
+    if (!p || p.exp - Date.now() / 1000 > 10 * 3600) return;
+    const { exp, ...payload } = p;
+    res.setHeader('X-New-Token', createToken(payload, SESSION_SECRET));
+}
+
 // Superadmin ({ super: true }) or organizer ({ super: false, orgId }).
 async function requireAdmin(req) {
     const p = verifyToken(readToken(req), SESSION_SECRET);
@@ -551,8 +638,13 @@ function assertCampAccess(admin, camp) {
 }
 
 // Mutation by an admin: organizers only touch their own camps.
-function adminMutate(admin, id, opts, fn) {
-    return mutateCamp(id, opts, camp => { assertCampAccess(admin, camp); return fn(camp); });
+// Everything an admin does to a camp is in its history (action: the kind of change).
+function adminMutate(admin, id, opts, action, fn, details = {}) {
+    const user = admin.super ? { username: 'superadmin', firstName: 'سوپرادمین', role: 'superadmin' } : { username: 'organizer', firstName: admin.name, role: 'organizer' };
+    return mutateCamp(id, opts, async camp => {
+        assertCampAccess(admin, camp);
+        return { noUndo: true, audit: { user, action, details }, ...await fn(camp) };
+    });
 }
 
 function findCampUser(camp, username) {
@@ -656,7 +748,7 @@ async function cleanUsers(users, existingUsers = []) {
         seen.add(username);
         const prev = (u.id && byId.get(u.id)) || byName.get(username);
         let password;
-        if (typeof u.password === 'string' && u.password !== '') password = await hashPassword(u.password);
+        if (typeof u.password === 'string' && u.password !== '') password = await hashPassword(requireNewPassword(u.password, username));
         else if (prev && prev.password) password = prev.password;
         else throw new HttpError(400, `رمز عبور کاربر «${username}» الزامی است.`);
         return {
@@ -685,13 +777,16 @@ app.get('/health', async (req, res) => {
         db = { ok: false, error: e.message === 'timeout' ? 'database did not answer within 3 s' : 'database error' };
     }
     const healthy = ready && db.ok;
+    const admin = ready && await requireSuperadmin(req).then(() => true, () => false);
+    res.setHeader('Cache-Control', 'no-store');
+    // Details only for the superadmin.
+    if (!admin) return res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : (ready ? 'degraded' : 'starting'), db: { ok: db.ok } });
     let sse = 0;
     for (const set of sseClients.values()) sse += set.size;
     res.status(healthy ? 200 : 503).json({
         status: healthy ? 'ok' : (ready ? 'degraded' : 'starting'),
         db,
         adapter: adapterName,
-        firebaseMode: adapterName === 'firebase' ? rawStore.info().mode : undefined,
         media: rawStore.info().media,
         cachedCamps: repo.size(),
         uptimeSec: Math.round((Date.now() - STARTED_AT) / 1000),
@@ -705,8 +800,12 @@ const API_PREFIXES = ['/api', '/login', '/setup', '/superadmin'];
 const isApiPath = p => API_PREFIXES.some(pre => p === pre || p.startsWith(pre + '/') || p.startsWith(pre + '?'));
 
 // Until the database is reachable, API calls get a clear "starting" answer (static pages still load).
-app.use((req, res, next) => {
+// Hosts start the app on the first visit: that visitor waits a moment instead of seeing an error.
+let startup = null;
+app.use(async (req, res, next) => {
     if (ready || !isApiPath(req.path)) return next();
+    if (startup) await Promise.race([startup, new Promise(r => setTimeout(r, 6000))]);
+    if (ready) return next();
     res.setHeader('Retry-After', '5');
     res.status(503).json({ success: false, error: 'سرور در حال راه‌اندازی است. چند لحظه بعد دوباره تلاش کنید.', message: 'سرور در حال راه‌اندازی است. چند لحظه بعد دوباره تلاش کنید.' });
 });
@@ -714,10 +813,13 @@ app.use((req, res, next) => {
 // Per-IP rate limits (generous: a whole venue often shares one public IP).
 const readLimiter = createRateLimiter({ max: RATE_READ_PER_MIN, windowMs: 60000 });
 const writeLimiter = createRateLimiter({ max: RATE_WRITE_PER_MIN, windowMs: 60000 });
+const userLimiter = createRateLimiter({ max: RATE_USER_PER_MIN, windowMs: 60000 });
 app.use((req, res, next) => {
     if (!isApiPath(req.path)) return next();
+    const p = readToken(req) ? verifyToken(readToken(req), SESSION_SECRET) : null;
     const ip = clientIp(req);
-    const ok = req.method === 'GET' ? readLimiter.check('r:' + ip) : writeLimiter.check('w:' + ip);
+    const ok = p ? userLimiter.check(`${p.t}:${p.campId || p.oid || ''}:${p.username || ''}:${p.t === 'camp' ? '' : ip}`)
+        : req.method === 'GET' ? readLimiter.check('r:' + ip) : writeLimiter.check('w:' + ip);
     if (ok) return next();
     res.setHeader('Retry-After', '60');
     res.status(429).json({ success: false, error: 'تعداد درخواست‌ها بیش از حد مجاز است. یک دقیقه بعد دوباره تلاش کنید.', message: 'تعداد درخواست‌ها بیش از حد مجاز است. یک دقیقه بعد دوباره تلاش کنید.' });
@@ -811,26 +913,61 @@ app.post('/api/settings', route(async (req, res) => {
 // ---------------------------------------------------------------------------
 // Superadmin
 // ---------------------------------------------------------------------------
-app.get('/', (req, res) => res.redirect('/superadmin.html'));
+app.get('/', (req, res) => res.redirect((BASE_PATH === '/' ? '' : BASE_PATH) + '/superadmin.html'));
 
 app.post('/superadmin/login', route(async (req, res) => {
-    if (!loginLimiter.check('sa:' + clientIp(req))) throw new HttpError(429, 'تلاش‌های ناموفق زیاد بود. چند دقیقه دیگر دوباره امتحان کنید.');
     const password = req.body && req.body.password;
     const orgUser = req.body && typeof req.body.username === 'string' ? req.body.username.trim() : '';
+    const succeeded = loginAttempt(req, orgUser ? 'org:' + orgUser.slice(0, 60) : 'sa');
     if (orgUser) {
         const org = (await getOrganizers(true)).find(o => o.username === orgUser && !o.disabled);
-        if (!org || !await verifyPassword(password, org.password)) return res.json({ success: false, message: 'نام کاربری یا رمز عبور اشتباه است!' });
-        loginLimiter.reset('sa:' + clientIp(req));
+        if (!(org ? await verifyPassword(password, org.password) : await verifyDecoy(password))) return res.json({ success: false, message: 'نام کاربری یا رمز عبور اشتباه است!' });
+        succeeded();
         return res.json({ success: true, role: 'organizer', name: org.name || org.username, token: createToken({ t: 'org', oid: org.id, pv: fingerprint(org.password) }, SESSION_SECRET) });
     }
     let ok = await verifyPassword(password, superadminHash);
-    // Changed on another server instance?
+    // Changed on another server process?
     if (!ok && await refreshSuperadminHash()) ok = await verifyPassword(password, superadminHash);
     if (!ok) {
         return res.json({ success: false, message: 'رمز عبور سوپرادمین اشتباه است!' });
     }
-    loginLimiter.reset('sa:' + clientIp(req));
+    const totpSecret = await getSetting('superadmin_totp');
+    if (totpSecret) {
+            const code = req.body.code;
+        if (!code) { succeeded(); return res.json({ success: false, needCode: true, message: 'کد ۶ رقمی برنامه احراز هویت را وارد کنید.' }); }
+        const step = verifyTotp(totpSecret, code);
+        if (!step || step <= totpLastStep) return res.json({ success: false, needCode: true, message: 'کد تأیید اشتباه یا منقضی است.' });
+        totpLastStep = step; // a code works once
+    }
+    succeeded();
     res.json({ success: true, role: 'superadmin', token: createToken({ t: 'sa', pv: fingerprint(superadminHash) }, SESSION_SECRET) });
+}));
+
+// Two-step sign-in of the superadmin: "start" returns a new secret, "enable" confirms it with a code.
+app.get('/superadmin/totp', route(async (req, res) => {
+    await requireSuperadmin(req);
+    res.json({ success: true, enabled: !!await getSetting('superadmin_totp') });
+}));
+app.post('/superadmin/totp', route(async (req, res) => {
+    await requireSuperadmin(req);
+    const b = req.body || {};
+    const done = loginAttempt(req, 'sa-totp');
+    if (!await verifyPassword(b.password, superadminHash)) throw new HttpError(400, 'رمز عبور فعلی اشتباه است.');
+    if (b.op === 'start') {
+        const secret = newTotpSecret();
+        await setSetting('superadmin_totp_pending', secret); // the next request may reach another process
+        done();
+        return res.json({ success: true, secret, url: `otpauth://totp/SimCamp:superadmin?secret=${secret}&issuer=SimCamp` });
+    }
+    if (b.op === 'enable') {
+        const secret = await getSetting('superadmin_totp_pending');
+        if (!secret || !verifyTotp(secret, b.code)) throw new HttpError(400, 'کد تأیید اشتباه یا منقضی است.');
+        await setSetting('superadmin_totp', secret);
+        await setSetting('superadmin_totp_pending', null);
+    } else if (b.op === 'disable') await setSetting('superadmin_totp', null);
+    else throw new HttpError(400, 'عملیات نامعتبر است.');
+    done();
+    res.json({ success: true });
 }));
 
 // Who is signed in to the superadmin panel.
@@ -844,6 +981,7 @@ const visibleTo = admin => c => admin.super || c.ownerId === admin.orgId;
 
 app.get('/superadmin/camps', route(async (req, res) => {
     const admin = await requireAdmin(req);
+    renewToken(req, res);
     const all = await store.listCamps(CAMP_LIST_FIELDS);
     purgeExpiredTrash(all).catch(e => console.error('[trash]', e.message));
     const mine = all.filter(visibleTo(admin));
@@ -865,14 +1003,14 @@ app.get('/superadmin/camps/:id', route(async (req, res) => {
 app.post('/superadmin/camps/:id/lock', route(async (req, res) => {
     const admin = await requireAdmin(req);
     const id = requireId(req.params.id);
-    await adminMutate(admin, id, { allowLocked: true }, () => ({ changes: { locked: req.body && req.body.locked ? 1 : 0 } }));
+    await adminMutate(admin, id, { allowLocked: true }, req.body && req.body.locked ? 'admin_lock' : 'admin_unlock', () => ({ changes: { locked: req.body && req.body.locked ? 1 : 0, lockedBy: 'admin' } }));
     res.json({ success: true });
 }));
 
 app.post('/superadmin/camps/:id/archive', route(async (req, res) => {
     const admin = await requireAdmin(req);
     const id = requireId(req.params.id);
-    await adminMutate(admin, id, { allowLocked: true }, () => ({ changes: { archived: !!(req.body && req.body.archived) } }));
+    await adminMutate(admin, id, { allowLocked: true }, req.body && req.body.archived ? 'admin_archive' : 'admin_unarchive', () => ({ changes: { archived: !!(req.body && req.body.archived) } }));
     res.json({ success: true });
 }));
 
@@ -882,7 +1020,7 @@ app.post('/superadmin/camps/:id/client_key', route(async (req, res) => {
     const id = requireId(req.params.id);
     const revoke = (req.body || {}).op === 'revoke';
     const key = revoke ? '' : newKey();
-    await adminMutate(admin, id, { allowLocked: true }, () => ({ changes: { clientKey: key } }));
+    await adminMutate(admin, id, { allowLocked: true }, 'admin_report_link', () => ({ changes: { clientKey: key } }));
     res.json({ success: true, key });
 }));
 
@@ -895,10 +1033,20 @@ function verifyClientKey(camp, key) {
 // Settings of the optional features accepted from the superadmin form.
 const ADVANCED_FORM_KEYS = ['display', 'features', 'skills', 'tagSkills', 'divisions', 'roles', 'chanceCards', 'rounds', 'brand', 'uiLang', 'calibrationCases', 'registrationOpen', 'scoreCap', 'assignments', 'teamsExtra', 'stagesExtra', 'certificate'];
 
+const advancedStored = camp => ({ ...Object.fromEntries(ADVANCED_FORM_KEYS.filter(k => camp[k] !== undefined).map(k => [k, camp[k]])), display: effectiveDisplay(camp.display), features: effectiveFeatures(camp.features), calibrationCases: camp.calibration.cases, registrationOpen: !!camp.registration.open });
+
+// A form that does not say what it was based on must not silently delete a team that has scores.
+function assertNoLostScores(form, camp, nextTeams) {
+    if (isPlainObject(form.base) && Array.isArray(form.base.teams)) return;
+    const next = new Set(nextTeams.map(t => t && t.id));
+    const lost = camp.teams.filter(t => !next.has(t.id) && (t.scoreLogs.length || Object.keys(t.stageScores).length || Object.keys(t.judgeStageScores).length));
+    if (lost.length) throw new HttpError(409, `فهرست تیم‌های این فرم قدیمی است و «${lost[0].name}» امتیاز دارد. صفحه را تازه کنید و دوباره تلاش کنید.`);
+}
+
 app.post('/setup', route(async (req, res) => {
     const admin = await requireAdmin(req);
     const b = req.body || {};
-    const base = {
+    const cleanBase = b => ({
         orgName: strOrEmpty(b.orgName, 200),
         title: strOrEmpty(b.title, 200),
         logo: strOrEmpty(b.logo, 2_000_000),
@@ -911,10 +1059,9 @@ app.post('/setup', route(async (req, res) => {
         fieldJudgingValues: cleanNumberList(b.fieldJudgingValues, DEFAULT_FIELD_JUDGING_VALUES),
         positiveTags: cleanStringList(b.positiveTags, DEFAULT_POSITIVE_TAGS),
         negativeTags: cleanStringList(b.negativeTags, DEFAULT_NEGATIVE_TAGS)
-    };
-    const teamDefs = cleanTeamDefs(b.teams || []);
+    });
 
-    const advancedInput = Object.fromEntries(ADVANCED_FORM_KEYS.filter(k => b[k] !== undefined).map(k => [k, b[k]]));
+    const advancedOf = b => Object.fromEntries(ADVANCED_FORM_KEYS.filter(k => b[k] !== undefined).map(k => [k, b[k]]));
     const ownerFor = async () => {
         if (!admin.super) return admin.orgId;
         if (!b.ownerId) return null;
@@ -924,14 +1071,24 @@ app.post('/setup', route(async (req, res) => {
     if (b.campId) {
         const id = requireId(b.campId);
         const ownerId = admin.super && b.ownerId !== undefined ? await ownerFor() : undefined;
-        await adminMutate(admin, id, { allowLocked: true }, async camp => {
+        await adminMutate(admin, id, { allowLocked: true }, 'admin_setup', async camp => {
+            // Only what this person changed since the form was opened is applied (lib/merge.js).
+            const stored = adminState(camp);
+            const b = mergeForm(req.body, { ...stored, ...advancedStored(camp) }, ['teams', 'stages', 'users']);
+            assertNoLostScores(req.body, camp, b.teams || []);
+            const oldNames = new Map(camp.users.filter(u => u.id).map(u => [u.id, u.username]));
+            const users = await cleanUsers(b.users, camp.users);
+            const renames = new Map(users.filter(u => oldNames.has(u.id) && oldNames.get(u.id) !== u.username).map(u => [oldNames.get(u.id), u.username]));
+            renameJudges(camp, renames);
+            const advancedInput = advancedOf(b);
             const changes = {
-                ...base,
+                ...cleanBase({ ...b, numLang: b.numLang ?? camp.numLang, dir: b.dir ?? camp.dir }), // not in the superadmin form
                 stages: cleanStages(b.stages || [], camp.stages),
-                teams: ensurePins(mergeTeams(camp.teams, teamDefs)),
-                users: await cleanUsers(b.users, camp.users)
+                teams: ensurePins(mergeTeams(camp.teams, cleanTeamDefs(b.teams || []))),
+                users
             };
-            if (typeof b.password === 'string' && b.password !== '') changes.password = await hashPassword(b.password);
+            if (renames.size) changes.assignments = camp.assignments;
+            if (typeof b.password === 'string' && b.password !== '') changes.password = await hashPassword(requireNewPassword(b.password));
             if (b.notify !== undefined) changes.notify = cleanNotify(b.notify, camp.notify);
             if (ownerId !== undefined) changes.ownerId = ownerId;
             const extra = ctx.applyAdvanced({ ...camp, ...changes, teams: changes.teams, stages: changes.stages }, advancedInput);
@@ -942,9 +1099,11 @@ app.post('/setup', route(async (req, res) => {
 
     if (typeof b.password !== 'string' || b.password === '') throw new HttpError(400, 'رمز عبور اپراتور الزامی است.');
     const id = requestedCampId(b.customId) || newRandomCampId();
+    const teamDefs = cleanTeamDefs(b.teams || []);
+    const advancedInput = advancedOf(b);
     const camp = {
-        id, ...base,
-        password: await hashPassword(b.password),
+        id, ...cleanBase(b),
+        password: await hashPassword(requireNewPassword(b.password)),
         teams: mergeTeams([], teamDefs),
         users: await cleanUsers(b.users, []),
         locked: 0,
@@ -998,13 +1157,13 @@ app.post('/login', route(async (req, res) => {
     }
 
     if (!username) return fail('نام کاربری الزامی است!');
-    const limiterKey = `camp:${id}:${clientIp(req)}`;
-    if (!loginLimiter.check(limiterKey)) throw new HttpError(429, 'تلاش‌های ناموفق زیاد بود. چند دقیقه دیگر دوباره امتحان کنید.');
+    // Per account: one person's wrong passwords do not lock out everyone else on the venue's network.
+    const succeeded = loginAttempt(req, `camp:${id}:${String(username).slice(0, 100)}`);
 
     const camp = await loadCamp(id);
     if (!camp) return fail();
     const found = findCampUser(camp, username);
-    if (!found || !await verifyPassword(password, found.secret)) return fail();
+    if (!(found ? await verifyPassword(password, found.secret) : await verifyDecoy(password))) return fail();
     let result = { camp, user: found.user, secret: found.secret };
     // Upgrade legacy plain-text passwords to hashes on first successful login.
     if (!isHashed(found.secret)) {
@@ -1015,7 +1174,7 @@ app.post('/login', route(async (req, res) => {
             return { user: found.user, secret, changes: { password: secret } };
         });
     }
-    loginLimiter.reset(limiterKey);
+    succeeded();
     res.json({
         success: true,
         token: campTokenFor(result.camp, result.user.username, result.secret),
@@ -1055,16 +1214,24 @@ app.get('/api', route(async (req, res) => {
         // Prepared once per change; unchanged data costs a "304 Not Modified" without a body.
         // Signed-in referees and managers get the member view (messages, assignments, real standings while frozen).
         let view = 'public';
-        if (readToken(req)) { try { requireCampUser(req, repo.campOf(entry)); view = 'member'; } catch (e) { /* public */ } }
+        if (readToken(req)) { try { requireCampUser(req, repo.campOf(entry)); view = 'member'; renewToken(req, res); } catch (e) { /* public */ } }
         const { json, etag } = repo.jsonOf(entry, view);
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Vary', 'X-Auth-Token');
         res.setHeader('ETag', etag);
         if (req.get('If-None-Match') === etag) return res.status(304).end();
-        return res.type('application/json').send(json);
+        res.type('application/json');
+        if (json.length < 1024 || !/\bgzip\b/.test(req.get('Accept-Encoding') || '')) return res.send(json);
+        // Compressed once per change, not once per visitor.
+        const cached = repo.jsonOf(entry, view);
+        cached.gz ||= gzip(json, { level: 6 });
+        res.setHeader('Vary', 'X-Auth-Token, Accept-Encoding');
+        res.setHeader('Content-Encoding', 'gzip');
+        return res.end(await cached.gz);
     }
     if (action === 'stream') {
         requireId(id, 'شناسه مسابقه');
+        if (!LIVE_STREAM) return res.status(204).end(); // boards switch to polling
         // Caps on open live-board connections (one per screen) protect memory and sockets.
         const ip = clientIp(req);
         let total = 0;
@@ -1082,12 +1249,14 @@ app.get('/api', route(async (req, res) => {
         if (!sseClients.has(id)) sseClients.set(id, new Set());
         const clients = sseClients.get(id);
         clients.add(res);
-        res.write(`data: ${repo.jsonOf(entry).json}\n\n`);
+        if (!lastSent.has(id)) lastSent.set(id, boardParts(entry));
+        // The comment fills proxy buffers, so the first event is not held back.
+        res.write(`:${' '.repeat(2048)}\nretry: 3000\ndata: ${repo.jsonOf(entry).json}\n\n`);
         req.on('close', () => {
             const n = (sseByIp.get(ip) || 1) - 1;
             if (n > 0) sseByIp.set(ip, n); else sseByIp.delete(ip);
             clients.delete(res);
-            if (clients.size === 0) sseClients.delete(id);
+            if (clients.size === 0 && sseClients.get(id) === clients) { sseClients.delete(id); lastSent.delete(id); }
         });
         return;
     }
@@ -1099,9 +1268,10 @@ app.get('/api', route(async (req, res) => {
 // ---------------------------------------------------------------------------
 app.post('/api', route(async (req, res) => {
     const id = requireId(req.query.id, 'شناسه مسابقه');
-    const b = req.body || {};
     await mutateCamp(id, {}, camp => {
         const user = requireCampUser(req, camp, MANAGER_ROLES);
+        const b = mergeForm(req.body || {}, publicState(camp, 'member'), ['teams', 'stages']);
+        if (b.teams !== undefined) assertNoLostScores(req.body, camp, b.teams);
         const changes = {};
         if (b.teams !== undefined) changes.teams = mergeTeams(camp.teams, cleanTeamDefs(b.teams));
         if (b.stages !== undefined) changes.stages = cleanStages(b.stages, camp.stages);
@@ -1131,6 +1301,13 @@ app.post('/api', route(async (req, res) => {
 // ---------------------------------------------------------------------------
 // Scoring
 // ---------------------------------------------------------------------------
+// How long ago an offline score was given, measured by the device itself (its clock may be wrong).
+function offlineAge(body) {
+    const ms = Number((body || {}).ageMs);
+    return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 12 * 3600000) : 0;
+}
+const badScore = () => new HttpError(400, 'مقدار نمره نامعتبر است.');
+
 app.post('/api/instant', route(async (req, res) => {
     const id = requireId(req.query.id, 'شناسه مسابقه');
     const { teamId, delta, tag, clientLogId, memberId, note, photo } = req.body || {};
@@ -1141,6 +1318,7 @@ app.post('/api/instant', route(async (req, res) => {
     const value = Number(delta);
     if (!Number.isFinite(value) || value === 0 || Math.abs(value) > 1_000_000) throw new HttpError(400, 'مقدار امتیاز نامعتبر است.');
     // Offline clients send their own id so a retried request is never counted twice.
+    const age = offlineAge(req.body);
     const logId = typeof clientLogId === 'string' && /^log_[A-Za-z0-9_-]{6,40}$/.test(clientLogId)
         ? clientLogId : 'log_' + crypto.randomBytes(6).toString('hex');
 
@@ -1151,9 +1329,14 @@ app.post('/api/instant', route(async (req, res) => {
         if (camp.teams.some(t => t.scoreLogs.some(l => l && l.id === logId))) return { team, duplicate: true };
         checkAssignment(camp, user, teamId, null);
         checkScoreCap(camp, user, value);
+        if (camp.fieldJudgingMode === 'restricted' && !MANAGER_ROLES.includes(user.role) && !camp.fieldJudgingValues.includes(Math.abs(value))) {
+            throw new HttpError(400, 'در این مسابقه فقط مقادیر تعیین‌شده را می‌توان ثبت کرد.');
+        }
         const now = Date.now();
         const log = {
-            id: logId, type: 'instant', value: round2(value), timestamp: now, createdAt: now,
+            id: logId, type: 'instant', value: round2(value), timestamp: now,
+            // Scores given without a connection keep the time they were given (but stay hidden with a frozen table).
+            createdAt: Math.max(now - age, camp.frozen ? camp.frozen.at + 1 : 0),
             user: publicUser(user), tag: strOrEmpty(tag, 100)
         };
         if (memberId && features(camp).individual) {
@@ -1184,8 +1367,10 @@ app.post('/api/undo_instant', route(async (req, res) => {
             }
             log.type = 'cancelled';
             log.timestamp = Date.now();
+            log.cancelledBy = user.username;
             recomputeTeamScore(team);
-            return { changes: { teams: camp.teams } };
+            const own = log.user && log.user.username === user.username;
+            return { changes: { teams: camp.teams }, audit: own ? undefined : { user, action: 'score_cancel', details: { team: team.name, value: log.value, judge: displayName(log.user) } } };
         }
         throw new HttpError(404, 'امتیاز مورد نظر یافت نشد یا قبلاً لغو شده است.');
     });
@@ -1222,7 +1407,9 @@ function checkScoreCap(camp, user, value) {
     }
 }
 
-function judgeEntryFor(user, rawVal, dnfFlag, judgeKey) {
+// prev: the judge's earlier entry; correcting it keeps the time it was first recorded.
+function judgeEntryFor(user, rawVal, dnfFlag, judgeKey, prev, age = 0) {
+    const now = Date.now();
     const isDnf = isDnfValue(rawVal) || !!dnfFlag;
     return {
         judgeKey,
@@ -1231,7 +1418,8 @@ function judgeEntryFor(user, rawVal, dnfFlag, judgeKey) {
         judgePhoto: user.profilePic || '',
         score: isDnf ? '-' : round2(num(rawVal)),
         dnf: isDnf,
-        timestamp: Date.now()
+        timestamp: now,
+        firstAt: prev && (prev.firstAt || prev.timestamp) || now - age
     };
 }
 
@@ -1240,7 +1428,8 @@ app.post('/api/judge_stage_score', route(async (req, res) => {
     const { stageId, scores, singleScore, action, targetJudgeKey } = req.body || {};
     requireId(stageId, 'شناسه مرحله');
 
-    const { camp } = await mutateCamp(id, {}, camp => {
+    const age = offlineAge(req.body);
+    const { camp, overridden } = await mutateCamp(id, {}, camp => {
         const user = requireCampUser(req, camp);
         const isManager = MANAGER_ROLES.includes(user.role);
         if (!camp.stages.some(s => s.id === stageId)) throw new HttpError(404, 'مرحله یافت نشد.');
@@ -1278,27 +1467,41 @@ app.post('/api/judge_stage_score', route(async (req, res) => {
                 const clean = {};
                 let total = 0;
                 for (const c of stage.criteria) {
-                    if (map[c.id] === undefined || map[c.id] === '') continue;
-                    clean[c.id] = round2(num(map[c.id]));
+                    const v = cleanStageScore(map[c.id]);
+                    if (v === undefined) continue;
+                    if (v === null) throw badScore();
+                    clean[c.id] = num(v);
                     total += clean[c.id] * c.weight;
                 }
+                if (!Object.keys(clean).length) continue; // nothing filled in
                 breakdowns[tid] = clean;
                 scoreMap[tid] = round2(total);
             }
         }
+        const overridden = [], behalf = [];
         for (const team of camp.teams) {
-            if (scoreMap[team.id] === undefined) continue;
+            const value = dnfTeam === team.id ? '-' : cleanStageScore(scoreMap[team.id]);
+            if (value === undefined) continue; // an empty field is not a zero
+            if (value === null) throw badScore();
             checkAssignment(camp, user, team.id, stageId);
             if (!isPlainObject(team.judgeStageScores[stageId])) team.judgeStageScores[stageId] = {};
-            const entry = judgeEntryFor(user, scoreMap[team.id], dnfTeam === team.id, judgeKey);
+            const map = team.judgeStageScores[stageId];
+            const entry = judgeEntryFor(user, value, false, judgeKey, map[judgeKey], age);
+            if (judgeKey !== user.username) {
+                entry.recordedBy = user.username;
+                const target = camp.users.find(u => u.username === judgeKey);
+                if (target) Object.assign(entry, { judgeName: displayName(target), judgeRole: target.role, judgePhoto: target.profilePic || '' });
+                behalf.push({ team: team.name, value });
+            } else if (map[OVERRIDE_KEY]) overridden.push(team.name);
             if (breakdowns[team.id]) entry.criteria = breakdowns[team.id];
             team.judgeStageScores[stageId][judgeKey] = entry;
             // Tiered mode: totals change only when the stage is closed.
             if (!isTiered) { applyJudgesToStage(team, stageId); recomputeTeamScore(team); }
         }
-        return { changes: { teams: camp.teams } };
+        return { overridden, changes: { teams: camp.teams }, audit: behalf.length ? { user, action: 'judge_score_behalf', details: { stage: stageName(camp, stageId), judge: judgeKey, changed: behalf } } : undefined };
     });
-    res.json({ success: true, teams: publicState(camp, 'member').teams });
+    // Teams whose value a manager fixed by hand: this score is stored but does not change the result.
+    res.json({ success: true, overridden: overridden && overridden.length ? overridden : undefined, teams: publicState(camp, 'member').teams });
 }));
 
 // Operator / head referee manual correction of a stage value (score modal).
@@ -1313,15 +1516,17 @@ app.post('/api/stage_scores', route(async (req, res) => {
         if (camp.closedStages[stageId]) throw new HttpError(409, 'این مرحله بسته شده است. برای تغییر ابتدا آن را بازگشایی کنید.');
         const isTiered = camp.campType === 'tiered';
         for (const team of camp.teams) {
-            if (scores[team.id] === undefined) continue;
+            const value = cleanStageScore(scores[team.id]);
+            if (value === undefined) continue;
+            if (value === null) throw badScore();
             if (!isPlainObject(team.judgeStageScores[stageId])) team.judgeStageScores[stageId] = {};
-            const entry = judgeEntryFor(user, scores[team.id], false, OVERRIDE_KEY);
+            const entry = judgeEntryFor(user, value, false, OVERRIDE_KEY);
             entry.judgeName = `${displayName(user)} (اصلاح دستی)`;
             entry.override = true;
             team.judgeStageScores[stageId][OVERRIDE_KEY] = entry;
             if (!isTiered) { applyJudgesToStage(team, stageId); recomputeTeamScore(team); }
         }
-        const changed = camp.teams.filter(t => scores[t.id] !== undefined).map(t => ({ team: t.name, value: scores[t.id] }));
+        const changed = camp.teams.filter(t => cleanStageScore(scores[t.id]) !== undefined).map(t => ({ team: t.name, value: scores[t.id] }));
         return { changes: { teams: camp.teams }, audit: { user, action: 'stage_scores', details: { stage: stageName(camp, stageId), changed } } };
     });
     res.json({ success: true, teams: publicState(camp, 'member').teams });
@@ -1341,12 +1546,17 @@ app.post('/api/team_logs', route(async (req, res) => {
         team.scoreLogs = team.scoreLogs.filter(l => !(l && removedSet.has(l.id)));
         if (isPlainObject(values)) {
             for (const log of team.scoreLogs) {
-                if (log && values[log.id] !== undefined) log.value = round2(num(values[log.id]));
+                if (!log) continue;
+                const v = cleanStageScore(values[log.id]);
+                if (v === null) throw badScore();
+                if (v !== undefined) log.value = num(v);
             }
         }
         if (isPlainObject(stageValues)) {
             for (const [sId, v] of Object.entries(stageValues)) {
-                if (isValidId(sId)) team.stageScores[sId] = isDnfValue(v) ? '-' : round2(num(v));
+                const value = cleanStageScore(v);
+                if (value === null) throw badScore();
+                if (isValidId(sId) && value !== undefined) team.stageScores[sId] = value;
             }
         }
         if (Array.isArray(removedStages)) {
@@ -1413,8 +1623,10 @@ app.post('/api/stage/close_tiered', route(async (req, res) => {
 // ---------------------------------------------------------------------------
 // Camp management (superadmin)
 // ---------------------------------------------------------------------------
-function requireNewPassword(pw) {
-    if (typeof pw !== 'string' || pw.length < MIN_PASSWORD) throw new HttpError(400, `رمز عبور جدید باید حداقل ${MIN_PASSWORD} کاراکتر باشد.`);
+function requireNewPassword(pw, username) {
+    if (typeof pw !== 'string' || pw.length < MIN_PASSWORD) {
+        throw new HttpError(400, username ? `رمز عبور «${username}» باید حداقل ${MIN_PASSWORD} کاراکتر باشد.` : `رمز عبور جدید باید حداقل ${MIN_PASSWORD} کاراکتر باشد.`);
+    }
     return pw;
 }
 
@@ -1430,7 +1642,7 @@ function resetTeamScores(team) {
 app.post('/superadmin/camps/:id/delete', route(async (req, res) => {
     const admin = await requireAdmin(req);
     const id = requireId(req.params.id);
-    await adminMutate(admin, id, { allowLocked: true }, () => ({ changes: { deletedAt: Date.now() } }));
+    await adminMutate(admin, id, { allowLocked: true }, 'admin_delete', () => ({ changes: { deletedAt: Date.now() } }));
     res.json({ success: true, trashDays: TRASH_DAYS });
 }));
 
@@ -1448,7 +1660,7 @@ app.get('/superadmin/trash', route(async (req, res) => {
 app.post('/superadmin/camps/:id/restore', route(async (req, res) => {
     const admin = await requireAdmin(req);
     const id = requireId(req.params.id);
-    await adminMutate(admin, id, { allowLocked: true, allowDeleted: true }, camp => {
+    await adminMutate(admin, id, { allowLocked: true, allowDeleted: true }, 'admin_restore', camp => {
         if (!camp.deletedAt) throw new HttpError(400, 'این مسابقه در سطل زباله نیست.');
         return { changes: { deletedAt: null } };
     });
@@ -1480,6 +1692,25 @@ async function purgeExpiredTrash(list) {
         }
     }
 }
+// Images no camp, template or setting uses any more are removed once they are a week old.
+const MEDIA_KEEP_MS = 7 * 86400000;
+async function cleanMedia() {
+    const limit = Date.now() - MEDIA_KEEP_MS;
+    const old = (await store.listMedia()).filter(m => m.createdAt < limit);
+    if (!old.length) return 0;
+    const used = new Set();
+    for (const key of ['systemLogo', 'templates', 'displayDefaults']) collectMediaNames(await getSetting(key), used);
+    for (const id of await allCampIds(store)) {
+        const [d, logs] = await Promise.all([store.getCampDoc(id), store.getCampLogs(id)]);
+        collectMediaNames([d && d.doc, logs], used);
+    }
+    const unused = old.filter(m => !used.has(m.name));
+    for (const m of unused) await store.deleteMedia(m.name, limit);
+    if (unused.length) console.log(`[media] ${unused.length} unused images deleted`);
+    return unused.length;
+}
+setInterval(() => { if (ready) cleanMedia().catch(e => console.error('[media]', e.message)); }, 12 * 3600000).unref();
+setTimeout(() => { if (ready) cleanMedia().catch(e => console.error('[media]', e.message)); }, 10 * 60000).unref();
 setInterval(() => { if (ready) purgeExpiredTrash().catch(e => console.error('[trash]', e.message)); }, 6 * 3600000).unref();
 
 // ---------------------------------------------------------------------------
@@ -1713,7 +1944,7 @@ app.post('/api/finish', route(async (req, res) => {
     const id = requireId(req.query.id, 'شناسه مسابقه');
     const { camp } = await mutateCamp(id, {}, camp => {
         const user = requireCampUser(req, camp, MANAGER_ROLES);
-        const changes = { locked: 1 };
+        const changes = { locked: 1, lockedBy: 'finish' };
         if ((req.body || {}).announce) changes.announcement = { active: true, at: Date.now() };
         return { changes, audit: { user, action: 'finish', details: {} } };
     });
@@ -1724,7 +1955,7 @@ app.post('/api/finish', route(async (req, res) => {
 app.get('/api/audit', route(async (req, res) => {
     const camp = await loadCampOr404(requireId(req.query.id, 'شناسه مسابقه'));
     requireCampUser(req, camp, MANAGER_ROLES);
-    res.json({ success: true, entries: [...camp.auditLog].reverse().map(({ undo, ...e }) => ({ ...e, canUndo: !!undo && !e.undone })) });
+    res.json({ success: true, entries: [...camp.auditLog].reverse().map(({ undo, ...e }) => ({ ...e, canUndo: !!undo && !e.undone && (!isLocked(camp) || e.action === 'finish') && !('users' in undo.fields) && !('password' in undo.fields) })) });
 }));
 
 // ---------------------------------------------------------------------------
@@ -1848,7 +2079,7 @@ app.get('/api/league', route(async (req, res) => {
         const camp = await loadCamp(cid);
         if (!camp) continue;
         camps.push({ id: camp.id, title: camp.title || '', orgName: camp.orgName || '' });
-        const sorted = [...camp.teams].sort((a, b) => b.score - a.score);
+        const sorted = [...(camp.frozen ? frozenTeams(camp) : camp.teams)].sort((a, b) => b.score - a.score);
         let rank = 0;
         sorted.forEach((t, i) => {
             if (i === 0 || t.score !== sorted[i - 1].score) rank = i + 1;
@@ -1870,7 +2101,7 @@ app.get('/api/league', route(async (req, res) => {
 
 const ctx = {
     route, HttpError, requireId, mutateCamp, loadCamp, loadCampOr404, requireCampUser, requireAdmin, assertCampAccess,
-    MANAGER_ROLES, clientIp, verifyClientKey,
+    MANAGER_ROLES, clientIp, verifyClientKey, isLocked,
     notify: (camp, event, text) => notifyChannels(camp, event, text || standingsText(camp))
 };
 registerFeatureRoutes(app, ctx);
@@ -1893,7 +2124,7 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 // An unexpected exception leaves the process in an unknown state: log it and exit so the
-// process manager (pm2 / systemd / Cloud Run) starts a clean instance.
+// process manager (cPanel / pm2 / systemd) starts a clean instance.
 process.on('uncaughtException', err => {
     console.error('Uncaught exception, exiting:', err);
     process.exit(1);
@@ -1917,7 +2148,7 @@ async function startWithRetry() {
     }
 }
 
-export { app, initSecurity };
+export { app, initSecurity, cleanMedia };
 
 if (process.env.NODE_ENV !== 'test') {
     const configErrors = validateConfig();
@@ -1926,8 +2157,10 @@ if (process.env.NODE_ENV !== 'test') {
         process.exit(1);
     }
     configWarnings().forEach(w => console.warn('⚠️  ' + w));
-    const server = app.listen(PORT, '0.0.0.0', () => console.log(`Server running on port ${PORT}`));
-    startWithRetry();
+    if (trustProxyError) console.warn('⚠️  ' + trustProxyError);
+    const onListening = () => console.log(`Server running on port ${PORT}`);
+    const server = typeof PORT === 'number' ? app.listen(PORT, '0.0.0.0', onListening) : app.listen(PORT, onListening);
+    startup = startWithRetry();
 
     // Graceful shutdown: stop accepting requests, close live boards (they reconnect), then exit.
     let stopping = false;

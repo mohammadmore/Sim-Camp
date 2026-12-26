@@ -5,6 +5,5 @@ data/
 cpanel_export/data/
 *.sqlite
 .DS_Store
-service-account*.json
-cpanel_export.zip
-public/cpanel_export.zip
+backups/
+dist/

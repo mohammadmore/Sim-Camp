@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=20">
     <title>پنل اپراتور</title>    <script src="i18n.js" data-scope="panel"></script>
     <script src="vendor/lucide-1.61.0.min.js"></script>
     <script src="common.js"></script>
@@ -741,9 +741,10 @@
     .stage-input::placeholder { font-size: 13px; opacity: 0.6; }
 
     /* Settings: the save button stays in reach at the bottom of the long form */
-    .op-sticky-save { position: sticky; bottom: 0; z-index: 3; margin: 14px -30px -30px; padding: 12px 30px 16px; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.08); }
+    .op-sticky-save { position: sticky; bottom: -30px; z-index: 3; margin: 14px -30px -30px; padding: 12px 30px 16px; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.08); }
 
     /* Login card: comfortable width on phones */
+    #boardContainer .instant-btn, #boardContainer .log-btn { min-width: 40px; min-height: 40px; }
     #loginSection { width: min(400px, 92%) !important; box-sizing: border-box; }
 
     /* Management dialog: anchored to the top, so switching tabs doesn't make it jump */
@@ -767,7 +768,7 @@
         #fjRefereeInfo > div > div:last-child { display: none !important; }
         .fj-header > :last-child { order: 3; gap: 6px !important; }
         .fj-header > :last-child > .icon-btn { width: 36px !important; height: 36px !important; }
-        #fjLogoutBtn { width: 36px; height: 36px; padding: 0 !important; justify-content: center; }
+        #fjLogoutBtn { width: 40px; height: 40px; padding: 0 !important; justify-content: center; }
         #fjLogoutBtn span { display: none; }
         .fj-tab-switcher-wrapper { order: 4; flex: 1 1 100%; }
         .fj-segment-btn { padding: 7px 14px; }
@@ -813,15 +814,11 @@
         .op-header-container > div:last-child > .icon-btn:not(.help-btn) { padding: 0 10px !important; }
         #orgTitle { white-space: normal !important; font-size: 20px !important; line-height: 1.5 !important; }
         /* JS shows the strip with an inline display:flex; two scrolling rows instead of eight */
+        /* JS shows the strip with an inline display:flex. Three short columns: every tool is in sight, nothing is hidden off-screen. */
         .op-control-strip:not([style*="none"]) { display: grid !important; }
-        .op-control-strip {
-            grid-auto-flow: column; grid-template-rows: auto auto; grid-auto-columns: max-content;
-            justify-content: start; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-            padding: 8px 10px; margin-bottom: 12px; gap: 6px;
-        }
-        .op-control-strip::-webkit-scrollbar { display: none; }
-        .op-control-strip .ctl-title { grid-row: 1 / span 2; align-self: center; writing-mode: vertical-rl; margin: 0; font-size: 12px; }
-        .op-control-strip .ctl-btn { min-height: 36px; white-space: nowrap; }
+        .op-control-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 8px 10px; margin-bottom: 12px; gap: 6px; }
+        .op-control-strip .ctl-title { grid-column: 1 / -1; margin: 0; font-size: 12px; }
+        .op-control-strip .ctl-btn { min-height: 40px; padding: 6px 4px; justify-content: center; font-size: 12.5px; text-align: center; }
         #stagesButtons { gap: 8px !important; }
         #stagesButtons > button { flex: 1 1 100%; justify-content: center; padding: 6px 12px !important; font-size: 14px; }
         #operatorSection > .glass:not(.op-control-strip) { padding: 14px !important; margin-bottom: 16px !important; }
@@ -840,9 +837,9 @@
         <img id="mainSystemLogo" src="" alt="System Logo" style="display: none; width: calc(45% + 40px); max-width: 400px; aspect-ratio: 12/5; object-fit: contain; background: transparent; border: none; box-shadow: none;">
         <img id="topOrgLogo" src="" alt="Org Logo" style="display: none; width: calc(45% + 40px); max-width: 400px; aspect-ratio: 12/5; object-fit: contain; background: transparent; border: none; box-shadow: none;">
     </div>
-    <div id="loginSection" class="glass" style="padding: 30px; width: 60%; max-width: 400px; text-align: center;">
+    <div id="loginSection" role="main" class="glass" style="padding: 30px; width: 60%; max-width: 400px; text-align: center;">
         <img id="loginLogo" style="display:none; width: 100%; max-height: 150px; object-fit: contain; margin-bottom: 15px; border-radius: 5px;" />
-        <h2 id="loginOrgName" style="margin: 0 0 5px 0; font-size: 22px;"></h2>
+        <h1 id="loginOrgName" style="margin: 0 0 5px 0; font-size: 22px;"></h1>
         <h3 id="loginCampTitle" style="margin: 0 0 20px 0; font-size: 16px; opacity: 0.8; font-weight: normal;"></h3>
         <input type="text" id="opUsername" placeholder="نام کاربری" class="settings-input" onkeydown="if(event.key === 'Enter') login()">
         <input type="password" id="opPassword" placeholder="رمز عبور" class="settings-input" onkeydown="if(event.key === 'Enter') login()">
@@ -850,11 +847,11 @@
         <p id="errorMsg" style="color: var(--error-color); display: none; margin-top: 15px;"></p>
     </div>
 
-    <div id="operatorSection" style="display: none; width: 95%; max-width: 1100px;">
+    <div id="operatorSection" role="main" style="display: none; width: 95%; max-width: 1100px;">
         <div class="op-header-container" style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 30px; gap: 20px; width: 100%;">
             <div id="userInfoContainer" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;"></div>
             <div class="op-title-section" style="width: 100%; display: flex; justify-content: center; max-width: 100%;">
-                <h2 id="orgTitle" style="margin: 0; text-align: center; font-size: clamp(20px, 4.5vw, 45px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; width: 100%; text-shadow: 0 2px 5px rgba(0,0,0,0.2);">پنل اپراتور</h2>
+                <h1 id="orgTitle" style="margin: 0; text-align: center; font-size: clamp(20px, 4.5vw, 45px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; width: 100%; text-shadow: 0 2px 5px rgba(0,0,0,0.2);">پنل اپراتور</h1>
             </div>
             
             <div style="display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; justify-content: center;">
@@ -864,7 +861,7 @@
                     <button onclick="takeSnapshot()" style="background: transparent; border: none; padding: 0 12px; cursor: pointer; color: inherit; font-size: 14px; font-family: inherit; display: flex; align-items: center; gap: 6px; border-radius: 0; box-shadow: none;" title="ثبت تصویر از وضعیت فعلی جدول"><i data-lucide="camera" style="width: 16px; height: 16px;"></i> ثبت تصویر</button>
                     <div style="width: 1px; background: var(--glass-border); align-self: stretch; margin: 8px 0;"></div>
                     <label style="display: flex; align-items: center; padding: 0 12px; cursor: pointer; gap: 6px; font-size: 13px; margin: 0;">
-                        <input type="checkbox" id="autoSnapshotToggle" onchange="toggleAutoSnapshot()" style="margin: 0;" checked>
+                        <input type="checkbox" id="autoSnapshotToggle" onchange="toggleAutoSnapshot(true)" style="margin: 0;">
                         خودکار
                     </label>
                 </div>
@@ -879,7 +876,7 @@
         </div>
 
         <div id="lockWarning" style="display: none; background: rgba(255, 76, 76, 0.2); border: 1px solid var(--error-color); color: var(--error-color); padding: 15px; border-radius: 10px; text-align: center; margin-bottom: 20px; font-weight: bold;">
-            <i data-lucide="lock"></i> این مسابقه به پایان رسیده یا توسط سوپرادمین قفل شده است و امکان تغییر امتیاز یا تنظیمات وجود ندارد. (باز کردن قفل فقط از پنل سوپرادمین)
+            <i data-lucide="lock"></i> این مسابقه به پایان رسیده یا توسط سوپرادمین قفل شده است و امکان تغییر امتیاز یا تنظیمات وجود ندارد. (پایان مسابقه از «تاریخچه تغییرات» و قفل سوپرادمین از پنل او باز می‌شود.)
         </div>
 
         <div id="opControlStrip" class="op-control-strip glass" style="display: none;" aria-label="میز کنترل"></div>
@@ -1117,10 +1114,12 @@
         window.AUTH_STORAGE_KEY = 'camp_token_' + campId;
         // Older versions kept the password itself in the browser; remove it.
         try { sessionStorage.removeItem('camp_auth_' + campId); } catch (e) {}
+        let sessionEnded = false;
         window.onAuthExpired = function () {
+            if (sessionEnded) return;
+            sessionEnded = true;
             Auth.clear();
-            alert('نشست شما منقضی شده یا دسترسی شما تغییر کرده است. لطفاً دوباره وارد شوید.');
-            window.location.reload();
+            uiAlert('نشست شما منقضی شده یا دسترسی شما تغییر کرده است. لطفاً دوباره وارد شوید.\nاگر امتیازی در صف ارسال باشد، بعد از ورود خودکار فرستاده می‌شود.').then(() => window.location.reload());
         };
 
         if (campId) {
@@ -1189,6 +1188,9 @@
             });
         }
 
+        // Numbers in the camp's digits.
+        const faN = v => fmtNum(v, currentNumLang);
+
         // Numeric value of a score entry ('-' / DNF counts as 0); decimals are kept.
         function scoreNum(v) {
             if (v === '-' || (typeof v === 'string' && v.toLowerCase() === 'dnf')) return 0;
@@ -1211,11 +1213,14 @@
             return override ? [override] : entries;
         }
 
-        let lastPollEtag = null, unchangedPolls = 0;
+        let lastPollEtag = null, unchangedPolls = 0, pollBusy = false, pollAfter = 0;
         setInterval(() => {
-            if (!currentUser || document.hidden) return; // nothing to refresh before login / in a background tab
+            // Nothing to refresh before login or in a background tab; never two polls at once on a slow network.
+            if (!currentUser || document.hidden || pollBusy || Date.now() < pollAfter) return;
+            pollBusy = true;
             fetch(`/api?action=poll&id=${campId}`)
             .then(res => {
+                if (res.status === 429 || res.status === 503) pollAfter = Date.now() + 1000 * Math.min(30, parseInt(res.headers.get('Retry-After'), 10) || 10);
                 if (!res.ok) return Promise.reject();
                 // Same version as last time (the server answered "304 Not Modified"): nothing to redraw
                 // (a full redraw still happens every few polls, in case the screen changed locally).
@@ -1232,6 +1237,9 @@
             currentTeams = data.teams;
             currentNumLang = data.numLang || 'fa';
             currentDir = data.dir || 'rtl';
+            if (data.orgName !== undefined) currentOrgName = data.orgName;
+            if (data.title !== undefined) currentTitle = data.title;
+            if (data.logo !== undefined) currentLogo = data.logo;
             I18N.campLang(data.uiLang, data);
             if (data.fieldJudgingMode) currentFieldJudgingMode = data.fieldJudgingMode;
             if (data.fieldJudgingValues) currentFieldJudgingValues = data.fieldJudgingValues;
@@ -1267,7 +1275,7 @@
                 renderPreviewBoard();
                 renderStagesButtons();
             }
-        }).catch(e => { ConnectionStatus.fail(); }); }, 2000);
+        }).catch(e => { ConnectionStatus.fail(); }).finally(() => { pollBusy = false; }); }, 2000);
 
         // Color Picker Logic
         let colorTarget = null;
@@ -1455,11 +1463,6 @@
         function renderDashboard() {
             renderStagesButtons();
             renderPreviewBoard();
-            const autoSnap = document.getElementById('autoSnapshotToggle');
-            if (autoSnap) {
-                autoSnap.checked = true;
-                toggleAutoSnapshot(false);
-            }
         }
 
         function getStageCriteria(stage) {
@@ -1614,11 +1617,14 @@
             } else if (rank === 3) {
                 return `<span class="stage-rank-badge rank-3" title="مقام سوم"><span class="medal-icon">🥉</span> رتبه ۳</span>`;
             } else if (typeof rank === 'number') {
-                return `<span class="stage-rank-badge rank-other">رتبه ${rank}</span>`;
+                return `<span class="stage-rank-badge rank-other">رتبه ${faN(rank)}</span>`;
             } else {
                 return `<span class="stage-rank-badge rank-pending">ثبت‌نشده</span>`;
             }
         }
+
+        // Row colours depend on the theme.
+        new MutationObserver(() => { if (currentUser && currentTeams.length) renderPreviewBoard(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
         function renderStagesButtons() {
             const container = document.getElementById('stagesButtons');
@@ -1636,18 +1642,18 @@
                 if (currentCampType === 'tiered') {
                     const isClosed = currentClosedStages && currentClosedStages[stage.id];
                     if (isClosed) {
-                        tieredBadge = `<span style="font-size: 11px; margin-right: 6px; background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(16, 185, 129, 0.45); color: var(--success-color); padding: 2px 7px; border-radius: 6px;">🔒 محاسبه شده</span>`;
+                        tieredBadge = `<span style="font-size: 12px; margin-right: 6px; background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(16, 185, 129, 0.45); color: var(--success-color); padding: 2px 7px; border-radius: 6px;">🔒 محاسبه شده</span>`;
                     } else {
-                        tieredBadge = `<span style="font-size: 11px; margin-right: 6px; background: rgba(245, 158, 11, 0.25); border: 1px solid rgba(245, 158, 11, 0.45); color: var(--tx-amber); padding: 2px 7px; border-radius: 6px;">⏳ در حال برگزاری</span>`;
+                        tieredBadge = `<span style="font-size: 12px; margin-right: 6px; background: rgba(245, 158, 11, 0.25); border: 1px solid rgba(245, 158, 11, 0.45); color: var(--tx-amber); padding: 2px 7px; border-radius: 6px;">⏳ در حال برگزاری</span>`;
                     }
                 }
 
                 let multBadge = '';
                 if (stage.multiplier && stage.multiplier !== 1) {
-                    multBadge = `<span style="font-size: 11px; margin-right: 5px; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: var(--tx-indigo); padding: 2px 7px; border-radius: 6px; font-weight: 800;" title="ضریب این مرحله ${fmtNum(stage.multiplier, currentNumLang)} است">ضریب ${fmtNum(stage.multiplier, currentNumLang)}</span>`;
+                    multBadge = `<span style="font-size: 12px; margin-right: 5px; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: var(--tx-indigo); padding: 2px 7px; border-radius: 6px; font-weight: 800;" title="ضریب این مرحله ${fmtNum(stage.multiplier, currentNumLang)} است">ضریب ${fmtNum(stage.multiplier, currentNumLang)}</span>`;
                 }
 
-                btn.innerHTML = `<span style="font-size: 14px; margin-left: 6px;">${criteria.unit === 'time' ? (criteria.timeOrder === 'asc' ? '⚡' : '⏳') : '🎯'}</span> <span>${esc(stage.name)}</span> <span style="font-size: 11px; opacity: 0.85; margin-right: 6px; background: rgba(255,255,255,0.12); padding: 2px 7px; border-radius: 6px;">${criteria.badgeText}</span>${multBadge}${tieredBadge}`;
+                btn.innerHTML = `<span style="font-size: 14px; margin-left: 6px;">${criteria.unit === 'time' ? (criteria.timeOrder === 'asc' ? '⚡' : '⏳') : '🎯'}</span> <span>${esc(stage.name)}</span> <span style="font-size: 12px; opacity: 0.85; margin-right: 6px; background: rgba(255,255,255,0.12); padding: 2px 7px; border-radius: 6px;">${criteria.badgeText}</span>${multBadge}${tieredBadge}`;
                 btn.title = `ثبت و رده‌بندی برای ${esc(stage.name)} (${criteria.descText})`;
                 btn.style.padding = '8px 16px';
                 btn.style.display = 'inline-flex';
@@ -1855,7 +1861,7 @@
                                 <div class="team-color-indicator" style="width: 25px; height: 25px; border-radius: 50%; background: ${safeColor(team.color, '#fff')}; flex-shrink: 0;"></div>
                                 <div style="display: flex; flex-direction: column; min-width: 0;">
                                     <h3 class="team-name-op" style="margin: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(team.name)}</h3>
-                                    <span class="team-stages-summary" onclick="openJudgesBreakdownModal()" style="font-size: 11px; opacity: 0.85; cursor: pointer; color: var(--blue-color); display: flex; align-items: center; gap: 4px; margin-top: 2px;" title="مشاهده جدول تفکیک داوران"><i data-lucide="layers" style="width: 12px; height: 12px;"></i> مراحل: <strong>${stageSumForTeam}</strong> (مجموع داوران)</span>
+                                    <span class="team-stages-summary" onclick="openJudgesBreakdownModal()" style="font-size: 12px; opacity: 0.85; cursor: pointer; color: var(--blue-color); display: flex; align-items: center; gap: 4px; margin-top: 2px;" title="مشاهده جدول تفکیک داوران"><i data-lucide="layers" style="width: 12px; height: 12px;"></i> مراحل: <strong>${stageSumForTeam}</strong> (مجموع داوران)</span>
                                 </div>
                             </div>
                             
@@ -1882,7 +1888,7 @@
                     refreshIcons();
                 
                 row.querySelector('.team-row').style.borderRightColor = team.color;
-                row.querySelector('.team-row').style.backgroundColor = `${hexToRgba(team.color, 0.3)}`;
+                row.querySelector('.team-row').style.backgroundColor = document.documentElement.getAttribute('data-theme') === 'dark' ? hexToRgba(team.color, 0.3) : rowTint(team.color, 'soft');
                 row.querySelector('.team-color-indicator').style.background = team.color;
                 row.querySelector('h3').innerText = team.name;
                 row.querySelector('.score-val').innerText = fmtNum(team.score, currentNumLang);
@@ -1963,7 +1969,7 @@
                         const logPic = log.user.profilePic || log.user.photo || log.user.avatar || log.user.image;
                         const logName = (log.user.firstName ? `${log.user.firstName} ${log.user.lastName || ''}`.trim() : log.user.username) || '';
                         userStr = `
-                            <div style="font-size: 11px; color: var(--blue-color); margin-top: 3px; display: flex; align-items: center; gap: 6px;">
+                            <div style="font-size: 12px; color: var(--blue-color); margin-top: 3px; display: flex; align-items: center; gap: 6px;">
                                 ${logPic ? `<img src="${esc(safeUrl(logPic))}" alt="${esc(logName)}" style="width: 20px; height: 20px; border-radius: 50%; object-fit: cover; border: 1px solid var(--glass-border); display: block;" onerror="this.style.display='none'">` : ''}
                                 <span>توسط: ${esc(logName)}</span>
                             </div>
@@ -1974,7 +1980,7 @@
                     if (log.type === 'stage' && team.judgeStageScores && team.judgeStageScores[log.stageId]) {
                         const jEntries = Object.values(team.judgeStageScores[log.stageId]);
                         if (jEntries.length > 0) {
-                            stageJudgesStr = '<div style="font-size: 11px; opacity: 0.9; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 5px;">';
+                            stageJudgesStr = '<div style="font-size: 12px; opacity: 0.9; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 5px;">';
                             jEntries.forEach(je => {
                                 const rBadge = je.judgeRole === 'head_referee' ? 'سرداور' : 'داور';
                                 stageJudgesStr += `<span style="background: rgba(255,255,255,0.08); padding: 2px 7px; border-radius: 8px; border: 1px solid var(--glass-border);">${esc(je.judgeName || 'داور')} (${rBadge}): <strong style="color:var(--blue-color);">${esc(je.score)}</strong></span>`;
@@ -2073,7 +2079,7 @@
         }
 
         function openScoreModal(stageId) {
-            if(isLocked) return alert("مسابقه قفل است.");
+            if(isLocked) return uiAlert("مسابقه قفل است.");
             const stage = currentStages.find(s => s.id === stageId);
             if(!stage) return;
             currentScoreModalStageId = stageId;
@@ -2127,14 +2133,14 @@
             const scaledLadder = ladder.map(x => Math.round(x * mult));
             const prevMult = document.getElementById('previewMultVal');
             const prevLadder = document.getElementById('previewScaledLadder');
-            if (prevMult) prevMult.innerText = mult;
-            if (prevLadder) prevLadder.innerText = scaledLadder.join('، ') + ' امتیاز';
+            if (prevMult) prevMult.innerText = faN(mult);
+            if (prevLadder) prevLadder.innerText = scaledLadder.map(faN).join('، ') + ' امتیاز';
         }
 
-        function closeTieredStage(stageId, reopen = false) {
-            if (isLocked) return alert("مسابقه قفل است.");
+        async function closeTieredStage(stageId, reopen = false) {
+            if (isLocked) return uiAlert("مسابقه قفل است.");
             const actionText = reopen ? "بازگشایی مرحله و حذف امتیازات پلکانی" : "بستن مرحله و محاسبه امتیازات پلکانی بر اساس رتبه";
-            if (!confirm(`آیا از ${actionText} برای این مرحله اطمینان دارید؟`)) return;
+            if (!await uiConfirm(`آیا از ${actionText} برای این مرحله اطمینان دارید؟`)) return;
 
             const btn = document.getElementById('btnCloseTieredStage');
             if (btn) {
@@ -2190,12 +2196,12 @@
                     renderScoreModalTeams(stageId);
                     if (typeof renderStagesJudgingView === 'function') renderStagesJudgingView();
                 } else {
-                    alert(res.error || "خطا در عملیات بستن یا بازگشایی مرحله");
+                    uiAlert(res.error || "خطا در عملیات بستن یا بازگشایی مرحله");
                     if (btn) btn.disabled = false;
                 }
             })
             .catch(err => {
-                alert("خطا در ارتباط با سرور: " + (err.message || err));
+                uiAlert("خطا در ارتباط با سرور: " + (err.message || err));
                 if (btn) btn.disabled = false;
             });
         }
@@ -2227,19 +2233,19 @@
                             const scoreText = (r.isDnf || r.rank === '-') 
                                 ? '۰ امتیاز (عدم اتمام)' 
                                 : (activeMultiplier !== 1 
-                                    ? `<span style="opacity: 0.8; font-size: 11px; margin-left: 4px;">(${r.baseScore || Math.round(r.assignedScore / activeMultiplier)} × ${activeMultiplier})</span> ${r.assignedScore} امتیاز` 
-                                    : `${r.assignedScore} امتیاز`);
+                                    ? `<span style="opacity: 0.8; font-size: 12px; margin-left: 4px;">(${faN(r.baseScore || Math.round(r.assignedScore / activeMultiplier))} × ${faN(activeMultiplier)})</span> ${faN(r.assignedScore)} امتیاز` 
+                                    : `${faN(r.assignedScore)} امتیاز`);
                             return `
                             <div style="display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: rgba(255,255,255,0.06); border-radius: 8px; margin-top: 5px; font-size: 13px;">
                                 <div style="display: flex; align-items: center; gap: 8px;">
                                     <span style="font-weight: 800; min-width: 60px; color: ${r.rank === 1 ? 'var(--tx-gold)' : (r.rank === 2 ? 'var(--tx-silver)' : (r.rank === 3 ? 'var(--tx-bronze)' : 'var(--text-color)'))};">
-                                        ${r.isDnf || r.rank === '-' ? '🚫 عدم اتمام (-)' : `رتبه ${r.rank}`}
+                                        ${r.isDnf || r.rank === '-' ? '🚫 عدم اتمام (-)' : `رتبه ${faN(r.rank)}`}
                                     </span>
                                     <span style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: ${safeColor(r.teamColor, '#fff')};"></span>
                                     <span style="font-weight: 700;">${esc(r.teamName)}</span>
                                 </div>
                                 <div style="display: flex; align-items: center; gap: 14px;">
-                                    <span style="opacity: 0.8; font-size: 12px;">${r.isDnf ? 'بدون زمان (-)' : `${r.rawValue} ${criteria.unitLabel}`}</span>
+                                    <span style="opacity: 0.8; font-size: 12px;">${r.isDnf ? 'بدون زمان (-)' : `${faN(r.rawValue)} ${criteria.unitLabel}`}</span>
                                     <span style="background: rgba(16, 185, 129, 0.2); color: var(--success-color); border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 10px; border-radius: 12px; font-weight: 800; font-size: 13px;">${scoreText}</span>
                                 </div>
                             </div>
@@ -2258,9 +2264,9 @@
                                 </button>
                             </div>
                             <div style="margin-top: 8px; font-size: 12px; opacity: 0.9; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                                <span>جدول پایه: ${ladder.join('، ')}</span>
-                                <span style="background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--tx-indigo); padding: 2px 8px; border-radius: 6px; font-weight: 800;">ضریب مرحله: ×${activeMultiplier}</span>
-                                <span style="color: var(--tx-green); font-weight: 700;">امتیازات اعمال شده: ${effectiveLadder.join('، ')} امتیاز</span>
+                                <span>جدول پایه: ${ladder.map(faN).join('، ')}</span>
+                                <span style="background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--tx-indigo); padding: 2px 8px; border-radius: 6px; font-weight: 800;">ضریب مرحله: ×${faN(activeMultiplier)}</span>
+                                <span style="color: var(--tx-green); font-weight: 700;">امتیازات اعمال شده: ${effectiveLadder.map(faN).join('، ')} امتیاز</span>
                             </div>
                             ${resRowsHtml ? `<div style="margin-top: 10px; max-height: 190px; overflow-y: auto;">${resRowsHtml}</div>` : ''}
                         </div>
@@ -2278,12 +2284,12 @@
                                         <span style="font-size: 12px; color: var(--tx-indigo); font-weight: 700;">ضریب مرحله:</span>
                                         <input type="number" id="modalStageMultiplierInput" step="0.5" min="0.1" value="${stageMultiplier}" style="width: 55px; margin: 0; padding: 2px 4px; text-align: center; font-size: 13px; font-weight: 800; border-radius: 5px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.35); color: #fff;" oninput="updateModalTieredPreview('${stage.id}')">
                                     </div>
-                                    <span style="font-size: 12px; opacity: 0.85; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 6px;">جدول پایه: ${ladder.join('، ')}</span>
+                                    <span style="font-size: 12px; opacity: 0.85; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 6px;">جدول پایه: ${ladder.map(faN).join('، ')}</span>
                                 </div>
                             </div>
                             <div id="modalTieredMultiplierPreview" style="background: rgba(99, 102, 241, 0.12); border: 1px dashed rgba(99, 102, 241, 0.4); padding: 8px 12px; border-radius: 8px; font-size: 12px; color: var(--tx-indigo); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
-                                <span>🎯 امتیازات نهایی پلکانی (با ضریب <b id="previewMultVal">${stageMultiplier}</b>):</span>
-                                <strong id="previewScaledLadder" style="color: var(--tx-sky); font-size: 13px; letter-spacing: 0.5px;">${scaledLadder.join('، ')} امتیاز</strong>
+                                <span>🎯 امتیازات نهایی پلکانی (با ضریب <b id="previewMultVal">${faN(stageMultiplier)}</b>):</span>
+                                <strong id="previewScaledLadder" style="color: var(--tx-sky); font-size: 13px; letter-spacing: 0.5px;">${scaledLadder.map(faN).join('، ')} امتیاز</strong>
                             </div>
                             <div style="font-size: 12px; opacity: 0.85; line-height: 1.5; margin-bottom: 12px;">
                                 امتیاز دادن داوران در این تب تغییری در جدول اصلی ایجاد نمی‌کند تا زمانی که پس از تکمیل نهایی، دکمه بستن مرحله و محاسبه امتیازات را فشار دهید.
@@ -2319,7 +2325,7 @@
             displayList.forEach(item => {
                 const team = item.team;
                 const dnf = isTeamStageDnf(team, stage.id);
-                let currentScore = 0;
+                let currentScore = ''; // no score yet: an empty field, not a zero
                 if(team.stageScores && team.stageScores[stage.id] !== undefined) {
                     currentScore = team.stageScores[stage.id];
                 }
@@ -2343,7 +2349,7 @@
                             <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.08); border: 1px solid var(--glass-border); padding: 4px 10px; border-radius: 12px; font-size: 12px;">
                                 ${photoHtml}
                                 <span>${esc(j.judgeName || 'داور')} (${roleBadge}):</span>
-                                <strong style="color: ${isJDnf ? '#ef4444' : 'var(--blue-color)'}; font-size: 13px;">${isJDnf ? 'عدم اتمام (-)' : `${s} ${criteria.unitLabel}`}</strong>
+                                <strong style="color: ${isJDnf ? '#ef4444' : 'var(--blue-color)'}; font-size: 13px;">${isJDnf ? 'عدم اتمام (-)' : `${faN(s)} ${criteria.unitLabel}`}</strong>
                                 <button type="button" onclick="deleteJudgeStageScore('${stage.id}', '${team.id}', ${jsArg(j.judgeKey)})" style="background: transparent; border: none; color: var(--danger-color); cursor: pointer; padding: 0 4px; font-size: 14px; font-weight: bold;" title="حذف امتیاز این داور">×</button>
                             </div>
                         `;
@@ -2357,14 +2363,14 @@
                         judgesListHtml += `
                             <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(37,99,235,0.12); border: 1px solid rgba(37,99,235,0.3); border-radius: 8px; padding: 6px 12px; margin-top: 4px;">
                                 <span style="font-size: 12px; font-weight: 700; color: var(--text-color);"><i data-lucide="timer" style="width: 14px; height: 14px; vertical-align: middle;"></i> زمان ملاک مرحله (قانون ۱ - اولین داور):</span>
-                                <span style="font-size: 15px; font-weight: 800; color: var(--tx-blue);">${chosenTime} ${criteria.unitLabel}</span>
+                                <span style="font-size: 15px; font-weight: 800; color: var(--tx-blue);">${faN(chosenTime)} ${criteria.unitLabel}</span>
                             </div>
                         `;
                     } else {
                         judgesListHtml += `
                             <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(37,99,235,0.12); border: 1px solid rgba(37,99,235,0.3); border-radius: 8px; padding: 6px 12px; margin-top: 4px;">
                                 <span style="font-size: 12px; font-weight: 700; color: var(--text-color);"><i data-lucide="calculator" style="width: 14px; height: 14px; vertical-align: middle;"></i> مجموع سهم همه داوران:</span>
-                                <span style="font-size: 15px; font-weight: 800; color: var(--tx-blue);">${judgesSum} ${criteria.unitLabel}</span>
+                                <span style="font-size: 15px; font-weight: 800; color: var(--tx-blue);">${faN(judgesSum)} ${criteria.unitLabel}</span>
                             </div>
                         `;
                     }
@@ -2406,7 +2412,7 @@
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 ${dnfButtonHtml}
                                 <span style="font-size: 12px; opacity: 0.75;">مقدار (${criteria.unitLabel}):</span>
-                                <input type="text" id="score_${team.id}" value="${esc(finalInputVal)}" data-orig="${esc(finalInputVal)}" data-dnf="${finalInputVal === '-' ? 'true' : 'false'}" class="stage-input" style="width: 85px; height: 35px; padding: 4px; text-align: center; font-size: 16px; font-weight: 800; color: ${finalInputVal === '-' ? '#ef4444' : 'inherit'};">
+                                <input type="text" id="score_${team.id}" value="${esc(finalInputVal)}" placeholder="—" data-orig="${esc(finalInputVal)}" data-dnf="${finalInputVal === '-' ? 'true' : 'false'}" class="stage-input" style="width: 85px; height: 35px; padding: 4px; text-align: center; font-size: 16px; font-weight: 800; color: ${finalInputVal === '-' ? '#ef4444' : 'inherit'};">
                             </div>
                         </div>
                         ${judgesListHtml}
@@ -2416,9 +2422,9 @@
             if (typeof refreshIcons === 'function') refreshIcons();
         }
 
-        function deleteJudgeStageScore(stageId, teamId, judgeKey) {
-            if (isLocked) return alert("مسابقه قفل است.");
-            if (!confirm("آیا از حذف امتیاز این داور برای این تیم اطمینان دارید؟")) return;
+        async function deleteJudgeStageScore(stageId, teamId, judgeKey) {
+            if (isLocked) return uiAlert("مسابقه قفل است.");
+            if (!await uiConfirm("آیا از حذف امتیاز این داور برای این تیم اطمینان دارید؟")) return;
 
             fetch(`/api/judge_stage_score?id=${campId}`, {
                 method: 'POST',
@@ -2446,17 +2452,23 @@
             if (isLocked) return;
             const stageId = document.getElementById('currentStageId').value;
             const scores = {};
+            let invalid = null, cleared = null;
             currentTeams.forEach(team => {
                 const input = document.getElementById(`score_${team.id}`);
                 if (!input) return;
                 const rawVal = input.value.trim();
                 const isDnf = rawVal === '-' || rawVal.toLowerCase() === 'dnf' || input.dataset.dnf === 'true';
-                const val = isDnf ? '-' : (parseScoreInput(rawVal) || 0);
                 const orig = input.dataset.orig;
-                const origIsDnf = orig === '-';
-                const changed = isDnf ? !origIsDnf : (origIsDnf || (parseFloat(orig) || 0) !== val);
-                if (changed) scores[team.id] = val;
+                if (!isDnf && rawVal === '') { if (orig !== '') cleared = cleared || input; return; }
+                const val = isDnf ? '-' : parseScoreInput(rawVal);
+                if (!isDnf && isNaN(val)) { invalid = invalid || input; return; }
+                if (isDnf ? orig !== '-' : (orig === '' || orig === '-' || parseFloat(orig) !== val)) scores[team.id] = val;
             });
+            if (invalid || cleared) {
+                showFloatingError(invalid ? 'مقدار واردشده معتبر نیست. نمونه: ۸۳٫۵ یا ۱:۲۳٫۵' : 'خالی کردن کادر نمره را حذف نمی‌کند. برای امتیاز صفر عدد ۰ را بنویسید؛ برای حذف، دکمه حذف کنار نمره داور را بزنید.');
+                (invalid || cleared).focus();
+                return;
+            }
             if (Object.keys(scores).length === 0) {
                 FormGuard.reset('score');
                 document.getElementById('scoreModal').style.display = 'none';
@@ -2477,26 +2489,27 @@
             .catch(e => window.showToast('ذخیره نمرات انجام نشد: ' + e.message, 'error'));
         }
 
-        // Saves camp settings / team & stage definitions. Scores are never sent from here.
-        function syncData() {
+        // What the settings form edits. Scores are never sent from here.
+        function settingsSnapshot() {
+            return {
+                teams: currentTeams.map(t => ({ id: t.id, name: t.name, color: t.color, image: t.image || '', happyImage: t.happyImage || '', sadImage: t.sadImage || '' })),
+                stages: currentStages.map(st => ({ id: st.id, name: st.name, unit: st.unit, timeOrder: st.timeOrder, multiplier: st.multiplier })),
+                orgName: currentOrgName, title: currentTitle, logo: currentLogo,
+                numLang: currentNumLang, dir: currentDir,
+                fieldJudgingMode: currentFieldJudgingMode, fieldJudgingValues: currentFieldJudgingValues,
+                positiveTags: currentPositiveTags, negativeTags: currentNegativeTags,
+                campType: currentCampType, tieredPointsLadder: currentTieredPointsLadder
+            };
+        }
+        let settingsBase = null; // the values the open form started from
+
+        // body: the edited values; base: what they were when the form opened. The server applies only
+        // the difference, so two managers editing at the same time do not undo each other's work.
+        function syncData(body, base) {
             return fetch(`/api?id=${campId}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
-                    teams: currentTeams.map(t => ({ id: t.id, name: t.name, color: t.color, image: t.image || '', happyImage: t.happyImage || '', sadImage: t.sadImage || '' })),
-                    stages: currentStages, 
-                    orgName: currentOrgName, 
-                    title: currentTitle, 
-                    logo: currentLogo, 
-                    numLang: currentNumLang, 
-                    dir: currentDir,
-                    fieldJudgingMode: currentFieldJudgingMode,
-                    fieldJudgingValues: currentFieldJudgingValues,
-                    positiveTags: currentPositiveTags,
-                    negativeTags: currentNegativeTags,
-                    campType: currentCampType,
-                    tieredPointsLadder: currentTieredPointsLadder
-                })
+                body: JSON.stringify({ ...body, base })
             })
             .then(jsonOrThrow)
             .then(() => fetch(`/api?action=poll&id=${campId}`))
@@ -2504,6 +2517,15 @@
             .then(data => {
                 if (data.teams) { currentTeams = data.teams; ensureLogsFormat(currentTeams); }
                 if (data.stages) currentStages = data.stages;
+                ['orgName', 'title', 'logo'].forEach(k => { if (data[k] !== undefined) ({ orgName: v => { currentOrgName = v; }, title: v => { currentTitle = v; }, logo: v => { currentLogo = v; } })[k](data[k]); });
+                if (data.numLang) currentNumLang = data.numLang;
+                if (data.dir) currentDir = data.dir;
+                if (data.fieldJudgingMode) currentFieldJudgingMode = data.fieldJudgingMode;
+                if (data.fieldJudgingValues) currentFieldJudgingValues = data.fieldJudgingValues;
+                if (data.positiveTags) currentPositiveTags = data.positiveTags;
+                if (data.negativeTags) currentNegativeTags = data.negativeTags;
+                if (data.campType) currentCampType = data.campType;
+                if (data.tieredPointsLadder) currentTieredPointsLadder = data.tieredPointsLadder;
                 return data;
             })
             .catch(e => {
@@ -2608,6 +2630,7 @@
                 showFloatingError("تنظیمات و بارگذاری تصاویر فقط در اختیار سوپرادمین، اپراتور و داور ارشد است.");
                 return;
             }
+            settingsBase = JSON.parse(JSON.stringify(settingsSnapshot()));
             document.getElementById('editOrgName').value = currentOrgName;
             document.getElementById('editCampTitle').value = currentTitle;
             document.getElementById('editNumLang').value = currentNumLang;
@@ -2650,13 +2673,13 @@
             const sec = document.getElementById('editTieredSection');
             if (sec) sec.style.display = (type === 'tiered') ? 'block' : 'none';
         }
-        function closeGuardedModal(id, guard) {
-            if (!FormGuard.confirmDiscard(guard)) return;
+        async function closeGuardedModal(id, guard) {
+            if (!await FormGuard.confirmDiscard(guard)) return;
             document.getElementById(id).style.display = 'none';
         }
 
-        function closeSettings(force) {
-            if (!force && !FormGuard.confirmDiscard('settings')) return;
+        async function closeSettings(force) {
+            if (!force && !await FormGuard.confirmDiscard('settings')) return;
             FormGuard.reset('settings');
             document.body.style.overflow = '';
             document.getElementById('settingsModal').style.display = 'none';
@@ -2711,34 +2734,34 @@
                             
                         </div>
                         <input type="text" class="t-image" placeholder="عکس اصلی ۱۶:۹ (پیش‌فرض)" value="${esc(image)}" style="flex: 1; min-width: 120px; margin: 0;" oninput="updateTeamImgThumb(this)">
-                        <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس از فایل (نسبت ۱۶:۹)" style="padding: 5px 9px; font-size: 11px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 12px; height: 12px;"></i> آپلود</button>
-                        <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 5px 7px; font-size: 11px; display: ${image ? 'inline-flex' : 'none'};">✕</button>
+                        <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس از فایل (نسبت ۱۶:۹)" style="padding: 5px 9px; font-size: 12px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 12px; height: 12px;"></i> آپلود</button>
+                        <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 5px 7px; font-size: 12px; display: ${image ? 'inline-flex' : 'none'};">✕</button>
                         <input type="file" accept="image/*" class="t-photo-file-input" style="display: none;" onchange="handleCustomPhotoSelected(this, '.t-image')">
                     </div>
 
                     <!-- عکس‌های واکنشی اختیاری (خوشحالی و ناراحتی) -->
                     <div style="background: rgba(0,0,0,0.12); padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--glass-border); display: flex; flex-direction: column; gap: 6px;">
-                        <span style="font-size: 11px; opacity: 0.85; font-weight: bold; color: var(--text-color);">عکس‌های واکنش امتیاز (اختیاری ۱۶:۹ - در صورت خالی بودن، عکس اصلی استفاده می‌شود):</span>
+                        <span style="font-size: 12px; opacity: 0.85; font-weight: bold; color: var(--text-color);">عکس‌های واکنش امتیاز (اختیاری ۱۶:۹ - در صورت خالی بودن، عکس اصلی استفاده می‌شود):</span>
                         
                         <!-- عکس خوشحالی (+) -->
                         <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                             <div class="t-img-thumb" style="width: 46px; height: 26px; aspect-ratio: 16/9; border-radius: 5px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--input-bg); display: flex; align-items: center; justify-content: center; position: relative;" title="پیش‌نمایش عکس خوشحالی">
-                                ${happyImage ? `<img src="${esc(safeUrl(happyImage))}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : `<span style="font-size: 11px;">😄</span>`}
+                                ${happyImage ? `<img src="${esc(safeUrl(happyImage))}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : `<span style="font-size: 12px;">😄</span>`}
                             </div>
                             <input type="text" class="t-happy-image" placeholder="عکس حالت خوشحالی (+)" value="${esc(happyImage)}" style="flex: 1; min-width: 120px; margin: 0; font-size: 12px;" oninput="updateTeamImgThumb(this)">
-                            <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس خوشحالی" style="padding: 4px 8px; font-size: 11px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 11px; height: 11px;"></i> آپلود</button>
-                            <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 4px 6px; font-size: 11px; display: ${happyImage ? 'inline-flex' : 'none'};">✕</button>
+                            <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس خوشحالی" style="padding: 4px 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 11px; height: 11px;"></i> آپلود</button>
+                            <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 4px 6px; font-size: 12px; display: ${happyImage ? 'inline-flex' : 'none'};">✕</button>
                             <input type="file" accept="image/*" class="t-photo-file-input" style="display: none;" onchange="handleCustomPhotoSelected(this, '.t-happy-image')">
                         </div>
 
                         <!-- عکس ناراحتی (-) -->
                         <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                             <div class="t-img-thumb" style="width: 46px; height: 26px; aspect-ratio: 16/9; border-radius: 5px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--input-bg); display: flex; align-items: center; justify-content: center; position: relative;" title="پیش‌نمایش عکس ناراحتی">
-                                ${sadImage ? `<img src="${esc(safeUrl(sadImage))}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : `<span style="font-size: 11px;">😔</span>`}
+                                ${sadImage ? `<img src="${esc(safeUrl(sadImage))}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : `<span style="font-size: 12px;">😔</span>`}
                             </div>
                             <input type="text" class="t-sad-image" placeholder="عکس حالت ناراحتی (-)" value="${esc(sadImage)}" style="flex: 1; min-width: 120px; margin: 0; font-size: 12px;" oninput="updateTeamImgThumb(this)">
-                            <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس ناراحتی" style="padding: 4px 8px; font-size: 11px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 11px; height: 11px;"></i> آپلود</button>
-                            <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 4px 6px; font-size: 11px; display: ${sadImage ? 'inline-flex' : 'none'};">✕</button>
+                            <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس ناراحتی" style="padding: 4px 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 11px; height: 11px;"></i> آپلود</button>
+                            <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 4px 6px; font-size: 12px; display: ${sadImage ? 'inline-flex' : 'none'};">✕</button>
                             <input type="file" accept="image/*" class="t-photo-file-input" style="display: none;" onchange="handleCustomPhotoSelected(this, '.t-sad-image')">
                         </div>
                     </div>
@@ -2773,7 +2796,7 @@
                 if (clearBtn) clearBtn.style.display = 'inline-flex';
                 if (typeof showToast === 'function') showToast("عکس ۱۶:۹ با موفقیت تنظیم شد.", "success");
             } catch (err) {
-                alert("خطا در تنظیم تصویر: " + err.message);
+                uiAlert("خطا در تنظیم تصویر: " + err.message);
             } finally {
                 fileInput.value = '';
             }
@@ -2802,9 +2825,9 @@
                 const isHappy = textInput.classList.contains('t-happy-image');
                 const isSad = textInput.classList.contains('t-sad-image');
                 if (isHappy) {
-                    thumb.innerHTML = `<span style="font-size: 11px;">😄</span>`;
+                    thumb.innerHTML = `<span style="font-size: 12px;">😄</span>`;
                 } else if (isSad) {
-                    thumb.innerHTML = `<span style="font-size: 11px;">😔</span>`;
+                    thumb.innerHTML = `<span style="font-size: 12px;">😔</span>`;
                 } else {
                     thumb.innerHTML = `<i data-lucide="image" style="width: 14px; height: 14px; opacity: 0.5;"></i>`;
                 }
@@ -2841,7 +2864,7 @@
                         }
 
                         ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, targetW, targetH);
-                        // WebP where supported keeps the camp document small (Firestore limit: 1 MB per camp).
+                        // WebP where supported keeps the camp document small.
                         const webp = canvas.toDataURL('image/webp', 0.75);
                         resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.75));
                     };
@@ -2978,13 +3001,12 @@
 
             return null;
         }
-        function saveSettings() { console.log("saveSettings clicked");
+        function saveSettings() {
+
             const newTeams = Array.from(document.querySelectorAll('#editTeamsList .dynamic-item')).map(el => {
                 const nameInput = el.querySelector('.t-name') || el.querySelector('input');
                 const imageInput = el.querySelector('.t-image');
                 const colorBtn = el.querySelector('.color-btn');
-                let sScores = (el.dataset.stagescores && el.dataset.stagescores !== 'undefined') ? JSON.parse(el.dataset.stagescores) : {};
-                if (Array.isArray(sScores)) sScores = {};
                 const happyImgInput = el.querySelector('.t-happy-image');
                 const sadImgInput = el.querySelector('.t-sad-image');
                 return { 
@@ -2993,11 +3015,7 @@
                     color: colorBtn ? colorBtn.dataset.value : '#3b82f6', 
                     image: imageInput ? imageInput.value.trim() : '',
                     happyImage: happyImgInput ? happyImgInput.value.trim() : '',
-                    sadImage: sadImgInput ? sadImgInput.value.trim() : '',
-                    score: parseInt(el.dataset.score) || 0, 
-                    scoreLogs: (el.dataset.scorelogs && el.dataset.scorelogs !== 'undefined') ? JSON.parse(el.dataset.scorelogs) : [], 
-                    stageScores: sScores,
-                    judgeStageScores: (el.dataset.judgestagescores && el.dataset.judgestagescores !== 'undefined') ? JSON.parse(el.dataset.judgestagescores) : (currentTeams.find(t => t.id === el.dataset.id)?.judgeStageScores || {})
+                    sadImage: sadImgInput ? sadImgInput.value.trim() : ''
                 };
             }).filter(t => t.name !== '');
             const newStages = Array.from(document.querySelectorAll('#editStagesList .dynamic-item')).map(el => {
@@ -3030,33 +3048,24 @@
                 return;
             }
 
-            currentOrgName = document.getElementById('editOrgName').value;
-            currentTitle = document.getElementById('editCampTitle').value;
-            currentNumLang = document.getElementById('editNumLang').value;
-            currentDir = document.getElementById('editDir').value;
-            currentLogo = logoMode === 'url' ? document.getElementById('editLogoUrl').value : document.getElementById('editLogoBase64').value;
-            currentStages = newStages;
-            currentTeams = newTeams;
+            const fjVals = numberList(document.getElementById('editFieldJudgingValuesInput').value).map(x => parseInt(x)).filter(x => !isNaN(x) && x > 0);
+            const ladder = numberList(document.getElementById('editTieredPointsLadder').value).map(x => parseInt(x)).filter(x => !isNaN(x));
+            const body = {
+                teams: newTeams, stages: newStages,
+                orgName: document.getElementById('editOrgName').value,
+                title: document.getElementById('editCampTitle').value,
+                logo: logoMode === 'url' ? document.getElementById('editLogoUrl').value : document.getElementById('editLogoBase64').value,
+                numLang: document.getElementById('editNumLang').value,
+                dir: document.getElementById('editDir').value,
+                fieldJudgingMode: document.getElementById('editFieldJudgingMode').value || 'free',
+                fieldJudgingValues: fjVals.length > 0 ? fjVals : [5, 10, 15, 20],
+                positiveTags: [...tempEditPosTags], negativeTags: [...tempEditNegTags],
+                campType: document.getElementById('editCampType').value,
+                tieredPointsLadder: ladder.length > 0 ? ladder : [500, 400, 300, 200, 100]
+            };
 
-            const fjMode = document.getElementById('editFieldJudgingMode').value;
-            const rawFjVals = document.getElementById('editFieldJudgingValuesInput').value;
-            const fjVals = rawFjVals.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x) && x > 0);
-            currentFieldJudgingMode = fjMode || 'free';
-            currentFieldJudgingValues = fjVals.length > 0 ? fjVals : [5, 10, 15, 20];
-            currentPositiveTags = [...tempEditPosTags];
-            currentNegativeTags = [...tempEditNegTags];
-
-            if (document.getElementById('editCampType')) {
-                currentCampType = document.getElementById('editCampType').value;
-            }
-            if (document.getElementById('editTieredPointsLadder')) {
-                const ladderVal = document.getElementById('editTieredPointsLadder').value;
-                const cleanL = ladderVal.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x));
-                currentTieredPointsLadder = cleanL.length > 0 ? cleanL : [500, 400, 300, 200, 100];
-            }
-
-            updateHeaderUI();
-            syncData().then(() => {
+            syncData(body, settingsBase).then(() => {
+                updateHeaderUI();
                 closeSettings(true);
                 renderPreviewBoard();
                 renderStagesButtons();
@@ -3100,7 +3109,7 @@
                     btn.innerHTML = '<i data-lucide="check-circle" style="width: 18px; height: 18px; margin-left: 5px;"></i> ثبت شد'; if(typeof refreshIcons === 'function') refreshIcons();
                     setTimeout(() => btn.innerHTML = oldText, 2000);
                 }
-            }).catch(err => alert("خطا در ثبت تصویر: " + err));
+            }).catch(err => uiAlert("خطا در ثبت تصویر: " + err));
         }
     </script>
 
@@ -3132,7 +3141,10 @@
         password_change: 'تغییر رمز شخصی', board: 'کنترل تابلو', finish: 'پایان مسابقه',
         advanced: 'تنظیمات پیشرفته', freeze: 'مخفی کردن جدول', unfreeze: 'نمایش دوباره جدول', ceremony: 'شروع مراسم جوایز',
         appeal: 'رسیدگی به اعتراض', chance: 'کارت شانس', budget: 'تغییر بودجه', round: 'دور تصمیم‌گیری', bracket: 'جدول حذفی',
-        peer: 'رأی هم‌تیمی‌ها', undo: 'برگرداندن تغییر', register_approve: 'تأیید ثبت‌نام تیم'
+        peer: 'رأی هم‌تیمی‌ها', undo: 'برگرداندن تغییر', register_approve: 'تأیید ثبت‌نام تیم',
+        score_cancel: 'لغو امتیاز ثبت‌شده', judge_score_behalf: 'ثبت نمره به جای داور', admin_lock: 'قفل مسابقه (سوپرادمین)', admin_unlock: 'باز کردن قفل (سوپرادمین)',
+        admin_archive: 'آرشیو مسابقه', admin_unarchive: 'خروج از آرشیو', admin_report_link: 'لینک گزارش سازمان', admin_delete: 'انتقال به سطل زباله',
+        admin_restore: 'بازگرداندن از سطل زباله', admin_setup: 'ویرایش مسابقه در پنل سوپرادمین'
     };
 
     function isManager() { return currentUser && (currentUser.role === 'operator' || currentUser.role === 'head_referee'); }
@@ -3239,8 +3251,8 @@
         }).catch(e => showToast(e.message, 'error'));
     }
 
-    function finishCompetition() {
-        if (!confirm('مسابقه پایان یابد؟\n\n• ثبت و تغییر امتیاز برای همه قفل می‌شود\n• نتایج نهایی روی تابلو اعلام می‌شود\n• باز کردن دوباره قفل فقط از پنل سوپرادمین ممکن است')) return;
+    async function finishCompetition() {
+        if (!await uiConfirm('مسابقه پایان یابد؟\n\n• ثبت و تغییر امتیاز برای همه قفل می‌شود\n• نتایج نهایی روی تابلو اعلام می‌شود\n• اگر اشتباه شد، از «تاریخچه تغییرات» یا پنل سوپرادمین باز می‌شود')) return;
         apiPost(`/api/finish?id=${campId}`, { announce: true }).then(() => {
             isLocked = true;
             currentAnnouncement = { active: true, at: Date.now() };
@@ -3270,28 +3282,18 @@
         return full || u.username;
     }
 
-    function askNewPassword(label) {
-        const p1 = prompt(`رمز عبور جدید ${label} (حداقل ۶ کاراکتر):`);
-        if (p1 === null) return null;
-        if (p1.length < 6) { showToast('رمز عبور باید حداقل ۶ کاراکتر باشد.', 'error'); return null; }
-        const p2 = prompt('تکرار رمز عبور جدید:');
-        if (p2 === null) return null;
-        if (p1 !== p2) { showToast('تکرار رمز عبور مطابقت ندارد.', 'error'); return null; }
-        return p1;
-    }
-
-    function resetUserPassword(username, name) {
-        const pw = askNewPassword('برای «' + name + '»');
+    async function resetUserPassword(username, name) {
+        const pw = await uiNewPassword(`رمز عبور جدید برای «${name}»`);
         if (!pw) return;
         apiPost(`/api/users/reset_password?id=${campId}`, { username, newPassword: pw })
             .then(() => showToast(`رمز «${name}» تغییر کرد. نشست‌های فعلی او بسته شد.`, 'success'))
             .catch(e => showToast(e.message, 'error'));
     }
 
-    function changeMyPassword() {
-        const current = prompt('رمز عبور فعلی شما:');
+    async function changeMyPassword() {
+        const current = await uiPrompt('رمز عبور فعلی شما:', '', { password: 'current' });
         if (current === null) return;
-        const pw = askNewPassword('شما');
+        const pw = await uiNewPassword('رمز عبور جدید شما');
         if (!pw) return;
         apiPost('/api/user/password', { campId, currentPassword: current, newPassword: pw }).then(res => {
             if (res.token) Auth.set(res.token);
@@ -3349,24 +3351,24 @@
             ${currentUser.role === 'operator' ? `
             <section class="manage-section">
                 <h3>شروع دوباره کل مسابقه</h3>
-                <p class="manage-note">همه امتیازها، نمرات داوران و مراحل بسته‌شده پاک می‌شوند. تیم‌ها، مراحل و کاربران باقی می‌مانند. این کار قابل بازگشت نیست.</p>
+                <p class="manage-note">همه امتیازها، نمرات داوران و مراحل بسته‌شده پاک می‌شوند. تیم‌ها، مراحل و کاربران باقی می‌مانند. تا وقتی چیز تازه‌ای ثبت نشده، از «تاریخچه تغییرات» قابل برگرداندن است.</p>
                 <button type="button" class="manage-danger" onclick="resetAllScores()">بازنشانی همه امتیازها</button>
             </section>` : ''}`;
     }
 
-    function resetStage() {
+    async function resetStage() {
         const sel = document.getElementById('resetStageSelect');
         if (!sel.value) return;
         const name = sel.options[sel.selectedIndex].text;
-        if (!confirm(`همه نمرات مرحله «${name}» پاک شود؟ این کار قابل بازگشت نیست.`)) return;
+        if (!await uiConfirm(`همه نمرات مرحله «${name}» پاک شود؟ تا وقتی چیز تازه‌ای ثبت نشده، از «تاریخچه تغییرات» قابل برگرداندن است.`)) return;
         apiPost(`/api/stage/reset?id=${campId}`, { stageId: sel.value }).then(res => {
             if (res.teams) { currentTeams = res.teams; ensureLogsFormat(currentTeams); renderPreviewBoard(); renderStagesButtons(); }
             showToast(`مرحله «${name}» بازنشانی شد.`, 'success');
         }).catch(e => showToast(e.message, 'error'));
     }
 
-    function resetAllScores() {
-        const word = prompt('برای پاک کردن همه امتیازها، کلمه «بازنشانی» را تایپ کنید:');
+    async function resetAllScores() {
+        const word = await uiPrompt('برای پاک کردن همه امتیازها، کلمه «بازنشانی» را تایپ کنید:');
         if (word === null) return;
         if (!I18N.typed(word, 'بازنشانی')) return showToast('عبارت تأیید درست وارد نشد؛ کاری انجام نشد.', 'error');
         apiPost(`/api/scores/reset?id=${campId}`, { confirm: 'RESET' }).then(res => {
@@ -3442,7 +3444,7 @@
             <div style="display: flex; align-items: center; gap: 8px;">
                 <button onclick="showRefereeHelp()" class="icon-btn help-btn" title="راهنمای داوری" aria-label="راهنما" style="width: 40px; height: 40px;">؟</button>
                 <button onclick="toggleTheme()" class="icon-btn theme-toggle-fj" style="width: 40px; height: 40px; border-radius: 50%; font-size: 18px; display: flex; align-items: center; justify-content: center; padding: 0;" title="تغییر پوسته"><i data-lucide="moon"></i></button>
-                <button id="fjLogoutBtn" onclick="logout()" class="icon-btn" style="display: none; padding: 6px 14px; font-size: 13px; border-radius: 20px; color: var(--danger-color); border: 1px solid rgba(255, 76, 76, 0.4); background: rgba(255, 76, 76, 0.15); align-items: center; gap: 5px; cursor: pointer;" title="خروج از حساب"><i data-lucide="log-out" style="width: 14px; height: 14px;"></i> <span>خروج</span></button>
+                <button id="fjLogoutBtn" onclick="logout()" class="icon-btn" style="display: none; padding: 6px 14px; font-size: 13px; border-radius: 20px; color: var(--tx-red, var(--danger-color)); border: 1px solid rgba(255, 76, 76, 0.4); background: rgba(255, 76, 76, 0.15); align-items: center; gap: 5px; cursor: pointer;" title="خروج از حساب"><i data-lucide="log-out" style="width: 14px; height: 14px;"></i> <span>خروج</span></button>
                 <button id="fjCloseBtn" onclick="closeFieldJudging()" class="icon-btn remove-btn" style="width: 40px; height: 40px; border-radius: 50%; font-size: 20px; display: flex; align-items: center; justify-content: center; padding: 0;" title="بستن">×</button>
             </div>
         </div>
@@ -3762,7 +3764,7 @@
                     ${photoHtml}
                     <div style="display: flex; flex-direction: column; text-align: right; line-height: 1.25;">
                         <span style="font-weight: bold; font-size: 14px; color: var(--text-color);">${esc(name)}</span>
-                        <span style="font-size: 11px; opacity: 0.75; color: var(--text-color);">${roleLabel}</span>
+                        <span style="font-size: 12px; opacity: 0.75; color: var(--text-color);">${roleLabel}</span>
                     </div>
                 </div>
             `;
@@ -4301,10 +4303,10 @@
         const criteria = getStageCriteria(currentStage);
 
         if (badgeEl) {
-            const multBadge = criteria.multiplier !== 1 ? `<span style="margin-right: 6px; font-size: 11px; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: var(--tx-indigo); padding: 2px 8px; border-radius: 6px; font-weight: 800;">ضریب: ×${fmtNum(criteria.multiplier, currentNumLang)}</span>` : '';
+            const multBadge = criteria.multiplier !== 1 ? `<span style="margin-right: 6px; font-size: 12px; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: var(--tx-indigo); padding: 2px 8px; border-radius: 6px; font-weight: 800;">ضریب: ×${fmtNum(criteria.multiplier, currentNumLang)}</span>` : '';
             badgeEl.innerHTML = `
-                <span>${currentStage.name}</span>
-                <span class="stage-unit-chip ${criteria.unit === 'time' ? (criteria.timeOrder === 'asc' ? 'time-speed' : 'time-endurance') : 'points'}" style="margin-right: 6px; font-size: 11px;">
+                <span>${esc(currentStage.name)}</span>
+                <span class="stage-unit-chip ${criteria.unit === 'time' ? (criteria.timeOrder === 'asc' ? 'time-speed' : 'time-endurance') : 'points'}" style="margin-right: 6px; font-size: 12px;">
                     <i data-lucide="${criteria.icon}" style="width: 12px; height: 12px;"></i>
                     <span>${criteria.badgeText}</span>
                 </span>
@@ -4317,7 +4319,7 @@
             const isActive = stage.id === currentJudgingStageId;
             const stCrit = getStageCriteria(stage);
             const iconSymbol = stCrit.unit === 'time' ? (stCrit.timeOrder === 'asc' ? '⚡' : '⏳') : '🎯';
-            const multPill = (stage.multiplier && stage.multiplier !== 1) ? `<span style="font-size: 10px; background: rgba(99, 102, 241, 0.35); color: var(--tx-indigo); padding: 1px 5px; border-radius: 4px; margin-right: 4px; font-weight: 800;">×${fmtNum(stage.multiplier, currentNumLang)}</span>` : '';
+            const multPill = (stage.multiplier && stage.multiplier !== 1) ? `<span style="font-size: 12px; background: rgba(99, 102, 241, 0.35); color: var(--tx-indigo); padding: 1px 5px; border-radius: 4px; margin-right: 4px; font-weight: 800;">×${fmtNum(stage.multiplier, currentNumLang)}</span>` : '';
             return `
                 <button type="button" class="fj-stage-pill ${isActive ? 'active' : ''}" onclick="selectJudgingStage('${stage.id}')" title="${stCrit.descText}">
                     <span style="font-size: 12px;">${iconSymbol}</span>
@@ -4354,7 +4356,7 @@
                     <div style="grid-column: 1/-1; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 12px; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;">
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <span style="background: var(--success-color); color: #fff; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 800;">🔒 بسته شده</span>
-                            <span style="font-weight: 700; color: var(--text-color); font-size: 13px;">این مرحله بسته شده و امتیازات پلکانی با ضریب ${closedMultiplier} (${effectiveClosedLadder.join('، ')}) در جدول ثبت شده‌اند.</span>
+                            <span style="font-weight: 700; color: var(--text-color); font-size: 13px;">این مرحله بسته شده و امتیازات پلکانی با ضریب ${faN(closedMultiplier)} (${effectiveClosedLadder.map(faN).join('، ')}) در جدول ثبت شده‌اند.</span>
                         </div>
                         ${isOpOrHead ? `<button type="button" onclick="closeTieredStage('${currentJudgingStageId}', true)" class="icon-btn" style="padding: 5px 12px; font-size: 12px; background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.35); border-radius: 8px; cursor: pointer;"><i data-lucide="unlock" style="width: 13px; height: 13px;"></i> بازگشایی مرحله</button>` : ''}
                     </div>
@@ -4367,10 +4369,10 @@
                                 <span style="background: #f59e0b; color: #fff; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 800;">⏳ مسابقه پلکانی</span>
                                 <strong style="font-size: 13px; color: var(--tx-blue);">امتیازات در جدول اصلی اعمال نمی‌شود تا اپراتور مرحله را ببندد</strong>
                             </div>
-                            <div style="font-size: 11px; opacity: 0.85; margin-top: 4px;">
+                            <div style="font-size: 12px; opacity: 0.85; margin-top: 4px;">
                                 ${isTime ? '⚡ قانون ۱: در آیتم‌های زمانی ثبت زمان توسط یکی از داوران کافی است. در صورت عدم اتمام مرحله، دکمه «-» را بزنید (قانون ۳ - امتیاز ۰).' : 'امتیازات تمام داوران پس از تکمیل جمع شده و طبق جدول پلکانی به تیم‌ها تعلق می‌گیرد.'}
                                 <div style="margin-top: 5px; color: var(--tx-blue); font-weight: 700;">
-                                    چینش پلکانی: ${ladder.join('، ')} امتیاز ${stageMultiplier !== 1 ? `⟵ با احتساب ضریب ${stageMultiplier}: <span style="color: var(--tx-sky);">${scaledLadder.join('، ')} امتیاز</span>` : ''}
+                                    چینش پلکانی: ${ladder.map(faN).join('، ')} امتیاز ${stageMultiplier !== 1 ? `⟵ با احتساب ضریب ${faN(stageMultiplier)}: <span style="color: var(--tx-sky);">${scaledLadder.map(faN).join('، ')} امتیاز</span>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -4405,7 +4407,7 @@
             const jMap = (team.judgeStageScores && team.judgeStageScores[currentJudgingStageId]) ? team.judgeStageScores[currentJudgingStageId] : {};
             const judgeEntry = jMap[judgeKey] || null;
             const isEntryDnf = judgeEntry ? (judgeEntry.dnf || judgeEntry.score === '-' || judgeEntry.score === 'dnf') : false;
-            const currentScore = judgeEntry ? (isEntryDnf ? '-' : (parseFloat(judgeEntry.score) || 0)) : 0;
+            const currentScore = judgeEntry ? (isEntryDnf ? '-' : (parseFloat(judgeEntry.score) || 0)) : ''; // empty = not scored yet
             const isScored = !!judgeEntry;
 
             // قانون ۱: برای مراحل زمانی، نمایش ثبت اولین داور
@@ -4416,9 +4418,9 @@
                     const firstOther = otherEntries[0];
                     const isOtherDnf = firstOther.dnf || firstOther.score === '-';
                     otherJudgesNotice = `
-                        <div style="font-size: 11px; opacity: 0.9; margin-top: 5px; background: rgba(59,130,246,0.12); border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; gap: 4px;">
+                        <div style="font-size: 12px; opacity: 0.9; margin-top: 5px; background: rgba(59,130,246,0.12); border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; gap: 4px;">
                             <i data-lucide="check" style="width: 12px; height: 12px; color: var(--tx-blue);"></i>
-                            <span>ثبت‌شده توسط ${esc(firstOther.judgeName || 'داور دیگر')}: <strong>${isOtherDnf ? 'عدم اتمام (-)' : `${esc(firstOther.score)} ${criteria.unitLabel}`}</strong></span>
+                            <span>ثبت‌شده توسط ${esc(firstOther.judgeName || 'داور دیگر')}: <strong>${isOtherDnf ? 'عدم اتمام (-)' : `${esc(faN(firstOther.score))} ${criteria.unitLabel}`}</strong></span>
                         </div>
                     `;
                 }
@@ -4429,7 +4431,7 @@
                 if (isEntryDnf) {
                     badgeHtml = `<span class="fj-stage-badge dnf" id="stage_badge_${team.id}" style="background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.4);"><i data-lucide="x-circle" style="width: 13px; height: 13px;"></i> پایان‌نیافته (-)</span>`;
                 } else {
-                    badgeHtml = `<span class="fj-stage-badge scored" id="stage_badge_${team.id}"><i data-lucide="check-circle" style="width: 13px; height: 13px;"></i> سهم شما: ${esc(currentScore)} ${criteria.unitLabel}</span>`;
+                    badgeHtml = `<span class="fj-stage-badge scored" id="stage_badge_${team.id}"><i data-lucide="check-circle" style="width: 13px; height: 13px;"></i> سهم شما: ${esc(faN(currentScore))} ${criteria.unitLabel}</span>`;
                 }
             } else {
                 badgeHtml = `<span class="fj-stage-badge pending" id="stage_badge_${team.id}"><i data-lucide="clock" style="width: 13px; height: 13px;"></i> در انتظار ثبت سهم (${criteria.unitLabel})</span>`;
@@ -4461,7 +4463,7 @@
                         <button type="button" class="fj-stepper-btn minus" onclick="adjustJudgeStageScore('${team.id}', -10)">-۱۰</button>
                         <button type="button" class="fj-stepper-btn minus" onclick="adjustJudgeStageScore('${team.id}', -5)">-۵</button>
                         <button type="button" class="fj-stepper-btn minus" onclick="adjustJudgeStageScore('${team.id}', -1)">-۱</button>
-                        <input type="text" id="judge_score_${team.id}" ${window.OPF && OPF.criteriaFor(currentStage) ? 'readonly title="جمع وزنی معیارها"' : ''} class="fj-stage-num-input" value="${isEntryDnf ? '-' : esc(currentScore)}" data-dnf="${isEntryDnf ? 'true' : 'false'}" style="color: ${isEntryDnf ? '#ef4444' : 'inherit'};" placeholder="${criteria.unitLabel}">
+                        <input type="text" id="judge_score_${team.id}" ${window.OPF && OPF.criteriaFor(currentStage) ? 'readonly title="جمع وزنی معیارها"' : ''} class="fj-stage-num-input" value="${isEntryDnf ? '-' : esc(currentScore)}" data-dnf="${isEntryDnf ? 'true' : 'false'}" style="color: ${isEntryDnf ? '#ef4444' : 'inherit'};" placeholder="—" inputmode="${isTime ? 'text' : 'decimal'}" aria-label="${esc(team.name)} (${criteria.unitLabel})">
                         <button type="button" class="fj-stepper-btn plus" onclick="adjustJudgeStageScore('${team.id}', 1)">+۱</button>
                         <button type="button" class="fj-stepper-btn plus" onclick="adjustJudgeStageScore('${team.id}', 5)">+۵</button>
                         <button type="button" class="fj-stepper-btn plus" onclick="adjustJudgeStageScore('${team.id}', 10)">+۱۰</button>
@@ -4500,9 +4502,12 @@
         if (!input) return;
         const isCurrentlyDnf = input.value === '-' || input.dataset.dnf === 'true';
         if (isCurrentlyDnf) {
-            input.value = '0';
+            // Back to "not finished yet": the referee writes the real time; nothing is recorded until then.
+            input.value = '';
             input.dataset.dnf = 'false';
             input.style.color = 'inherit';
+            input.focus();
+            return;
         } else {
             input.value = '-';
             input.dataset.dnf = 'true';
@@ -4564,6 +4569,13 @@
         setTimeout(() => { input.style.borderColor = ''; }, 300);
     }
 
+    // A manager fixed the value of these teams by hand: the referee's score is kept but does not change the result.
+    function warnOverridden(res) {
+        if (!res.overridden || !res.overridden.length) return false;
+        showFloatingError(`نمره شما ذخیره شد ولی در نتیجه اثر ندارد، چون سرداور یا اپراتور نمره این تیم‌ها را دستی اصلاح کرده است: ${res.overridden.join('، ')}`);
+        return true;
+    }
+
     function saveSingleTeamStageScore(teamId) {
         if (isLocked) {
             showFloatingError("مسابقه قفل است.");
@@ -4574,19 +4586,21 @@
         const rawVal = input.value.trim();
         const isDnf = rawVal === '-' || rawVal.toLowerCase() === 'dnf' || input.dataset.dnf === 'true';
         const parsed = parseScoreInput(rawVal);
-        if (!isDnf && rawVal !== '' && isNaN(parsed)) {
-            showFloatingError('مقدار واردشده معتبر نیست. نمونه: ۸۳٫۵ یا ۱:۲۳٫۵');
+        const breakdown = window.OPF ? OPF.breakdownFor(teamId) : null;
+        if (!isDnf && isNaN(parsed) && !breakdown) {
+            showFloatingError(rawVal === '' ? 'ابتدا مقدار را بنویسید (برای امتیاز صفر، عدد ۰ را بنویسید).' : 'مقدار واردشده معتبر نیست. نمونه: ۸۳٫۵ یا ۱:۲۳٫۵');
             return;
         }
-        const val = isDnf ? '-' : (parsed || 0);
+        const val = isDnf ? '-' : parsed;
 
         OfflineQueue.send(`/api/judge_stage_score?id=${campId}`, {
             stageId: currentJudgingStageId,
-            singleScore: { teamId, score: val, dnf: isDnf, breakdown: window.OPF ? OPF.breakdownFor(teamId) : null }
+            singleScore: { teamId, score: isNaN(val) && !isDnf ? undefined : val, dnf: isDnf, breakdown }
         }, 'نمره مرحله')
         .then(res => {
             if (res.success) {
-                if (window.showToast) window.showToast(res.queued ? "اینترنت قطع است؛ نمره در صف ارسال قرار گرفت." : (isDnf ? "ثبت عدم اتمام مرحله (-)" : "امتیاز با موفقیت ثبت شد"), res.queued ? "error" : "success");
+                if (warnOverridden(res)) { /* told */ }
+                else if (window.showToast) window.showToast(res.queued ? "اینترنت قطع است؛ نمره در صف ارسال قرار گرفت." : (isDnf ? "ثبت عدم اتمام مرحله (-)" : "امتیاز با موفقیت ثبت شد"), res.queued ? "error" : "success");
                 const badge = document.getElementById('stage_badge_' + teamId);
                 if (badge) {
                     if (isDnf) {
@@ -4600,7 +4614,7 @@
                         badge.style.background = '';
                         badge.style.color = '';
                         badge.style.border = '';
-                        badge.innerHTML = `<i data-lucide="check-circle" style="width: 13px; height: 13px;"></i> ثبت شده: ${esc(val)}`;
+                        badge.innerHTML = `<i data-lucide="check-circle" style="width: 13px; height: 13px;"></i> ثبت شده: ${esc(faN(val))}`;
                     }
                     if (typeof refreshIcons === 'function') refreshIcons();
                 }
@@ -4616,16 +4630,26 @@
         }
         const scores = {};
         const breakdown = {};
+        let invalid = null, filled = 0;
         currentTeams.forEach(t => {
             const inp = document.getElementById('judge_score_' + t.id);
             if (inp) {
                 const rawVal = inp.value.trim();
                 const isDnf = rawVal === '-' || rawVal.toLowerCase() === 'dnf' || inp.dataset.dnf === 'true';
-                scores[t.id] = isDnf ? '-' : (parseScoreInput(rawVal) || 0);
                 const bd = window.OPF ? OPF.breakdownFor(t.id) : null;
-                if (bd && !isDnf) breakdown[t.id] = bd;
+                if (bd && !isDnf) { breakdown[t.id] = bd; filled++; return; }
+                if (!isDnf && rawVal === '') return; // not scored: left out, never sent as a zero
+                const val = isDnf ? '-' : parseScoreInput(rawVal);
+                if (!isDnf && isNaN(val)) { invalid = invalid || inp; return; }
+                scores[t.id] = val;
+                filled++;
             }
         });
+        if (invalid || !filled) {
+            showFloatingError(invalid ? 'مقدار واردشده معتبر نیست. نمونه: ۸۳٫۵ یا ۱:۲۳٫۵' : 'هنوز برای هیچ تیمی مقداری ننوشته‌اید.');
+            if (invalid) invalid.focus();
+            return;
+        }
 
         const btn = document.getElementById('fjSaveAllStagesBtn');
         if (btn) {
@@ -4644,7 +4668,8 @@
                 btn.innerHTML = '<i data-lucide="check-check" style="width: 16px; height: 16px;"></i><span>ثبت نهایی امتیازات این مرحله</span>';
             }
             if (res.success) {
-                if (window.showToast) window.showToast(res.queued ? "اینترنت قطع است؛ نمرات در صف ارسال قرار گرفتند." : "تمام امتیازات مرحله با موفقیت ثبت شدند", res.queued ? "error" : "success");
+                if (warnOverridden(res)) { /* told */ }
+                else if (window.showToast) window.showToast(res.queued ? "اینترنت قطع است؛ نمرات در صف ارسال قرار گرفتند." : "تمام امتیازات مرحله با موفقیت ثبت شدند", res.queued ? "error" : "success");
                 if (!res.queued) renderStagesJudgingView();
             }
         })
@@ -4793,7 +4818,7 @@
                         <div class="breakdown-judge-header">
                             ${photoImg}
                             <span style="font-weight: bold; font-size: 13px;">${esc(j.name)}</span>
-                            <span style="font-size: 10px; opacity: 0.75; background: rgba(255,255,255,0.1); padding: 1px 6px; border-radius: 6px;">${roleBadge}</span>
+                            <span style="font-size: 12px; opacity: 0.75; background: rgba(255,255,255,0.1); padding: 1px 6px; border-radius: 6px;">${roleBadge}</span>
                         </div>
                     </th>
                 `;
@@ -5152,7 +5177,7 @@
             const isPos = sign === '+';
             const isActive = fjSelectedTag === tag;
             pill.className = `fj-tag-pill ${isPos ? 'positive' : 'negative'} ${isActive ? 'active' : ''}`;
-            pill.innerHTML = `<span>${esc(tag)}</span>${isActive ? '<span style="font-size: 11px;">✓</span>' : ''}`;
+            pill.innerHTML = `<span>${esc(tag)}</span>${isActive ? '<span style="font-size: 12px;">✓</span>' : ''}`;
             pill.onclick = () => toggleFjTag(tag);
             grid.appendChild(pill);
         });
@@ -5301,11 +5326,13 @@
     let quickPosTags = [];
     let quickNegTags = [];
 
+    let quickFjBase = null;
     function openFjTagConfigModal() {
         if (isLocked) {
             showFloatingError("مسابقه قفل است.");
             return;
         }
+        quickFjBase = JSON.parse(JSON.stringify({ fieldJudgingMode: currentFieldJudgingMode, fieldJudgingValues: currentFieldJudgingValues, positiveTags: currentPositiveTags, negativeTags: currentNegativeTags }));
         document.getElementById('quickFjMode').value = currentFieldJudgingMode || 'free';
         toggleQuickFjMode();
         const vals = (currentFieldJudgingValues && Array.isArray(currentFieldJudgingValues)) ? currentFieldJudgingValues.join(', ') : '5, 10, 15, 20';
@@ -5389,15 +5416,10 @@
     function saveQuickFjConfig() {
         if (isLocked) return;
         const mode = document.getElementById('quickFjMode').value;
-        const rawVals = document.getElementById('quickFjValues').value;
-        const vals = rawVals.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x) && x > 0);
-        
-        currentFieldJudgingMode = mode;
-        currentFieldJudgingValues = vals.length > 0 ? vals : [5, 10, 15, 20];
-        currentPositiveTags = [...quickPosTags];
-        currentNegativeTags = [...quickNegTags];
+        const vals = numberList(document.getElementById('quickFjValues').value).map(x => parseInt(x)).filter(x => !isNaN(x) && x > 0);
+        const body = { fieldJudgingMode: mode, fieldJudgingValues: vals.length > 0 ? vals : [5, 10, 15, 20], positiveTags: [...quickPosTags], negativeTags: [...quickNegTags] };
 
-        syncData().then(() => {
+        syncData(body, quickFjBase).then(() => {
             renderFjValueWheel();
             renderFjTags(fjCurrentSign);
             updateFjPreview();

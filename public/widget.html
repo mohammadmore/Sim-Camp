@@ -34,8 +34,8 @@
         // Until the first standings arrive, say why the box is empty (loading, wrong link, no connection).
         const note = text => { if (!shown) root.innerHTML = `<p class="msg">${esc(text)}</p>`; };
         function load() {
-            fetch(`/api?action=poll&id=${encodeURIComponent(campId)}`).then(r => {
-                if (!r.ok) { note(r.status === 404 ? 'مسابقه‌ای با این لینک پیدا نشد.' : 'خطا در برقراری ارتباط با سرور'); return null; }
+            return fetch(`/api?action=poll&id=${encodeURIComponent(campId)}`).then(r => {
+                if (!r.ok) throw new Error(r.status === 404 ? 'مسابقه‌ای با این لینک پیدا نشد.' : 'خطا در برقراری ارتباط با سرور');
                 const e = r.headers.get('ETag');
                 if (e && e === etag) return null;
                 etag = e;
@@ -52,9 +52,9 @@
                 root.innerHTML = `<h1>${esc(s.title || '')}${s.frozen ? ' <small>🙈</small>' : ''}<small>● زنده</small></h1>` +
                     teams.slice(0, max).map(t => `<div class="row" style="--team:${safeColor(t.color, '#3b82f6')}">${showRanks ? `<span class="r">${N(ranks[t.id])}</span>` : ''}<span class="n">${esc(t.name)}</span><span class="s">${N(t.score)}</span></div>`).join('') +
                     `<a class="more" href="${esc(appUrl('board.html?id=' + encodeURIComponent(campId)))}" target="_blank" rel="noopener">جدول کامل</a>`;
-            }).catch(() => note('خطا در برقراری ارتباط با سرور'));
+            }).catch(err => { note(/[آ-ی]/.test(err.message) ? err.message : 'خطا در برقراری ارتباط با سرور'); throw err; });
         }
-        if (campId) { load(); setInterval(load, 5000); } else note('لینک نامعتبر است.');
+        if (campId) pollEvery(load, 6000); else note('لینک نامعتبر است.');
     </script>
 </body>
 </html>

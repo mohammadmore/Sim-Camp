@@ -36,8 +36,11 @@ test('before the database is ready, API calls answer 503 "starting" and static p
 test('health reports ok with database latency and warnings', async () => {
     const r = await fetch(base + '/health');
     assert.equal(r.status, 200);
-    const j = await r.json();
-    assert.equal(j.status, 'ok');
+    const pub = await r.json();
+    assert.equal(pub.status, 'ok');
+    assert.equal(pub.warnings, undefined); // details are for the superadmin only
+    const sa = (await (await post('/superadmin/login', { password: 'limits-pass' })).json()).token;
+    const j = await (await fetch(base + '/health', { headers: { 'X-Auth-Token': sa } })).json();
     assert.equal(j.db.ok, true);
     assert.ok(j.warnings.some(w => w.includes('memory')));
     assert.ok(!JSON.stringify(j).includes('limits-pass'));
@@ -58,12 +61,12 @@ test('setup still accepts large authenticated bodies', async () => {
     saToken = (await (await post('/superadmin/login', { password: 'limits-pass' })).json()).token;
     const r = await post('/setup', {
         orgName: 'Org', title: 'T', password: 'oppass', logo: 'data:image/png;base64,' + 'A'.repeat(300 * 1024),
-        teams: [{ id: 't_1', name: 'A' }], stages: [{ id: 's_1', name: 'S' }], users: [{ username: 'op', password: 'op1', role: 'operator' }]
+        teams: [{ id: 't_1', name: 'A' }], stages: [{ id: 's_1', name: 'S' }], users: [{ username: 'op', password: 'op1pass', role: 'operator' }]
     }, { 'X-Auth-Token': saToken });
     const j = await r.json();
     assert.equal(j.success, true);
     campId = j.campId;
-    opToken = (await (await post('/login', { id: campId, username: 'op', password: 'op1' })).json()).token;
+    opToken = (await (await post('/login', { id: campId, username: 'op', password: 'op1pass' })).json()).token;
 });
 
 test('a write that exceeds LOCK_HOLD_MS fails fast with 503 and the camp keeps working', async () => {

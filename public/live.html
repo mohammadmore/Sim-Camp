@@ -6,7 +6,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=20">
     <title>جدول زنده</title>
     <script src="i18n.js" data-scope="public"></script>
     <script src="common.js"></script>
@@ -24,15 +24,17 @@
         Feat.syncClock();
 
         function load() {
-            fetch(`/api?action=poll&id=${encodeURIComponent(campId)}`).then(r => {
+            return fetch(`/api?action=poll&id=${encodeURIComponent(campId)}`).then(r => {
                 if (r.status === 404) throw new Error('404');
+                if (!r.ok) throw new Error('HTTP ' + r.status);
                 const e = r.headers.get('ETag');
                 if (e && e === etag && state) return null;
                 etag = e;
                 return r.json();
             }).then(d => { if (d) { state = d; render(); } })
               .catch(err => { if (err.message === '404') root.innerHTML = `<div class="empty-state"><span class="empty-icon">🔍</span>${esc(L('مسابقه‌ای با این لینک پیدا نشد.'))}</div>`;
-                    else if (!state) root.innerHTML = `<div class="empty-state"><span class="empty-icon">📡</span>${esc(L('خطا در برقراری ارتباط با سرور'))}</div>`; });
+                    else if (!state) root.innerHTML = `<div class="empty-state"><span class="empty-icon">📡</span>${esc(L('خطا در برقراری ارتباط با سرور'))}</div>`;
+                    throw err; });
         }
 
         function render() {
@@ -43,7 +45,7 @@
             const showRanks = Feat.shown(s, 'ranks');
             const teams = showRanks ? [...s.teams].sort((a, b) => b.score - a.score) : [...s.teams];
             const ranks = Feat.rankMap(s.teams);
-            const badges = Feat.badges(s);
+            const badges = Feat.badges(s), started = s.teams.some(t => t.score !== 0);
             const active = (s.stages || []).find(x => x.id === s.activeStageId);
             let top = '';
             if (active) top += `<span class="pub-pill">▶ ${esc(active.name)}</span>`;
@@ -54,7 +56,7 @@
                 ${s.ticker && Feat.shown(s, 'ticker') ? `<div class="pub-ticker">📣 ${esc(s.ticker.text)}</div>` : ''}
                 <ol class="pub-list">${teams.map(t => `<li style="--team:${safeColor(t.color, '#3b82f6')}">
                     <a href="team.html?id=${encodeURIComponent(campId)}&team=${encodeURIComponent(t.id)}">
-                    ${showRanks ? `<span class="pub-rank">${N(ranks[t.id])}</span>` : ''}
+                    ${showRanks ? `<span class="pub-rank">${started ? N(ranks[t.id]) : '–'}</span>` : ''}
                     <span class="pub-name">${esc(t.name)} ${Feat.shown(s, 'badges') ? (badges[t.id] || []).map(b => `<span title="${esc(b.label)}">${b.icon}</span>`).join('') : ''}
                         ${Feat.on(s, 'budget') && Feat.shown(s, 'budget') ? `<small>💰 ${N(t.budget || 0)}</small>` : ''}</span>
                     <span class="pub-score">${N(t.score)}</span></a></li>`).join('')}</ol>
@@ -62,7 +64,7 @@
         }
         setInterval(() => { const el = document.getElementById('liveTimer'); if (el && state && state.timer) el.querySelector('b').textContent = Feat.fmtClock(Feat.timerRemaining(state.timer), state.numLang); }, 500);
         if (!campId) root.innerHTML = '<div class="empty-state"><span class="empty-icon">🔗</span>لینک نامعتبر است.</div>';
-        else { load(); setInterval(() => { if (!document.hidden) load(); }, 3000); }
+        else pollEvery(load, 5000);
     </script>
 </body>
 </html>

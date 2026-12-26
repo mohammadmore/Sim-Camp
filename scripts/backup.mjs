@@ -1,17 +1,23 @@
 // Automatic backup of the Node edition (run by cron / a scheduler), e.g.:
 //   node scripts/backup.mjs                       -> ./backups, keeps the newest 14 files
 //   node scripts/backup.mjs /var/backups/simcamp 30
-// Uses the same database settings as the server (DB_ADAPTER, FIREBASE_SERVICE_ACCOUNT, ...; a .env
-// file is read when present). The file can be restored from the superadmin panel of either edition.
+// Uses the same database settings as the server (DB_NAME, DB_USER, ...; the .env file next to app.cjs
+// is read when present). The file can be restored from the superadmin panel.
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-if (fs.existsSync('.env') && typeof process.loadEnvFile === 'function') process.loadEnvFile('.env');
-
-const dir = path.resolve(process.argv[2] || 'backups');
+// Relative to the app, not to the folder cron happens to start in.
+const dir = process.argv[2] ? path.resolve(process.argv[2]) : path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'backups');
 const keep = Math.max(1, parseInt(process.argv[3], 10) || 14);
 
-const { store } = await import('../db/index.js');
+const { store, adapterName } = await import('../db/index.js');
+const { sqliteFile } = await import('../db/sqlStore.js');
+// Cron does not see the variables set in cPanel's Node.js page: never "back up" a database nobody uses.
+if (adapterName === 'sqlite' && !fs.existsSync(sqliteFile())) {
+    console.error(`No database found at ${sqliteFile()}. If the app uses MySQL, put DB_NAME, DB_USER and DB_PASSWORD in the .env file next to app.cjs.`);
+    process.exit(1);
+}
 const { buildBackup, allCampIds } = await import('../lib/backup.js');
 
 fs.mkdirSync(dir, { recursive: true, mode: 0o700 });

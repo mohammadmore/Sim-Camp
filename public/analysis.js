@@ -829,7 +829,7 @@
 
     // ---- Tab 5: export ----------------------------------------------------------------------------------------
     function exportExcel() {
-        if (typeof XLSX === 'undefined') { alert('کتابخانه اکسل بارگذاری نشد.'); return; }
+        if (typeof XLSX === 'undefined') { uiAlert('کتابخانه اکسل بارگذاری نشد.'); return; }
         const wb = XLSX.utils.book_new();
         wb.Workbook = { Views: [{ RTL: true }] };
         const add = (name, rows, fallback) => {

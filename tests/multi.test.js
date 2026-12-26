@@ -1,31 +1,29 @@
-// Two server instances on one Firestore database (the Firestore emulator).
-// Skipped unless FIRESTORE_EMULATOR_HOST is set, e.g.:
-//   npx firebase-tools emulators:start --only firestore   (or java -jar cloud-firestore-emulator.jar --port 8089)
-//   FIRESTORE_EMULATOR_HOST=127.0.0.1:8089 npm test
+// Two server processes on one database, as a cPanel host may run them (Passenger starts several).
+// SQLite always; MySQL/MariaDB when TEST_DB_NAME is set (see node_server.js).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'child_process';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { mysqlEnv, dropTables } from './node_server.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const EMU = process.env.FIRESTORE_EMULATOR_HOST;
-const skip = !EMU && 'FIRESTORE_EMULATOR_HOST is not set';
-const PROJECT = 'sim-camp-test-' + Date.now();
+const adapter = process.env.MULTI_ADAPTER || 'sqlite';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'simcamp-multi-'));
+const my = adapter === 'mysql' ? mysqlEnv('m' + Date.now().toString(36) + '_') : null;
+let skip = adapter === 'mysql' && !my && 'TEST_DB_NAME is not set';
+if (adapter === 'sqlite') try { await import('node:sqlite'); } catch (e) { skip = 'node:sqlite needs Node 22.5+'; }
+const DB_ENV = { NODE_ENV: 'production', DB_ADAPTER: adapter, SQLITE_FILE: path.join(dir, 'db.sqlite'), ...(my || {}) };
+const PORTS = adapter === 'mysql' ? [4103, 4104] : [4101, 4102];
 const SA_PASS = 'multi-pass-1';
 const procs = [];
 let A, B;
 
 function startServer(port) {
-    const p = spawn(process.execPath, ['server.js'], {
-        cwd: ROOT,
-        env: {
-            ...process.env, NODE_ENV: 'production', PORT: String(port), DB_ADAPTER: 'firebase',
-            FIRESTORE_EMULATOR_HOST: EMU, GCLOUD_PROJECT: PROJECT, FIRESTORE_DATABASE_ID: '(default)',
-            SUPERADMIN_PASS: SA_PASS, FIREBASE_SERVICE_ACCOUNT: '', GOOGLE_APPLICATION_CREDENTIALS: ''
-        },
-        stdio: ['ignore', 'pipe', 'pipe']
-    });
+    // app.cjs is the file cPanel starts.
+    const p = spawn(process.execPath, ['app.cjs'], { cwd: ROOT, env: { ...process.env, ...DB_ENV, PORT: String(port), SUPERADMIN_PASS: SA_PASS }, stdio: ['ignore', 'pipe', 'pipe'] });
     procs.push(p);
     let out = '';
     p.stderr.on('data', d => { out += d; if (process.env.MULTI_DEBUG) process.stderr.write(`[${port}] ${d}`); });
@@ -57,10 +55,15 @@ async function eventually(fn, ms = 5000) {
 before(async () => {
     if (skip) return;
     // Start one after the other: the first creates the shared session secret.
-    A = await startServer(4101);
-    B = await startServer(4102);
+    A = await startServer(PORTS[0]);
+    B = await startServer(PORTS[1]);
 });
-after(() => procs.forEach(p => p.kill()));
+after(async () => {
+    await Promise.all(procs.map(p => new Promise(r => { p.on('exit', r); p.kill(); })));
+    if (my) await dropTables(my);
+    fs.rmSync(dir, { recursive: true, force: true });
+    setTimeout(() => process.exit(), 300).unref(); // the test's own database pool
+});
 
 let saA, campId, refTok, opTok;
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -178,11 +181,10 @@ test('trash, restore and backup work across instances', { skip }, async () => {
 });
 
 test('documents written by the previous version are migrated on first use', { skip }, async () => {
-    const { initializeApp } = await import('firebase-admin/app');
-    const { getFirestore } = await import('firebase-admin/firestore');
-    const db = getFirestore(initializeApp({ projectId: PROJECT }, 'legacy-writer'));
-    const ref = db.collection('camps').doc('legacy_camp');
-    await ref.set({
+    // Written straight to the table, in the shape older versions used (scores inside the camp document).
+    Object.assign(process.env, DB_ENV);
+    const { store } = await import('../db/index.js');
+    await store.createCamp('legacy_camp', {
         orgName: 'Old', title: 'Legacy', password: 'plain-old', campType: 'simple', locked: 0, logo: PNG,
         stages: [{ id: 's_1', name: 'S1', unit: 'points' }], users: [],
         teams: [{
@@ -200,10 +202,10 @@ test('documents written by the previous version are migrated on first use', { sk
     assert.equal(team.score, 13);
     assert.deepEqual(team.scoreLogs.map(l => l.id), ['log_old1', 'log_old2', 'log_old3']);
     assert.ok(!p.text.includes('base64'));
-    const stored = (await ref.get()).data();
+    const stored = (await store.getCampDoc('legacy_camp')).doc;
     assert.ok(!('scoreLogs' in stored.teams[0]));
     assert.match(stored.logo, /^\/media\//);
-    assert.equal((await ref.collection('logs').get()).size, 3);
+    assert.equal((await store.getCampLogs('legacy_camp')).length, 3);
     // The other instance reads the migrated data.
     const q = await call(B, 'GET', '/api?action=poll&id=legacy_camp');
     assert.equal(q.json.teams[0].score, 13);
@@ -211,15 +213,13 @@ test('documents written by the previous version are migrated on first use', { sk
     // Legacy plain-text operator password still works (and is upgraded).
     const login = await call(B, 'POST', '/login', { id: 'legacy_camp', username: 'admin', password: 'plain-old' });
     assert.equal(login.json.success, true);
-    assert.match((await ref.get()).data().password, /^scrypt\$/);
+    assert.match((await store.getCampDoc('legacy_camp')).doc.password, /^scrypt\$/);
 });
 
 test('scripts/backup.mjs writes a rotated backup of the whole database', { skip }, async () => {
-    const fs = await import('fs');
-    const os = await import('os');
     const { spawnSync } = await import('child_process');
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'simcamp-nodebk-'));
-    const env = { ...process.env, DB_ADAPTER: 'firebase', FIRESTORE_EMULATOR_HOST: EMU, GCLOUD_PROJECT: PROJECT, FIRESTORE_DATABASE_ID: '(default)', FIREBASE_SERVICE_ACCOUNT: '', GOOGLE_APPLICATION_CREDENTIALS: '' };
+    const env = { ...process.env, ...DB_ENV };
     for (let i = 0; i < 2; i++) {
         const r = spawnSync(process.execPath, ['scripts/backup.mjs', out, '1'], { cwd: ROOT, env });
         assert.equal(r.status, 0, String(r.stderr));

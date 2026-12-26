@@ -1,0 +1,22 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mariadb:10.11
+        env: { MARIADB_DATABASE: simcamp_test, MARIADB_USER: sc, MARIADB_PASSWORD: scpw, MARIADB_ROOT_PASSWORD: root }
+        ports: ['3306:3306']
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
+    env: { TEST_DB_HOST: 127.0.0.1, TEST_DB_PORT: 3306, TEST_DB_NAME: simcamp_test, TEST_DB_USER: sc, TEST_DB_PASSWORD: scpw }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:cpanel

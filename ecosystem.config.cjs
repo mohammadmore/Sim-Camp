@@ -4,8 +4,8 @@ module.exports = {
     apps: [{
         name: 'sim-camp',
         script: 'server.js',
-        // With Firebase several instances can run side by side (see README, "چند نسخه از سرور"):
-        // set instances: 'max' and exec_mode: 'cluster'. Keep 1 with DB_ADAPTER=memory.
+        // Only for a VPS; on cPanel "Setup Node.js App" runs the app. With MySQL several instances can run
+        // side by side: set instances: 'max' and exec_mode: 'cluster'.
         instances: 1,
         exec_mode: 'fork',
         autorestart: true,

@@ -1,5 +1,5 @@
 // In-memory store for local development and automated tests (DB_ADAPTER=memory).
-// Data is lost when the process exits. Watchers are notified asynchronously, like Firestore snapshots.
+// Data is lost when the process exits. Watchers are notified asynchronously.
 import { EventEmitter } from 'events';
 import { ConflictError, ExistsError, NotFoundError } from './errors.js';
 
@@ -95,7 +95,9 @@ export function createMemoryStore() {
             return copy(settings.get(key));
         },
 
-        async putMedia(name, data, contentType) { media.set(name, { data: Buffer.from(data), contentType }); },
-        async getMedia(name) { return media.get(name) || null; }
+        async putMedia(name, data, contentType) { media.set(name, { data: Buffer.from(data), contentType, createdAt: Date.now() }); },
+        async getMedia(name) { return media.get(name) || null; },
+        async listMedia() { return [...media].map(([name, m]) => ({ name, createdAt: m.createdAt })); },
+        async deleteMedia(name, olderThan) { const m = media.get(name); if (m && m.createdAt < olderThan) media.delete(name); }
     };
 }

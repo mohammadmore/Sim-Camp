@@ -6,7 +6,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=20">
     <title>صفحه تیم</title>
     <script src="i18n.js" data-scope="public"></script>
     <script>window.AUTH_STORAGE_KEY = 'team_page';</script>
@@ -66,7 +66,7 @@
                     <div class="pub-kicker">${esc(state.title || '')}</div>
                     <h1>${esc(team.name)}</h1>
                     <div class="pub-stats">
-                        ${Feat.shown(state, 'ranks') ? `<div><b>${N(ranks[team.id])}</b><span>${esc(L('رتبه'))}</span></div>` : ''}
+                        ${Feat.shown(state, 'ranks') ? `<div><b>${state.teams.some(t => t.score !== 0) ? N(ranks[team.id]) : '–'}</b><span>${esc(L('رتبه'))}</span></div>` : ''}
                         <div><b>${N(team.score)}</b><span>${esc(L('امتیاز'))}</span></div>
                         ${Feat.on(state, 'budget') && Feat.shown(state, 'budget') ? `<div><b>💰 ${N(team.budget || 0)}</b><span>${esc(L('بودجه'))}</span></div>` : ''}
                         ${div && Feat.on(state, 'divisions') ? `<div><b>${esc(div.name)}</b><span>${esc(L('گروه'))}</span></div>` : ''}
@@ -136,23 +136,22 @@
         function unlock() {
             pin = toEnDigits(document.getElementById('pinInput').value.trim());
             teamPost({ op: 'view' }).then(v => { pinView = v; try { sessionStorage.setItem('pin_' + campId + '_' + teamId, pin); } catch (e) { /* ignore */ } render(true); })
-                .catch(e => alert(e.message));
+                .catch(e => uiAlert(e.message));
         }
         function lockPin() { pinView = null; pin = ''; try { sessionStorage.removeItem('pin_' + campId + '_' + teamId); } catch (e) { /* ignore */ } render(true); }
-        function decide(roundId, optionId) { teamPost({ op: 'decide', roundId, optionId }).then(v => { pinView = v; render(true); }).catch(e => alert(e.message)); }
+        function decide(roundId, optionId) { teamPost({ op: 'decide', roundId, optionId }).then(v => { pinView = v; render(true); }).catch(e => uiAlert(e.message)); }
         function sendPeer() {
             const ratings = {};
             document.querySelectorAll('.pub-peer select').forEach(s => { if (s.value) { ratings[s.dataset.m] = ratings[s.dataset.m] || {}; ratings[s.dataset.m][s.dataset.s] = parseInt(s.value, 10); } });
             teamPost({ op: 'feedback', from: document.getElementById('peerFrom').value, ratings, mvp: document.getElementById('peerMvp').value || null })
-                .then(v => { pinView = v; render(true); alert('رأی شما ثبت شد. ممنون!'); }).catch(e => alert(e.message));
+                .then(v => { pinView = v; render(true); uiAlert('رأی شما ثبت شد. ممنون!'); }).catch(e => uiAlert(e.message));
         }
         // The PIN view refreshes with the page (open rounds, peer review window).
         function refreshPrivate() { if (pinView && pin) teamPost({ op: 'view' }).then(v => { pinView = v; if (!document.activeElement || !document.activeElement.closest('#pinCard')) render(); }).catch(() => {}); }
 
         if (!campId || !teamId) root.innerHTML = '<div class="empty-state"><span class="empty-icon">🔗</span>لینک نامعتبر است.</div>';
         else {
-            load();
-            setInterval(() => { if (!document.hidden) load(); }, 4000);
+            pollEvery(load, 6000);
             setInterval(() => { if (!document.hidden) refreshPrivate(); }, 15000);
             if (pin) teamPost({ op: 'view' }).then(v => { pinView = v; if (state) render(); }).catch(() => { pin = ''; });
         }

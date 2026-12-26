@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=20">
     <style>
         /* Board page layout. On a TV the whole board fits one screen; on phones and
            portrait tablets the page scrolls instead of letting rows and the ticker overlap. */
@@ -28,7 +28,7 @@
         /* Header: as tall as the logos / title need (no fixed 15vh block). */
         #boardHeader {
             margin: 0 auto 14px auto; display: flex; justify-content: space-between; align-items: center;
-            max-width: 1400px; width: 95%; min-height: 64px; max-height: 15vh; gap: 12px;
+            max-width: 1760px; width: 95%; min-height: 64px; max-height: 15vh; gap: 12px;
         }
         #campTitleText {
             font-size: clamp(16px, 3.5vw, 70px); margin: 0; line-height: 1.25; padding: 0.08em 0.2em;
@@ -144,6 +144,7 @@
             document.documentElement.setAttribute('data-theme', next);
             localStorage.setItem('theme', next);
             updateThemeIcon();
+            if (latestState) renderBoard(stateBeforePending());
         }
         function updateThemeIcon() {
             const current = document.documentElement.getAttribute('data-theme');
@@ -180,7 +181,7 @@
     <div id="boardMessage" class="empty-state" style="display: none;"></div>
 
     <!-- FLIP Animation Container -->
-    <div id="board" class="board-container" style="max-width: 1400px; width: 95%;">
+    <div id="board" class="board-container" role="main" style="max-width: 1760px; width: 95%;">
         <!-- Medals will be dynamically injected here -->
         <svg width="0" height="0" style="position: absolute;">
   <defs>
@@ -311,12 +312,14 @@
         let previousScores = {};
         let previousRanks = {};
         
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
         // State and Splash Management
         let latestState = null;
         let isSplashing = false;
         let splashQueue = [];
 
-        function formatNumber(num, lang) { return lang === 'fa' ? num.toString().replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]) : num; }
+        const formatNumber = (num, lang) => fmtNum(num, lang);
         function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
         // Analog Counter function
@@ -326,7 +329,7 @@
             const step = (timestamp) => {
                 if (!startTimestamp) startTimestamp = timestamp;
                 const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-                obj.innerText = formatNumber(Math.floor(progress * (end - start) + start), lang);
+                obj.innerText = formatNumber(Math.round(progress * (end - start) + start), lang);
                 if (progress < 1) window.requestAnimationFrame(step);
                 else obj.innerText = formatNumber(end, lang);
             };
@@ -374,13 +377,12 @@
         } else {
         fetch('/api?action=info&id=' + campId).then(r => r.json()).then(d => {
             if (!d.success) {
-                if (typeof evtSource !== 'undefined') evtSource.close();
+                stopLive();
                 ConnectionStatus.show(false);
                 showBoardMessage('🔍', 'مسابقه‌ای با این لینک پیدا نشد.<br><small>ممکن است حذف شده باشد یا لینک اشتباه باشد.</small>');
             }
         }).catch(() => {});
 
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const unlockAudio = () => { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); };
         ['click', 'touchstart', 'keydown'].forEach(evt => window.addEventListener(evt, unlockAudio, { once: true }));
         function playSound(type) {
@@ -425,47 +427,136 @@
         wakeUi();
 
 
-// Replaced Heavy Polling with Lightweight SSE
-const evtSource = new EventSource('/api?action=stream&id=' + campId);
-evtSource.onmessage = function(e) {
-    if (e.data === ':') return;
-    ConnectionStatus.ok();
-    latestState = JSON.parse(e.data);
-    if (window.DRAWBOARD) DRAWBOARD.update(latestState); // live team draw (before renderBoard sorts the teams)
-    if (splashQueue.length === 0 && !isSplashing) {
-        renderBoard(latestState);
-    }
-};
-evtSource.onopen = function() { ConnectionStatus.ok(); };
-evtSource.addEventListener('ping', function() { ConnectionStatus.ok(); });
-evtSource.onerror = function() { ConnectionStatus.fail(); };
-evtSource.addEventListener('deleted', function() {
-    evtSource.close();
-    ConnectionStatus.show(false);
-    showBoardMessage('🗑️', 'این مسابقه حذف شده است.');
-});
-
-evtSource.addEventListener('splash', function(e) {
-    const data = JSON.parse(e.data);
-    splashQueue.push({
-        teamId: data.teamId, 
-        delta: data.delta, 
-        teamName: data.teamName, 
-        score: data.score, 
-        logId: data.logId || ('log_' + Date.now()), 
-        user: data.user,
-        tag: data.tag || '',
-        image: data.image || '',
-        happyImage: data.happyImage || '',
-        sadImage: data.sadImage || '',
-        teamColor: data.teamColor || ''
-    });
-    if (!isSplashing) {
-        runSplashQueue();
-    }
-});
-
         }
+
+        // -----------------------------------------------------------------------------------------
+        // Live data: one long connection (server-sent events). Shared hosts often buffer or limit
+        // those, so when the first message does not arrive, or the connection is refused, the board
+        // asks every 2 seconds instead and tries the long connection again from time to time.
+        // -----------------------------------------------------------------------------------------
+        const POLL_MS = 2000, FIRST_MESSAGE_MS = 8000, RETRY_STREAM_MS = 5 * 60000;
+        const LOG_FRESH_MS = 20000;     // polling: only scores this recent get the full-screen animation
+        let stream = null, streamTimer = null, retryTimer = null, pollTimer = null, pollEtag = null, stopped = false;
+        const shownLogs = new Set();    // scores already announced, whichever way they arrived
+
+        function stopLive() {
+            stopped = true;
+            if (stream) stream.close();
+            [streamTimer, retryTimer, pollTimer].forEach(clearTimeout);
+        }
+        function campDeleted() {
+            stopLive();
+            ConnectionStatus.show(false);
+            showBoardMessage('🗑️', 'این مسابقه حذف شده است.');
+        }
+        function applyState(state) {
+            ConnectionStatus.ok();
+            latestState = state;
+            if (window.DRAWBOARD) DRAWBOARD.update(latestState); // live team draw (before renderBoard sorts the teams)
+            if (!isSplashing && !splashQueue.length) renderBoard(latestState);
+            else if (splashQueue.length >= 3) renderBoard(structuredCopy(latestState)); // a long queue: the table does not wait for the animations
+        }
+        const structuredCopy = o => JSON.parse(JSON.stringify(o));
+        // { fields, removed, teams (only the changed ones), order } on top of the state we have.
+        function applyPatch(p) {
+            if (!latestState) return;
+            const teams = new Map((latestState.teams || []).map(t => [t.id, t]));
+            p.teams.forEach(t => teams.set(t.id, t));
+            const next = Object.assign({}, latestState, p.fields);
+            p.removed.forEach(k => { delete next[k]; });
+            next.teams = p.order.map(id => teams.get(id)).filter(Boolean);
+            applyState(next);
+        }
+
+        function connectStream() {
+            if (stopped) return;
+            if (typeof EventSource !== 'function') { startPolling(); return; }
+            let got = false;
+            const es = stream = new EventSource(appPath('/api?action=stream&id=' + campId));
+            const giveUp = () => {
+                clearTimeout(streamTimer);
+                es.close();
+                if (stream === es) stream = null;
+                if (stopped) return;
+                startPolling();
+                clearTimeout(retryTimer);
+                retryTimer = setTimeout(connectStream, RETRY_STREAM_MS);
+            };
+            clearTimeout(streamTimer);
+            streamTimer = setTimeout(() => { if (!got) giveUp(); }, FIRST_MESSAGE_MS);
+            es.onmessage = e => {
+                got = true;
+                clearTimeout(streamTimer);
+                stopPolling();
+                applyState(parseState(e.data));
+            };
+            es.addEventListener('patch', e => applyPatch(parseState(e.data)));
+            es.addEventListener('ping', () => ConnectionStatus.ok());
+            es.addEventListener('deleted', campDeleted);
+            es.addEventListener('splash', e => queueSplash(parseState(e.data)));
+            es.onerror = () => {
+                ConnectionStatus.fail();
+                // CLOSED: refused (too many boards, server restarting, streams switched off); the browser does not retry by itself.
+                if (es.readyState === EventSource.CLOSED) giveUp();
+                else if (!pollTimer) { clearTimeout(streamTimer); streamTimer = setTimeout(() => { if (es.readyState !== EventSource.OPEN) giveUp(); }, FIRST_MESSAGE_MS); }
+            };
+        }
+
+        function stopPolling() { clearTimeout(pollTimer); pollTimer = null; }
+        function startPolling() { if (!pollTimer && !stopped) poll(); }
+        function poll() {
+            let wait = POLL_MS;
+            pollTimer = -1;
+            fetch('/api?action=poll&id=' + campId).then(r => {
+                if (r.status === 404) { campDeleted(); return null; }
+                if (!r.ok) { wait = 1000 * Math.min(30, parseInt(r.headers.get('Retry-After'), 10) || 8); throw new Error('HTTP ' + r.status); }
+                ConnectionStatus.ok();
+                const etag = r.headers.get('ETag');
+                if (etag && etag === pollEtag && latestState) return null;
+                pollEtag = etag;
+                return r.json();
+            }).then(state => {
+                if (!state || pollTimer === null) return;
+                const first = !latestState;
+                const fresh = [];
+                (state.teams || []).forEach(t => (t.scoreLogs || []).forEach(l => {
+                    if (l.type !== 'instant' || shownLogs.has(l.id)) return;
+                    shownLogs.add(l.id);
+                    if (!first && !state.frozen && !l.chance && !l.round && Feat.now() - l.timestamp < LOG_FRESH_MS) fresh.push({ t, l });
+                }));
+                fresh.sort((a, b) => a.l.timestamp - b.l.timestamp).forEach(({ t, l }) => {
+                    shownLogs.delete(l.id);
+                    queueSplash({ teamId: t.id, delta: l.value, teamName: t.name, score: t.score, logId: l.id, user: l.user, tag: l.tag, image: t.image, happyImage: t.happyImage, sadImage: t.sadImage, teamColor: t.color }, true);
+                });
+                applyState(state);
+                if (splashQueue.length && !isSplashing) runSplashQueue();
+            }).catch(() => ConnectionStatus.fail())
+              .finally(() => { if (pollTimer !== null && !stopped) pollTimer = setTimeout(poll, wait); });
+        }
+
+        const MAX_SPLASHES = 8;
+        function queueSplash(data, later) {
+            const logId = data.logId || ('log_' + Date.now());
+            if (shownLogs.has(logId)) return;
+            shownLogs.add(logId);
+            splashQueue.push({
+                teamId: data.teamId, delta: data.delta, teamName: data.teamName, score: data.score, logId, user: data.user, tag: data.tag || '',
+                image: data.image || '', happyImage: data.happyImage || '', sadImage: data.sadImage || '', teamColor: data.teamColor || ''
+            });
+            // Many referees at once: one animation per team with the sum, so the board never runs minutes behind.
+            if (splashQueue.length > MAX_SPLASHES) {
+                const byTeam = new Map();
+                splashQueue.forEach(sp => {
+                    const m = byTeam.get(sp.teamId);
+                    if (!m) byTeam.set(sp.teamId, Object.assign({}, sp));
+                    else Object.assign(m, { delta: Math.round((m.delta + sp.delta) * 100) / 100, score: sp.score, user: null, tag: '', merged: true });
+                });
+                splashQueue.splice(0, splashQueue.length, ...[...byTeam.values()].filter(sp => sp.delta));
+            }
+            if (!isSplashing && !later) runSplashQueue();
+        }
+
+        if (campId && /^[A-Za-z0-9_-]{1,64}$/.test(campId)) setTimeout(connectStream, 0);
 
         // --- Audio & Visual Warning / Celebration Systems ---
         let activeAlarmOsc = null;
@@ -546,7 +637,7 @@ evtSource.addEventListener('splash', function(e) {
         }
 
         function triggerConfetti() {
-            if (!Feat.shown(latestState, 'confetti')) return;
+            if (reducedMotion() || !Feat.shown(latestState, 'confetti')) return;
             try {
                 if (typeof confetti === 'function') {
                     confetti({
@@ -631,6 +722,16 @@ evtSource.addEventListener('splash', function(e) {
             requestAnimationFrame(draw);
         }
 
+        // The table without the scores whose animation is still to come (unless many are waiting).
+        function stateBeforePending() {
+            const st = structuredCopy(latestState);
+            if (splashQueue.length < 3) splashQueue.forEach(sp => {
+                const team = st.teams.find(t => t.id === sp.teamId);
+                if (team) team.score = Math.round((team.score - sp.delta) * 100) / 100;
+            });
+            return st;
+        }
+
         async function runSplashQueue() {
             // Score animation switched off for this camp: the table simply updates.
             if (!Feat.shown(latestState, 'splash')) {
@@ -708,12 +809,12 @@ evtSource.addEventListener('splash', function(e) {
 
                 // 3. Referee profile (Right) & Score (Left)
                 let uPic = '';
-                let uName = 'داور مسابقه';
+                let uName = sp.merged ? 'چند ثبت پشت سر هم' : 'داور مسابقه';
                 let uRole = 'ثبت امتیاز';
                 if (sp.user) {
                     uPic = sp.user.profilePic || sp.user.photo || sp.user.avatar || sp.user.image || '';
                     uName = (sp.user.firstName ? `${sp.user.firstName} ${sp.user.lastName || ''}`.trim() : sp.user.username) || 'داور';
-                    uRole = sp.user.role === 'head_referee' ? 'سرداور' : (sp.user.role === 'referee' ? 'داور مسابقه' : (sp.user.role === 'admin' ? 'مدیر سیستم' : 'داور'));
+                    uRole = { head_referee: 'سرداور', referee: 'داور مسابقه', operator: 'اپراتور', admin: 'مدیر' }[sp.user.role] || 'داور';
                 }
 
                 if (uPic) {
@@ -776,16 +877,9 @@ evtSource.addEventListener('splash', function(e) {
                 popup.style.transform = '';
                 popup.classList.remove('fly');
                 popup.classList.add('show');
-
-                if (sp.isCancelled || sp.isStandaloneCancel) {
-                    const stamp = document.createElement('div');
-                    stamp.className = 'cancel-stamp';
-                    stamp.innerText = 'لغو شد';
-                    popup.appendChild(stamp);
-                }
                 
-                // Wait 2.5 seconds
-                await sleep(2500);
+                // Shorter when more scores are waiting
+                await sleep(splashQueue.length > 4 ? 900 : (splashQueue.length > 1 ? 1400 : 2500));
                 
                 // Stop alarm and siren effects before flying
                 stopSirenAlarm();
@@ -824,22 +918,11 @@ evtSource.addEventListener('splash', function(e) {
                 popup.classList.remove('fly');
                 
                 if (latestState) {
-                    let stateToRender = JSON.parse(JSON.stringify(latestState));
-                    splashQueue.forEach(pendingSp => {
-                        let team = stateToRender.teams.find(t => t.id === pendingSp.teamId);
-                        if (team && !pendingSp.isStandaloneCancel) {
-                            team.score -= pendingSp.delta;
-                        } else if (team && pendingSp.isStandaloneCancel) {
-                            team.score += pendingSp.delta;
-                        }
-                    });
-                    renderBoard(stateToRender);
+                    renderBoard(stateBeforePending());
                 }
                 popup.id = 'splashPopup';
-                const stamps = popup.querySelectorAll('.cancel-stamp');
-                stamps.forEach(s => s.remove());
                 
-                await sleep(1000); 
+                await sleep(splashQueue.length > 1 ? 300 : 1000);
             }
             isSplashing = false; 
             document.getElementById('board').classList.remove('blurred-board');
@@ -892,7 +975,7 @@ evtSource.addEventListener('splash', function(e) {
                 cd.style.display = 'none';
                 podium.style.display = 'flex';
                 renderPodium(data);
-                if (typeof confetti === 'function' && Feat.shown(data, 'confetti')) {
+                if (typeof confetti === 'function' && !reducedMotion() && Feat.shown(data, 'confetti')) {
                     confetti({ particleCount: 220, spread: 120, origin: { y: 0.6 } });
                     setTimeout(() => confetti({ particleCount: 150, spread: 160, origin: { y: 0.4 } }), 700);
                 }
@@ -1189,7 +1272,7 @@ evtSource.addEventListener('splash', function(e) {
             const lang = data.numLang || 'fa';
             // With ranks hidden the teams keep their own order: the board shows scores, not a race.
             const showRanks = Feat.shown(data, 'ranks');
-            const sortedTeams = showRanks ? data.teams.sort((a, b) => b.score - a.score) : [...data.teams];
+            const sortedTeams = showRanks ? [...data.teams].sort((a, b) => b.score - a.score) : [...data.teams];
             const badges = Feat.badges(data);
             const divRanks = Feat.divisionRanks(data);
             // Standard competition ranking: equal scores share a rank (1, 1, 3 …).
@@ -1197,6 +1280,8 @@ evtSource.addEventListener('splash', function(e) {
             sortedTeams.forEach((t, i) => {
                 ranks[t.id] = (i > 0 && t.score === sortedTeams[i - 1].score) ? ranks[sortedTeams[i - 1].id] : i + 1;
             });
+            const hadScores = Object.values(previousScores).some(v => v !== 0);
+            const started = sortedTeams.some(t => t.score !== 0); // before the first score nobody has a rank
             // Medals only once a team actually has points.
             const hasMedal = t => ranks[t.id] <= 3 && t.score > 0;
 
@@ -1207,8 +1292,8 @@ evtSource.addEventListener('splash', function(e) {
             const stripHeight = [stripEl, document.getElementById('liveBar'), document.getElementById('tickerBar'), document.getElementById('sponsorLine')]
                 .reduce((h, el) => h + (el && el.style.display !== 'none' ? el.offsetHeight + 10 : 0), 0);
             const footerEl = document.querySelector('.asva-footer');
-            const footerHeight = footerEl ? footerEl.offsetHeight + 40 : 40;
-            const availableHeight = window.innerHeight - headerHeight - stripHeight - footerHeight - 60; // 60px padding
+            const footerHeight = footerEl ? footerEl.offsetHeight + 24 : 24;
+            const availableHeight = window.innerHeight - headerHeight - stripHeight - footerHeight - 36;
             const numTeams = sortedTeams.length;
             const useTwoColumns = numTeams > 12 && !narrow;
             const numRows = useTwoColumns ? Math.ceil(numTeams / 2) : numTeams;
@@ -1219,11 +1304,11 @@ evtSource.addEventListener('splash', function(e) {
             const rowWidth = useTwoColumns ? board.clientWidth / 2 : board.clientWidth;
             const padV = Math.max(2, innerHeight * 0.1);
             // On phones, sizes follow the width so long names stay readable.
-            let nameFont = Math.max(14, Math.min(ROW_HEIGHT * 0.35, rowWidth / (narrow ? 16 : 22)));
+            let nameFont = Math.max(14, Math.min(innerHeight * 0.5, rowWidth / (narrow ? 16 : 20)));
             // A long name may wrap onto a second line only when two lines fit inside the row.
             if (narrow) nameFont = Math.max(14, Math.min(nameFont, (innerHeight - 2 * padV) / 2.5));
             const nameWrap = (innerHeight - 2 * padV) >= nameFont * 2.45;
-            const scoreFont = Math.max(16, Math.min(ROW_HEIGHT * 0.45, rowWidth / 9));
+            const scoreFont = Math.max(16, Math.min(innerHeight * 0.62, rowWidth / 9));
             const paddingStart = narrow ? Math.max(30, Math.min(ROW_HEIGHT * 0.55, 44)) : Math.max(30, Math.min(96, ROW_HEIGHT * (useTwoColumns ? 0.5 : 0.8)));
             const medalW = Math.max(18, Math.min(ROW_HEIGHT * 0.5, paddingStart - 6));
 
@@ -1237,7 +1322,7 @@ evtSource.addEventListener('splash', function(e) {
                     row.className = 'board-row';
                     row.innerHTML = `
                         <div class="team-row" style="position: relative; border-inline-start: 12px solid ${safeColor(team.color, '#fff')};">
-                            <div class="rank-number" style="position: absolute; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s; font-weight: 800; color: var(--text-color);"></div>
+                            <div class="rank-number" style="position: absolute; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.6);"></div>
                             <div class="name-container" style="display: flex; align-items: center; min-width: 0;">
                                 <div class="team-color-indicator" style="border-radius: 50%; flex-shrink: 0;"></div>
                                 <h2 class="team-name" style="margin: 0; min-width: 0;">${esc(team.name)}</h2>
@@ -1257,8 +1342,8 @@ evtSource.addEventListener('splash', function(e) {
                 tr.style.height = innerHeight + 'px';
                 tr.style.padding = padV + 'px ' + Math.max(5, Math.min(innerHeight * 0.2, 28)) + 'px';
                 tr.style.borderInlineStartColor = safeColor(team.color, '#fff');
-                // Add 30% tint of team color to the background
-                tr.style.backgroundColor = `${hexToRgba(safeColor(team.color, '#ffffff'), 0.45)}`;
+                // The team colour, dark enough for white text in the light theme.
+                tr.style.backgroundColor = document.documentElement.getAttribute('data-theme') === 'dark' ? hexToRgba(safeColor(team.color, '#ffffff'), 0.45) : rowTint(team.color);
 
                 const indicator = row.querySelector('.team-color-indicator');
                 indicator.style.background = safeColor(team.color, '#fff');
@@ -1303,7 +1388,7 @@ evtSource.addEventListener('splash', function(e) {
                 const rank = ranks[teamKey];
                 const prevRank = previousRanks[teamKey];
                 const arrow = row.querySelector('.rank-change');
-                if (showRanks && prevRank !== undefined && prevRank !== rank) {
+                if (showRanks && prevRank !== undefined && prevRank !== rank && (hadScores || rank < prevRank)) { // the very first score moves nobody down
                     const up = rank < prevRank;
                     arrow.textContent = (up ? '▲ ' : '▼ ') + formatNumber(Math.abs(prevRank - rank), lang);
                     arrow.className = 'rank-change show ' + (up ? 'up' : 'down');
@@ -1315,22 +1400,13 @@ evtSource.addEventListener('splash', function(e) {
 
                 // FLIP Animation & Layout Logic
                 if (useTwoColumns) {
-                    const rowIdx = Math.floor(index / 2);
-                    const colIdx = index % 2;
+                    // First column 1…n/2, second column the rest: ranks read from top to bottom.
+                    const colIdx = index >= numRows ? 1 : 0;
+                    const rowIdx = index - colIdx * numRows;
                     row.style.top = `${rowIdx * ROW_HEIGHT}px`;
                     
-                    const isLastOdd = (index === numTeams - 1) && (numTeams % 2 !== 0);
-                    if (isLastOdd) {
-                        row.style.width = 'calc(50% - 10px)';
-                        row.style.insetInlineStart = 'calc(25% + 5px)';
-                    } else {
-                        row.style.width = 'calc(50% - 10px)';
-                        if (colIdx === 0) {
-                            row.style.insetInlineStart = '0';
-                        } else {
-                            row.style.insetInlineStart = 'calc(50% + 10px)';
-                        }
-                    }
+                    row.style.width = 'calc(50% - 10px)';
+                    row.style.insetInlineStart = colIdx === 0 ? '0' : 'calc(50% + 10px)';
                 } else {
                     row.style.width = '100%';
                     row.style.insetInlineStart = '0';
@@ -1344,20 +1420,23 @@ evtSource.addEventListener('splash', function(e) {
                 rankEl.style.insetInlineStart = (borderW + (paddingStart - medalW) / 2) + 'px';
                 rankEl.style.top = '50%';
                 rankEl.style.transform = 'translateY(-50%)';
-                const medalKey = hasMedal(team) ? 'medal-' + rank : 'rank-' + rank;
+                const medalKey = hasMedal(team) ? 'medal-' + rank : (started ? 'rank-' + rank + lang : 'none');
                 if (rankEl.dataset.key !== medalKey) {
                     rankEl.dataset.key = medalKey;
                     if (hasMedal(team)) {
                         rankEl.innerHTML = document.getElementById('medal-' + rank).innerHTML;
+                        rankEl.setAttribute('role', 'img');
                         rankEl.setAttribute('aria-label', 'رتبه ' + rank);
                         rankEl.classList.add('has-medal');
                     } else {
-                        rankEl.textContent = formatNumber(rank, lang);
+                        rankEl.textContent = started ? formatNumber(rank, lang) : '–';
+                        rankEl.removeAttribute('role');
+                        rankEl.removeAttribute('aria-label');
                         rankEl.classList.remove('has-medal');
                     }
                 }
                 rankEl.style.fontSize = (hasMedal(team) ? medalW : Math.max(12, Math.min(ROW_HEIGHT * 0.35, medalW))) + 'px';
-                rankEl.style.opacity = hasMedal(team) ? '1' : '0.75';
+                rankEl.style.opacity = '1';
                 rankEl.style.display = showRanks ? 'flex' : 'none';
             });
 
@@ -1378,19 +1457,7 @@ evtSource.addEventListener('splash', function(e) {
             clearTimeout(resizeTimeout);
             resizeTimeout = setTimeout(() => {
                 if (latestState) {
-                    // Create a simulated state by subtracting the deltas of remaining splashes in the queue
-                    let stateToRender = JSON.parse(JSON.stringify(latestState));
-                    splashQueue.forEach(pendingSp => {
-                        let team = stateToRender.teams.find(t => t.id === pendingSp.teamId);
-                        if (team && !pendingSp.isStandaloneCancel) {
-                            team.score -= pendingSp.delta;
-                        } else if (team && pendingSp.isStandaloneCancel) {
-                            // If it's a standalone cancel, it means the server has REMOVED the delta.
-                            // To simulate the state *before* this cancel is processed, we must ADD the delta back.
-                            team.score += pendingSp.delta;
-                        }
-                    });
-                    renderBoard(stateToRender);
+                    renderBoard(stateBeforePending());
                 }
             }, 300);
         });

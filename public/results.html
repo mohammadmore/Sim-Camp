@@ -131,7 +131,7 @@
                 const r = Feat.rankMap(list);
                 // Group names are often typed as «گروه الف»; do not print «گروه گروه الف».
                 const title = /^گروه/.test(String(d.name || '').trim()) ? esc(d.name) : `گروه ${esc(d.name)}`;
-                return `<h3 class="div-title">${title}</h3><div class="tbl-scroll"><table><thead><tr><th>رتبه در گروه</th><th>تیم</th><th>امتیاز کل</th></tr></thead><tbody>${list.map(t =>
+                return `<h3 class="div-title">${title}</h3><div class="tbl-scroll" tabindex="0"><table><thead><tr><th>رتبه در گروه</th><th>تیم</th><th>امتیاز کل</th></tr></thead><tbody>${list.map(t =>
                     `<tr><td>${N(r[t.id])}</td><td class="team"><span class="dot" style="background:${safeColor(t.color, '#fff')}"></span>${esc(t.name)}</td><td><b>${N(t.score)}</b></td></tr>`).join('')}</tbody></table></div>`;
             }).join('');
         }
@@ -154,7 +154,7 @@
                         <div><h1>${esc(state.title || 'نتایج مسابقه')}</h1><div class="muted meta">${state.orgName ? `<span>${esc(state.orgName)}</span>` : ''}<span>${esc(today)}</span><span>${state.locked ? 'نتایج نهایی' : 'نتایج تا این لحظه'}</span></div></div>
                         ${logo}
                     </div>
-                    <div class="tbl-scroll"><table>
+                    <div class="tbl-scroll" tabindex="0"><table>
                         <thead><tr><th>رتبه</th><th>تیم</th>${stages.map(st => `<th>${esc(st.name)}</th>`).join('')}<th>امتیاز لحظه‌ای</th><th>امتیاز کل</th></tr></thead>
                         <tbody>${teams.map(t => `
                             <tr class="r${ranks[t.id]}">

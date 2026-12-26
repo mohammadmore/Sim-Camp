@@ -125,7 +125,7 @@
         el.querySelectorAll('[data-feature]').forEach(i => i.addEventListener('change', () => {
             el.querySelectorAll(`[data-state-for="${i.dataset.feature}"]`).forEach(s => { s.textContent = i.checked ? 'روشن' : 'خاموش'; s.className = 'adv-state ' + (i.checked ? 'on' : 'off'); });
         }));
-        el.addEventListener('click', e => {
+        el.addEventListener('click', async e => {
             const add = e.target.closest('[data-add]');
             if (add) {
                 const box = el.querySelector(add.dataset.add === 'round' ? '.adv-rounds' : '.adv-cal');
@@ -134,7 +134,7 @@
             const qr = e.target.closest('.adv-qr');
             if (qr) Help.show('صفحه تیم ' + qr.dataset.name, `<div style="text-align:center">${qrSvg(qr.dataset.url, 5)}<p dir="ltr">${esc(qr.dataset.url)}</p></div>`);
             const del = e.target.closest('.adv-del');
-            if (del && confirm('این مورد حذف شود؟')) del.closest('.adv-item').remove();
+            if (del && await uiConfirm('این مورد حذف شود؟')) del.closest('.adv-item').remove();
         });
         el.querySelectorAll('.adv-file').forEach(f => f.addEventListener('change', async () => {
             const file = f.files && f.files[0];

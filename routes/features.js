@@ -11,7 +11,7 @@ import {
     cleanCalibrationCases, cleanBrand, cleanSchedule, cleanCertificate, effectiveFeatures, ensurePins, newPin, str, bool,
     DRAW_DEFAULT_TITLE, defaultPotName, drawName, drawSeed, drawSeeds, drawCapacity, drawPlacements
 } from '../lib/features.js';
-import { applyUndo } from '../lib/undo.js';
+import { applyUndo, UNDO_FORBIDDEN } from '../lib/undo.js';
 import { createRateLimiter } from '../lib/auth.js';
 
 const rid = prefix => prefix + '_' + crypto.randomBytes(5).toString('hex');
@@ -364,7 +364,6 @@ export function registerFeatureRoutes(app, ctx) {
                     const a = seeds[order[i] - 1] || null, c = seeds[order[i + 1] - 1] || null;
                     first.push({ id: rid('m'), a, b: c, winner: a && !c ? a : (!a && c ? c : null) });
                 }
-                // Firestore cannot store arrays inside arrays: each round is an object with its matches.
                 rounds.push({ matches: first });
                 for (let n = size / 4; n >= 1; n /= 2) rounds.push({ matches: Array.from({ length: n }, () => ({ id: rid('m'), a: null, b: null, winner: null })) });
                 bracket = { title: str(b.title, 80) || 'جدول حذفی', rounds };
@@ -643,7 +642,10 @@ export function registerFeatureRoutes(app, ctx) {
         await mutateCamp(id, { allowLocked: true }, camp => {
             const user = requireCampUser(req, camp, MANAGER_ROLES);
             const e = camp.auditLog.find(x => x.id === auditId);
-            if (!e || !e.undo || e.undone) throw new HttpError(404, 'این تغییر قابل برگرداندن نیست.');
+            // A locked competition is final; only "finish" itself can be taken back.
+            if (ctx.isLocked(camp) && !(e && e.action === 'finish')) throw new HttpError(403, 'این مسابقه قفل شده است.');
+            if (e && e.action === 'scores_reset' && user.role !== 'operator') throw new HttpError(403, 'شما دسترسی لازم برای این عملیات را ندارید.');
+            if (!e || !e.undo || e.undone || UNDO_FORBIDDEN.some(k => k in e.undo.fields)) throw new HttpError(404, 'این تغییر قابل برگرداندن نیست.');
             const changes = applyUndo(camp, e.undo);
             if (!changes) throw new HttpError(409, 'پس از این تغییر، تغییرات دیگری روی همین بخش ثبت شده است؛ برگرداندن آن ممکن نیست.');
             if (changes.teams) changes.teams.forEach(recomputeTeamScore);
@@ -659,11 +661,11 @@ export function registerFeatureRoutes(app, ctx) {
     const pinLimiter = createRateLimiter({ max: 20, windowMs: 5 * 60 * 1000 });
 
     function teamAuth(camp, b, ip) {
-        const key = `pin:${camp.id}:${ip}`;
+        const key = `pin:${camp.id}:${String(b.teamId).slice(0, 64)}:${ip}`;
         if (!pinLimiter.check(key)) throw new HttpError(429, 'تلاش‌های ناموفق زیاد بود. چند دقیقه دیگر دوباره امتحان کنید.');
         const team = camp.teams.find(t => t.id === b.teamId);
         if (!team || !team.pin || !safeEqual(String(b.pin || ''), team.pin)) throw new HttpError(401, 'کد تیم اشتباه است.');
-        pinLimiter.reset(key);
+        pinLimiter.refund(key);
         return team;
     }
 
@@ -751,7 +753,7 @@ export function registerFeatureRoutes(app, ctx) {
     // -----------------------------------------------------------------------
     // Online team registration
     // -----------------------------------------------------------------------
-    const registerLimiter = createRateLimiter({ max: 5, windowMs: 10 * 60 * 1000 });
+    const registerLimiter = createRateLimiter({ max: 60, windowMs: 10 * 60 * 1000 }) /* a school registers from one network */;
     app.post('/api/register', route(async (req, res) => {
         const id = requireId(req.query.id, 'شناسه مسابقه');
         const b = req.body || {};
@@ -760,6 +762,8 @@ export function registerFeatureRoutes(app, ctx) {
             if (!features(camp).registration || !camp.registration.open) throw new HttpError(409, 'ثبت‌نام این مسابقه باز نیست.');
             const name = str(b.name, 100);
             if (!name) throw new HttpError(400, 'نام تیم را بنویسید.');
+            const key = s => s.replace(/\s+/g, ' ').toLowerCase();
+            if ([...camp.registration.requests, ...camp.teams].some(x => key(x.name || '') === key(name))) throw new HttpError(409, 'تیمی با این نام قبلاً ثبت شده است.');
             if (camp.registration.requests.length >= LIMITS.registrations) throw new HttpError(409, 'ظرفیت ثبت‌نام پر شده است.');
             const color = /^#[0-9a-fA-F]{6}$/.test(b.color || '') ? b.color : '';
             const members = (Array.isArray(b.members) ? b.members : []).map(m => str(m, 80)).filter(Boolean).slice(0, LIMITS.members);

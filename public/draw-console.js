@@ -847,7 +847,7 @@
     // ---------------------------------------------------------------------------------------
     // Events (delegated on the overlay)
     // ---------------------------------------------------------------------------------------
-    function onClick(e) {
+    async function onClick(e) {
         const el = e.target.closest('[data-act], [data-pot], [data-pid], [data-team], [data-remove]');
         if (!el || !ov.contains(el) || el.disabled) return;
         if (el.matches('input')) return; // checkboxes are handled in onChange
@@ -872,13 +872,13 @@
             case 'setup': doSetup(); break;
             case 'start': run('start').then(r => { if (r) { D.view = 'main'; render(); focusSearch(true); } }); break;
             case 'finish':
-                if (confirm('قرعه‌کشی پایان یابد؟ اعضای تیم‌ها باقی می‌مانند و نمایش روی تابلو خاموش می‌شود.')) run('finish').then(r => r && msg('قرعه‌کشی به پایان رسید', 'ok'));
+                if (await uiConfirm('قرعه‌کشی پایان یابد؟ اعضای تیم‌ها باقی می‌مانند و نمایش روی تابلو خاموش می‌شود.')) run('finish').then(r => r && msg('قرعه‌کشی به پایان رسید', 'ok'));
                 break;
             case 'reset':
-                if (confirm('همه قرعه‌ها پاک شوند و همه شرکت‌کننده‌ها به گلدان برگردند؟ اعضایی که با قرعه به تیم‌ها اضافه شده‌اند هم حذف می‌شوند.')) run('reset').then(r => r && msg('قرعه‌کشی از نو شروع شد', 'ok'));
+                if (await uiConfirm('همه قرعه‌ها پاک شوند و همه شرکت‌کننده‌ها به گلدان برگردند؟ اعضایی که با قرعه به تیم‌ها اضافه شده‌اند هم حذف می‌شوند.')) run('reset').then(r => r && msg('قرعه‌کشی از نو شروع شد', 'ok'));
                 break;
             case 'clear':
-                if (confirm('قرعه‌کشی حذف شود؟ اعضایی که به تیم‌ها اضافه شده‌اند در تیم‌ها می‌مانند.')) run('clear').then(r => { if (r) { D.view = 'main'; D.parsed = null; render(); msg('قرعه‌کشی حذف شد', 'ok'); } });
+                if (await uiConfirm('قرعه‌کشی حذف شود؟ اعضایی که به تیم‌ها اضافه شده‌اند در تیم‌ها می‌مانند.')) run('clear').then(r => { if (r) { D.view = 'main'; D.parsed = null; render(); msg('قرعه‌کشی حذف شد', 'ok'); } });
                 break;
             case 'export': exportXlsx(D.draw, D.teams).catch(fail); break;
             case 'settings': D.view = 'settings'; render(); break;

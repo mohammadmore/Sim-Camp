@@ -30,6 +30,25 @@
         return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\)|[a-z]{3,20})$/i.test(c) ? c : (fallback || '#ffffff');
     };
 
+    // ---- Team colours as row backgrounds with readable text (contrast at least 4.5:1) ----
+    const parseHex = c => {
+        let h = String(c || '').trim().replace(/^#/, '');
+        if (/^[0-9a-f]{3}$/i.test(h)) h = h.replace(/./g, x => x + x);
+        return /^[0-9a-f]{6}/i.test(h) ? [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) : [59, 130, 246];
+    };
+    const luminance = rgb => {
+        const [r, g, b] = rgb.map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    // 'strong': under white text (live board); 'soft': under dark text (operator list in the light theme).
+    window.rowTint = function (color, kind) {
+        let rgb = parseHex(color);
+        if (kind === 'soft') rgb = rgb.map(v => v * 0.25 + 255 * 0.75);
+        else for (let i = 0; i < 30 && 1.05 / (luminance(rgb) + 0.05) < 4.8; i++) rgb = rgb.map(v => v * 0.94);
+        return `rgb(${rgb.map(v => Math.round(v)).join(', ')})`;
+    };
+    window.reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
     // ---- Session token (sent as X-Auth-Token on same-origin requests) ----
     const storageKey = () => window.AUTH_STORAGE_KEY || 'auth_token';
     window.Auth = {
@@ -38,25 +57,18 @@
         clear() { try { sessionStorage.removeItem(storageKey()); } catch (e) { /* ignore */ } }
     };
 
-    // PHP edition (cPanel): Node-style API paths become api.php actions (the build script sets SIMCAMP_PHP).
-    const PHP_SPECIAL = { 'stage/close_tiered': 'close_tiered' };
-    window.toPhpUrl = function (u) {
-        const [path, qs = ''] = u.split('?');
-        const params = new URLSearchParams(qs);
-        let m;
-        if (path === '/api') { if (!params.has('action')) params.set('action', 'update_camp'); }
-        else if (path === '/login' || path === '/setup') params.set('action', path.slice(1));
-        else if ((m = path.match(/^\/api\/(.+)$/))) params.set('action', PHP_SPECIAL[m[1]] || m[1].replace(/[/-]/g, '_'));
-        else if ((m = path.match(/^\/superadmin\/camps\/([^/]+)\/(\w+)$/))) { params.set('action', 'superadmin_camp_' + m[2]); params.set('id', decodeURIComponent(m[1])); }
-        else if ((m = path.match(/^\/superadmin\/camps\/([^/]+)$/))) { params.set('action', 'superadmin_camp'); params.set('id', decodeURIComponent(m[1])); }
-        else if ((m = path.match(/^\/superadmin\/(\w+)$/))) params.set('action', 'superadmin_' + m[1]);
-        else return u;
-        return 'api.php?' + params.toString();
-    };
+    // The app may live in a sub-folder (example.com/camp): "/api/..." and "/media/..." are written as if
+    // it were at the root, and get the folder's name here.
+    const BASE = window.location.pathname.replace(/\/[^/]*$/, '');
+    window.appPath = u => (BASE && typeof u === 'string' && /^\/(?!\/)/.test(u) && !u.startsWith(BASE + '/') ? BASE + u : u);
+    window.parseState = text => JSON.parse(BASE ? text.split('"/media/').join(`"${BASE}/media/`) : text);
 
     const originalFetch = window.fetch.bind(window);
     window.fetch = function (input, init) {
-        if (window.SIMCAMP_PHP && typeof input === 'string' && /^\/(api|login|setup|superadmin)(\/|\?|$)/.test(input)) input = window.toPhpUrl(input);
+        if (BASE) {
+            input = window.appPath(input);
+            if (init && typeof init.body === 'string') init = Object.assign({}, init, { body: init.body.split(`"${BASE}/media/`).join('"/media/') });
+        }
         const url = typeof input === 'string' ? input : (input && input.url) || '';
         const sameOrigin = !/^[a-z]+:\/\//i.test(url) || url.startsWith(window.location.origin);
         const token = window.Auth.get();
@@ -70,6 +82,10 @@
             if (res.status === 401 && sameOrigin && token && typeof window.onAuthExpired === 'function') {
                 window.onAuthExpired();
             }
+            // Long events: the server renews an ageing session, so nobody is logged out mid-match.
+            const fresh = sameOrigin && token && res.headers.get('X-New-Token');
+            if (fresh && window.Auth.get() === token) window.Auth.set(fresh);
+            if (BASE && sameOrigin) res.json = () => res.text().then(window.parseState);
             return res;
         });
     };
@@ -117,6 +133,19 @@
     };
 })();
 
+// Asks load() again and again: every `ms`, slower (up to 8x) while the server is busy or away, not in a
+// background tab, and never two at once. load() returns a promise; a rejection means "slow down".
+window.pollEvery = function (load, ms) {
+    let wait = ms;
+    const spread = () => wait * (0.85 + Math.random() * 0.3); // many phones must not ask in the same instant
+    const tick = () => {
+        if (document.hidden) return setTimeout(tick, ms);
+        Promise.resolve().then(load).then(() => { wait = ms; }, () => { wait = Math.min(ms * 8, wait * 2); }).then(() => setTimeout(tick, spread()));
+    };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) load().catch(() => {}); });
+    tick();
+};
+
 // One CSV cell: quoted, and text that a spreadsheet would treat as a formula is neutralised.
 window.csvCell = function (value) {
     let v = String(value === undefined || value === null ? '' : value);
@@ -131,8 +160,17 @@ window.toEnDigits = function (value) {
     return String(value === undefined || value === null ? '' : value)
         .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
         .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-        .replace(/[٫,]/g, '.')
+        .replace(/٬/g, '')
+        .replace(/٫/g, '.')
+        // "1,000" is a thousand; "1,5" is one and a half.
+        .replace(/(^|[^\d.,])([1-9]\d{0,2}(?:,\d{3})+)(?![\d,])/g, (m, pre, n) => pre + n.replace(/,/g, ''))
+        .replace(/,/g, '.')
         .replace(/[−–]/g, '-');
+};
+
+// "۵، ۱۰, 15" -> ['5', '10', '15'] (lists of numbers typed with any digits and separators).
+window.numberList = function (value) {
+    return toEnDigits(String(value === undefined || value === null ? '' : value).replace(/[,،;؛\n]+/g, ' ')).split(/\s+/).filter(Boolean);
 };
 
 // Number in the camp's digit style (fa: ۱۲۳, en: 123); decimals kept up to 2 places.
@@ -161,7 +199,11 @@ window.fmtNum = function (n, lang) {
         const el = e.target;
         if (!(el instanceof HTMLInputElement) || el.type === 'password') return;
         if (el.dataset.numUpgraded || /numeric|decimal/.test(el.getAttribute('inputmode') || '')) {
-            const fixed = toEnDigits(el.value);
+            if (!el.value) delete el.dataset.comma;
+            if (el.value.includes(',')) el.dataset.comma = '1';
+            let fixed = toEnDigits(el.value);
+            // Typed one key at a time, "1,000" passes through "1.000": still a thousand, not one.
+            if (el.dataset.comma && /^-?[1-9]\d{0,2}\.\d{3}$/.test(fixed)) { fixed = fixed.replace('.', ''); }
             if (fixed !== el.value) {
                 const pos = el.selectionStart;
                 el.value = fixed;
@@ -305,9 +347,9 @@ window.FormGuard = (function () {
         reset(name) { dirty.delete(name); },
         touch(name) { dirty.add(name); },
         isDirty(name) { return dirty.has(name); },
-        confirmDiscard(name) {
+        async confirmDiscard(name) {
             if (!dirty.has(name)) return true;
-            if (!confirm('تغییرات ذخیره‌نشده از بین می‌رود. آیا مطمئن هستید؟')) return false;
+            if (!await uiConfirm('تغییرات ذخیره‌نشده از بین می‌رود. آیا مطمئن هستید؟', { ok: 'خروج بدون ذخیره', danger: true })) return false;
             dirty.delete(name);
             return true;
         }
@@ -318,7 +360,7 @@ window.FormGuard = (function () {
 // Connection status pill: online / offline / stale data, and pending offline actions.
 // ---------------------------------------------------------------------------
 window.ConnectionStatus = (function () {
-    let lastOk = 0, failing = false, el = null, pendingCount = 0, staleAfter = 12000;
+    let lastOk = 0, failing = false, el = null, pendingCount = 0, failedCount = 0, staleAfter = 12000;
     function render() {
         if (!el) return;
         const online = navigator.onLine !== false;
@@ -334,6 +376,12 @@ window.ConnectionStatus = (function () {
         const pend = el.querySelector('.conn-pending');
         pend.textContent = pendingCount ? `${fmtNum(pendingCount)} مورد در صف ارسال` : '';
         pend.style.display = pendingCount ? '' : 'none';
+        const bad = el.querySelector('.conn-failed');
+        bad.textContent = failedCount ? `${fmtNum(failedCount)} مورد ثبت نشد — بررسی` : '';
+        bad.style.display = failedCount ? '' : 'none';
+        bad.setAttribute('aria-label', bad.textContent || '—');
+        // A calm "ok" sign is hidden on small screens; refused scores must stay in sight.
+        if (failedCount) { el.classList.replace('conn-ok', 'conn-warn'); el.classList.add('has-failed'); }
         el.setAttribute('aria-label', text + (pendingCount ? ` — ${pendingCount} مورد در صف ارسال` : ''));
     }
     return {
@@ -344,7 +392,8 @@ window.ConnectionStatus = (function () {
             el.className = 'conn-status';
             el.setAttribute('role', 'status');
             el.setAttribute('aria-live', 'polite');
-            el.innerHTML = '<span class="conn-dot"></span><span class="conn-text"></span><span class="conn-pending" style="display:none"></span>';
+            el.innerHTML = '<span class="conn-dot"></span><span class="conn-text"></span><span class="conn-pending" style="display:none"></span><button type="button" class="conn-failed" style="display:none"></button>';
+            el.querySelector('.conn-failed').onclick = () => OfflineQueue.showFailed();
             if (opts.className) el.dataset.extra = opts.className;
             (opts.parent || document.body).appendChild(el);
             window.addEventListener('online', render);
@@ -356,61 +405,71 @@ window.ConnectionStatus = (function () {
         ok() { lastOk = Date.now(); failing = false; render(); },
         fail() { failing = true; render(); },
         setPending(n) { pendingCount = n; render(); },
+        setFailed(n) { failedCount = n; render(); },
         show(v) { if (el) el.style.display = v ? '' : 'none'; }
     };
 })();
 
 // ---------------------------------------------------------------------------
-// Offline queue for scoring requests (they are idempotent on the server).
+// Offline queue for scoring requests (they are idempotent on the server). A score is never dropped:
+// it stays in the queue while the server cannot take it, and one the server refuses goes to a
+// "not recorded" list that the referee can retry or delete.
 // ---------------------------------------------------------------------------
 window.OfflineQueue = (function () {
     let key = 'offline_queue';
-    let flushing = false;
-    function load() { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { return []; } }
-    function save(q) { try { localStorage.setItem(key, JSON.stringify(q)); } catch (e) { /* ignore */ } ConnectionStatus.setPending(q.length); }
+    let flushing = null, waitUntil = 0;
+    const read = k => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
+    const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } };
+    const load = () => read(key);
+    const failed = () => read(key + '_failed');
+    function save(q) { write(key, q); ConnectionStatus.setPending(q.length); }
+    function saveFailed(q) { write(key + '_failed', q); ConnectionStatus.setFailed(q.length); }
+    // Worth trying again later: no network, server busy or restarting, or the session ended (sent after the next login).
+    const temporary = status => status === 401 || status === 408 || status === 429 || status >= 500;
     function post(item) {
-        return fetch(item.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.body) });
+        const body = item.at ? Object.assign({}, item.body, { ageMs: Math.max(0, Date.now() - item.at) }) : item.body;
+        return fetch(item.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     }
-    async function flush() {
-        if (flushing) return;
-        flushing = true;
-        try {
-            let q = load();
-            while (q.length) {
-                const item = q[0];
-                let res;
-                try { res = await post(item); } catch (e) { break; } // still offline
-                if (res.status >= 500) break;
-                if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    if (window.showToast) showToast(`ارسال «${item.label || 'امتیاز'}» انجام نشد: ${data.message || data.error || res.status}`, 'error');
-                }
-                q = load().filter(x => x.qid !== item.qid);
-                save(q);
-                if (res.ok && typeof OfflineQueue.onSent === 'function') OfflineQueue.onSent(item);
+    async function run() {
+        let q = load();
+        while (q.length && Date.now() >= waitUntil) {
+            const item = q[0];
+            let res;
+            try { res = await post(item); } catch (e) { return; } // still offline
+            if (temporary(res.status)) {
+                if (res.status === 429) waitUntil = Date.now() + Math.min(60, parseInt(res.headers.get('Retry-After'), 10) || 15) * 1000;
+                return;
             }
-        } finally {
-            flushing = false;
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                const why = data.message || data.error || String(res.status);
+                saveFailed(failed().concat([Object.assign({}, item, { why })]));
+                if (window.showToast) showToast(`ارسال «${item.label || 'امتیاز'}» انجام نشد: ${why}`, 'error');
+            }
+            q = load().filter(x => x.qid !== item.qid);
+            save(q);
+            if (res.ok && typeof OfflineQueue.onSent === 'function') OfflineQueue.onSent(item);
         }
     }
-    window.addEventListener('online', flush);
-    setInterval(flush, 10000);
+    function flush() {
+        if (!flushing) flushing = run().finally(() => { flushing = null; });
+        return flushing;
+    }
+    window.addEventListener('online', () => { waitUntil = 0; flush(); });
+    setInterval(() => { if (load().length) flush(); }, 10000);
     return {
-        init(storageKey) { key = storageKey; ConnectionStatus.setPending(load().length); flush(); },
+        init(storageKey) { key = storageKey; ConnectionStatus.setPending(load().length); ConnectionStatus.setFailed(failed().length); flush(); },
         size() { return load().length; },
-        // Sends now; when the network is down the request is stored and retried later.
-        send(url, body, label) {
+        // Sends now; when the server cannot be reached the request is stored and retried later.
+        async send(url, body, label) {
             const item = { qid: 'q' + Date.now() + Math.random().toString(36).slice(2, 7), url, body, label };
-            return post(item).then(res => {
-                if (res.status >= 500) throw new TypeError('server unavailable');
-                return jsonOrThrow(res);
-            }).catch(err => {
-                if (!(err instanceof TypeError)) throw err;
-                const q = load();
-                q.push(item);
-                save(q);
-                return { success: true, queued: true };
-            });
+            const keep = () => { save(load().concat([Object.assign(item, { at: Date.now() })])); return { success: true, queued: true }; };
+            // Older scores go first, so a correction never overtakes the score it corrects.
+            if (load().length) await flush();
+            if (load().length) return keep();
+            let res;
+            try { res = await post(item); } catch (e) { return keep(); }
+            return temporary(res.status) ? keep() : jsonOrThrow(res);
         },
         // Removes a not-yet-sent instant score (undo while offline). Returns true when it was still queued.
         cancel(clientLogId) {
@@ -420,7 +479,92 @@ window.OfflineQueue = (function () {
             save(rest);
             return true;
         },
+        // The scores the server refused: retry or delete them one by one.
+        showFailed() {
+            const list = failed();
+            if (!list.length) { const m = document.getElementById('helpModal'); if (m) m.style.display = 'none'; return; }
+            Help.show('امتیازهایی که ثبت نشدند', `<p class="manage-note">این موارد به سرور رسیدند ولی پذیرفته نشدند. بعد از رفع علت، دوباره بفرستید یا حذف کنید.</p>
+                ${list.map(x => `<div class="failed-item"><div><b>${esc(x.label || 'امتیاز')}</b><div class="manage-note">${esc(x.why)}</div></div>
+                    <button type="button" data-retry="${esc(x.qid)}">ارسال دوباره</button><button type="button" class="btn-danger" data-drop="${esc(x.qid)}">حذف</button></div>`).join('')}`, { ok: 'بستن' });
+            const m = document.getElementById('helpModal');
+            const take = qid => { const it = failed().find(x => x.qid === qid); saveFailed(failed().filter(x => x.qid !== qid)); return it; };
+            m.querySelectorAll('[data-retry]').forEach(b => b.onclick = () => {
+                const it = take(b.dataset.retry);
+                if (it) save(load().concat([it]));
+                flush().then(() => OfflineQueue.showFailed());
+            });
+            m.querySelectorAll('[data-drop]').forEach(b => b.onclick = async () => {
+                if (!await uiConfirm('این مورد حذف شود؟', { ok: 'حذف', danger: true })) return;
+                take(b.dataset.drop);
+                OfflineQueue.showFailed();
+            });
+        },
         flush
+    };
+})();
+
+// ---------------------------------------------------------------------------
+// Dialogs in the look of the app, instead of the browser's alert / confirm / prompt (which stop
+// every timer and live update of the page while they are open). All return promises.
+// ---------------------------------------------------------------------------
+(function () {
+    let chain = Promise.resolve();
+    function open(text, opts) {
+        return new Promise(resolve => {
+            const back = document.activeElement;
+            const m = document.createElement('div');
+            m.className = 'modal-overlay ui-dialog';
+            m.setAttribute('role', opts.kind === 'alert' ? 'alertdialog' : 'dialog');
+            m.setAttribute('aria-modal', 'true');
+            m.setAttribute('aria-label', String(text).split('\n')[0].slice(0, 80));
+            m.innerHTML = `<form class="modal-content glass ui-dialog-box" novalidate><p class="ui-dialog-text"></p>
+                ${opts.kind === 'prompt' ? '<input class="ui-dialog-input settings-input">' : ''}
+                <div class="ui-dialog-actions"><button type="submit" class="ui-dialog-ok ${opts.danger ? 'btn-danger' : 'btn-primary'}"></button>
+                ${opts.kind === 'alert' ? '' : '<button type="button" class="ui-dialog-cancel" id="uiDialogCloseBtn">انصراف</button>'}</div></form>`;
+            m.querySelector('.ui-dialog-text').textContent = text;
+            const okBtn = m.querySelector('.ui-dialog-ok');
+            okBtn.textContent = opts.ok || (opts.kind === 'confirm' ? 'بله' : (opts.kind === 'prompt' ? 'تأیید' : 'متوجه شدم'));
+            const input = m.querySelector('.ui-dialog-input');
+            if (input) {
+                input.type = opts.password ? 'password' : 'text';
+                input.autocomplete = opts.password ? (opts.password === 'current' ? 'current-password' : 'new-password') : 'off';
+                if (opts.ltr) input.dir = 'ltr';
+                if (opts.numeric) input.setAttribute('inputmode', 'numeric');
+                input.value = opts.value || '';
+                input.setAttribute('aria-label', String(text).split('\n')[0]);
+            }
+            const close = v => {
+                m.remove();
+                document.removeEventListener('keydown', keys, true);
+                if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+                resolve(v);
+            };
+            const cancelled = opts.kind === 'prompt' ? null : false;
+            const keys = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(cancelled); } };
+            document.addEventListener('keydown', keys, true);
+            m.querySelector('form').addEventListener('submit', e => { e.preventDefault(); close(opts.kind === 'prompt' ? input.value : true); });
+            const c = m.querySelector('.ui-dialog-cancel');
+            if (c) c.onclick = () => close(cancelled);
+            document.body.appendChild(m);
+            m.style.display = 'flex';
+            (input || (opts.danger && c) || okBtn).focus();
+            if (input && input.value) input.select();
+        });
+    }
+    // One at a time, in the order they were asked.
+    const ask = (text, opts) => { const p = chain.then(() => open(text, opts)); chain = p.catch(() => {}); return p; };
+    window.uiAlert = (text, opts) => ask(text, Object.assign({ kind: 'alert' }, opts));
+    window.uiConfirm = (text, opts) => ask(text, Object.assign({ kind: 'confirm' }, opts));
+    window.uiPrompt = (text, value, opts) => ask(text, Object.assign({ kind: 'prompt', value }, opts));
+    // A new password typed twice; null when cancelled or not acceptable.
+    window.uiNewPassword = async function (label) {
+        const p1 = await uiPrompt(label + ' (حداقل ۶ کاراکتر):', '', { password: 'new' });
+        if (p1 === null) return null;
+        if (p1.length < 6) { showToast('رمز عبور باید حداقل ۶ کاراکتر باشد.', 'error'); return null; }
+        const p2 = await uiPrompt('تکرار رمز عبور جدید:', '', { password: 'new' });
+        if (p2 === null) return null;
+        if (p1 !== p2) { showToast('تکرار رمز عبور مطابقت ندارد.', 'error'); return null; }
+        return p1;
     };
 })();
 
@@ -526,7 +670,7 @@ window.appUrl = function (page) {
 };
 
 // Remove a row of a form list (team / stage / user / history entry) after confirmation.
-window.confirmRemoveItem = function (btn, kind) {
+window.confirmRemoveItem = async function (btn, kind) {
     const item = btn.closest('.dynamic-item, .log-item');
     if (!item) return;
     const field = item.querySelector('.t-name, .stage-name-input, .u-user, input[type="text"]');
@@ -537,7 +681,7 @@ window.confirmRemoveItem = function (btn, kind) {
         user: `کاربر «${name || 'بدون نام'}» حذف شود؟ این کاربر دیگر نمی‌تواند وارد شود.`,
         log: 'این ردیف از تاریخچه حذف شود؟ (پس از زدن «ذخیره تغییرات» اعمال می‌شود)'
     };
-    if (!confirm(msgs[kind] || 'این مورد حذف شود؟')) return;
+    if (!await uiConfirm(msgs[kind] || 'این مورد حذف شود؟', { ok: 'حذف', danger: true })) return;
     const guard = item.closest('[data-guard]');
     if (guard && window.FormGuard) FormGuard.touch(guard.getAttribute('data-guard'));
     item.remove();

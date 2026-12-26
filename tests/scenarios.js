@@ -38,9 +38,9 @@ export function registerScenarios(ctx) {
             teams: [{ id: 't_a', name: 'A', color: '#f00' }, { id: 't_b', name: "B'<img src=x>", color: '#0f0' }],
             stages: [{ id: 's_1', name: 'S1', unit: 'points' }, { id: 's_2', name: 'Time', unit: 'time', timeOrder: 'asc' }],
             users: [
-                { id: 'u_op', username: 'op', password: 'op1', role: 'operator' },
-                { id: 'u_r1', username: 'ref1', password: 'r1', role: 'referee' },
-                { id: 'u_r2', username: 'ref2', password: 'r2', role: 'referee' }
+                { id: 'u_op', username: 'op', password: 'op1pass', role: 'operator' },
+                { id: 'u_r1', username: 'ref1', password: 'r1pass', role: 'referee' },
+                { id: 'u_r2', username: 'ref2', password: 'r2pass', role: 'referee' }
             ]
         }, saToken);
         assert.equal(r.json.success, true);
@@ -61,7 +61,7 @@ export function registerScenarios(ctx) {
 
     test('login works for listed users and the built-in admin operator', async () => {
         assert.equal((await call('POST', '/login', { id: campId, username: 'op', password: 'nope' })).json.success, false);
-        const t = await login('op', 'op1');
+        const t = await login('op', 'op1pass');
         assert.ok(t);
         assert.ok(await login('admin', 'oppass'));
         const restored = await call('POST', '/login', { id: campId, token: t });
@@ -76,9 +76,9 @@ export function registerScenarios(ctx) {
     });
 
     test('concurrent instant scores are all kept and settings saves do not wipe them', async () => {
-        const r1 = await login('ref1', 'r1');
-        const r2 = await login('ref2', 'r2');
-        const op = await login('op', 'op1');
+        const r1 = await login('ref1', 'r1pass');
+        const r2 = await login('ref2', 'r2pass');
+        const op = await login('op', 'op1pass');
         const before = await call('GET', `/api?action=poll&id=${campId}`);
         await Promise.all([
             call('POST', `/api/instant?id=${campId}`, { teamId: 't_a', delta: 5, tag: 'نظم' }, r1),
@@ -99,8 +99,8 @@ export function registerScenarios(ctx) {
     });
 
     test('undo cancels exactly one log; referees may only undo their own', async () => {
-        const r1 = await login('ref1', 'r1');
-        const r2 = await login('ref2', 'r2');
+        const r1 = await login('ref1', 'r1pass');
+        const r2 = await login('ref2', 'r2pass');
         const i1 = await call('POST', `/api/instant?id=${campId}`, { teamId: 't_b', delta: 10 }, r1);
         const i2 = await call('POST', `/api/instant?id=${campId}`, { teamId: 't_b', delta: 3 }, r1);
         assert.equal((await call('POST', `/api/undo_instant?id=${campId}`, { logId: i1.json.logId }, r2)).status, 403);
@@ -113,9 +113,9 @@ export function registerScenarios(ctx) {
     });
 
     test('judge stage scores: per-team delete, overrides and decimals', async () => {
-        const r1 = await login('ref1', 'r1');
-        const r2 = await login('ref2', 'r2');
-        const op = await login('op', 'op1');
+        const r1 = await login('ref1', 'r1pass');
+        const r2 = await login('ref2', 'r2pass');
+        const op = await login('op', 'op1pass');
         await call('POST', `/api/judge_stage_score?id=${campId}`, { stageId: 's_1', scores: { t_a: 7.5, t_b: 4 } }, r1);
         await call('POST', `/api/judge_stage_score?id=${campId}`, { stageId: 's_1', scores: { t_a: 2, t_b: 1 } }, r2);
         let teams = (await call('GET', `/api?action=poll&id=${campId}`)).json.teams;
@@ -136,7 +136,7 @@ export function registerScenarios(ctx) {
     });
 
     test('team log edits via the dedicated endpoint', async () => {
-        const op = await login('op', 'op1');
+        const op = await login('op', 'op1pass');
         const a = (await call('GET', `/api?action=poll&id=${campId}`)).json.teams.find(t => t.id === 't_a');
         // The three logs were created concurrently, so pick them by value rather than position.
         const first = a.scoreLogs.find(l => l.value === 5);
@@ -150,14 +150,14 @@ export function registerScenarios(ctx) {
 
     test('tiered close uses first-recorded time, dense ranking, DNF and reopen clears it', async () => {
         const r = await call('POST', '/setup', {
-            orgName: 'Org', title: 'Tiered', password: 'p', campType: 'tiered', tieredPointsLadder: [500, 400, 300],
+            orgName: 'Org', title: 'Tiered', password: 'camp-pass', campType: 'tiered', tieredPointsLadder: [500, 400, 300],
             teams: [{ id: 't_1', name: 'One' }, { id: 't_2', name: 'Two' }, { id: 't_3', name: 'Three' }, { id: 't_4', name: 'Four' }],
             stages: [{ id: 's_t', name: 'Speed', unit: 'time', timeOrder: 'asc', multiplier: 2 }],
-            users: [{ username: 'op', password: 'op', role: 'operator' }, { username: 'j1', password: 'j1', role: 'referee' }, { username: 'j2', password: 'j2', role: 'referee' }]
+            users: [{ username: 'op', password: 'op1pass', role: 'operator' }, { username: 'j1', password: 'j1pass', role: 'referee' }, { username: 'j2', password: 'j2pass', role: 'referee' }]
         }, saToken);
         const id = r.json.campId;
         const tok = async (u, p) => (await call('POST', '/login', { id, username: u, password: p })).json.token;
-        const op = await tok('op', 'op'), j1 = await tok('j1', 'j1'), j2 = await tok('j2', 'j2');
+        const op = await tok('op', 'op1pass'), j1 = await tok('j1', 'j1pass'), j2 = await tok('j2', 'j2pass');
         // j2 records first for team 1, then j1 (whose key sorts first) records a different time.
         await call('POST', `/api/judge_stage_score?id=${id}`, { stageId: 's_t', scores: { t_1: 30 } }, j2);
         await new Promise(res => setTimeout(res, 5));
@@ -185,14 +185,14 @@ export function registerScenarios(ctx) {
 
     test('locked camps reject scoring with an error (not silent success)', async () => {
         await call('POST', `/superadmin/camps/${campId}/lock`, { locked: true }, saToken);
-        const r1 = await login('ref1', 'r1');
+        const r1 = await login('ref1', 'r1pass');
         const r = await call('POST', `/api/judge_stage_score?id=${campId}`, { stageId: 's_1', scores: { t_a: 1 } }, r1);
         assert.equal(r.status, 403);
         await call('POST', `/superadmin/camps/${campId}/lock`, { locked: false }, saToken);
     });
 
     test('changing a user password invalidates their session', async () => {
-        const r1 = await login('ref1', 'r1');
+        const r1 = await login('ref1', 'r1pass');
         const sa = await call('GET', `/superadmin/camps/${campId}`, undefined, saToken);
         const c = sa.json.camp;
         const users = c.users.map(u => (u.username === 'ref1' ? { ...u, password: 'new-pass' } : u));
@@ -200,18 +200,18 @@ export function registerScenarios(ctx) {
         assert.equal(up.json.success, true);
         assert.equal((await call('POST', `/api/instant?id=${campId}`, { teamId: 't_a', delta: 1 }, r1)).status, 401);
         assert.ok(await login('ref1', 'new-pass'));
-        assert.ok(await login('ref2', 'r2')); // untouched (blank) passwords are kept
+        assert.ok(await login('ref2', 'r2pass')); // untouched (blank) passwords are kept
         assert.ok(await login('admin', 'oppass'));
     });
 
     test('invalid ids are rejected', async () => {
-        const op = await login('op', 'op1');
+        const op = await login('op', 'op1pass');
         const r = await call('POST', `/api/instant?id=${campId}`, { teamId: "x'); alert(1);//", delta: 1 }, op);
         assert.equal(r.status, 400);
     });
 
     test('instant scores with a client id are idempotent (offline retries)', async () => {
-        const op = await login('op', 'op1');
+        const op = await login('op', 'op1pass');
         const body = { teamId: 't_b', delta: 4, clientLogId: 'log_offline_retry_1' };
         const a = await call('POST', `/api/instant?id=${campId}`, body, op);
         const b = await call('POST', `/api/instant?id=${campId}`, body, op);
@@ -222,19 +222,19 @@ export function registerScenarios(ctx) {
     });
 
     test('audit log records manager actions and is not public', async () => {
-        const op = await login('op', 'op1');
+        const op = await login('op', 'op1pass');
         await call('POST', `/api/stage_scores?id=${campId}`, { stageId: 's_1', scores: { t_a: 3 } }, op);
         const r = await call('GET', `/api/audit?id=${campId}`, undefined, op);
         assert.equal(r.json.success, true);
         assert.equal(r.json.entries[0].action, 'stage_scores');
         assert.equal(r.json.entries[0].by.username, 'op');
-        const ref = await login('ref2', 'r2');
+        const ref = await login('ref2', 'r2pass');
         assert.equal((await call('GET', `/api/audit?id=${campId}`, undefined, ref)).status, 403);
         assert.ok(!('auditLog' in (await call('GET', `/api?action=poll&id=${campId}`)).json));
     });
 
     test('managers reset referee passwords; users change their own', async () => {
-        const op = await login('op', 'op1');
+        const op = await login('op', 'op1pass');
         const list = await call('GET', `/api/users?id=${campId}`, undefined, op);
         assert.ok(list.json.users.every(u => !('password' in u)));
         assert.equal(list.json.users.find(u => u.username === 'ref2').canReset, true);
@@ -252,7 +252,7 @@ export function registerScenarios(ctx) {
     });
 
     test('stage reset clears one stage only', async () => {
-        const op = await login('op', 'op1');
+        const op = await login('op', 'op1pass');
         const before = (await call('GET', `/api?action=poll&id=${campId}`)).json.teams.find(t => t.id === 't_a');
         const logsSum = before.scoreLogs.filter(l => l.type !== 'cancelled').reduce((a, l) => a + l.value, 0);
         const r = await call('POST', `/api/stage/reset?id=${campId}`, { stageId: 's_1' }, op);
@@ -264,7 +264,7 @@ export function registerScenarios(ctx) {
     });
 
     test('board control, finish and announcement', async () => {
-        const op = await login('op', 'op1');
+        const op = await login('op', 'op1pass');
         await call('POST', `/api/board?id=${campId}`, { activeStageId: 's_2' }, op);
         assert.equal((await call('GET', `/api?action=poll&id=${campId}`)).json.activeStageId, 's_2');
         assert.equal((await call('POST', `/api/board?id=${campId}`, { activeStageId: 'nope' }, op)).status, 404);
@@ -281,7 +281,7 @@ export function registerScenarios(ctx) {
     });
 
     test('scores reset is operator-only', async () => {
-        const op = await login('op', 'op1');
+        const op = await login('op', 'op1pass');
         const ref = await login('ref2', 'ref2-pass');
         assert.equal((await call('POST', `/api/scores/reset?id=${campId}`, { confirm: 'RESET' }, ref)).status, 403);
         assert.equal((await call('POST', `/api/scores/reset?id=${campId}`, {}, op)).status, 400);
@@ -291,7 +291,7 @@ export function registerScenarios(ctx) {
     });
 
     test('duplicate and delete camps', async () => {
-        const op = await login('op', 'op1');
+        const op = await login('op', 'op1pass');
         await call('POST', `/api/instant?id=${campId}`, { teamId: 't_a', delta: 9 }, op);
         const d = await call('POST', `/superadmin/camps/${campId}/duplicate`, { title: 'دوره دوم' }, saToken);
         assert.equal(d.json.success, true);
@@ -299,7 +299,7 @@ export function registerScenarios(ctx) {
         const st = (await call('GET', `/api?action=poll&id=${copyId}`)).json;
         assert.equal(st.title, 'دوره دوم');
         assert.ok(st.teams.length === 2 && st.teams.every(t => t.score === 0 && t.scoreLogs.length === 0));
-        assert.equal((await call('POST', '/login', { id: copyId, username: 'op', password: 'op1' })).json.success, true);
+        assert.equal((await call('POST', '/login', { id: copyId, username: 'op', password: 'op1pass' })).json.success, true);
         assert.equal((await call('POST', `/superadmin/camps/${copyId}/delete`, {})).status, 401);
         assert.equal((await call('POST', `/superadmin/camps/${copyId}/delete`, {}, saToken)).json.success, true);
         assert.equal((await call('GET', `/api?action=poll&id=${copyId}`)).status, 404);
@@ -320,7 +320,7 @@ export function registerScenarios(ctx) {
     });
 
     test('custom camp links: chosen id, uniqueness, validation; random when empty', async () => {
-        const base = { orgName: 'Org', title: 'Custom', password: 'p', teams: [{ id: 't_1', name: 'A' }], stages: [{ id: 's_1', name: 'S' }], users: [] };
+        const base = { orgName: 'Org', title: 'Custom', password: 'camp-pass', teams: [{ id: 't_1', name: 'A' }], stages: [{ id: 's_1', name: 'S' }], users: [] };
         const c = await call('POST', '/setup', { ...base, customId: 'summer-1405' }, saToken);
         assert.equal(c.json.success, true);
         assert.equal(c.json.campId, 'summer-1405');

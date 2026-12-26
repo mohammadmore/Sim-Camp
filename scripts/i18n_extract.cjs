@@ -19,8 +19,7 @@ const SOURCES = [
         .map(f => 'public/' + f),
     'server.js',
     ...fs.readdirSync(path.join(ROOT, 'routes')).map(f => 'routes/' + f),
-    ...fs.readdirSync(path.join(ROOT, 'lib')).filter(f => f !== 'notify.js').map(f => 'lib/' + f),
-    'cpanel_export/api.php'
+    ...fs.readdirSync(path.join(ROOT, 'lib')).filter(f => f !== 'notify.js').map(f => 'lib/' + f)
 ];
 
 const FA = /[؀-ۿ]/;
