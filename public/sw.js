@@ -1,5 +1,5 @@
 // Service worker: keeps the app shell available offline. API calls are never cached.
-const CACHE = 'simcamp-shell-v7';
+const CACHE = 'simcamp-shell-v8';
 const MEDIA_CACHE = 'simcamp-media-v1';
 const SHELL = [
     './', 'operator.html', 'board.html', 'superadmin.html', 'results.html', 'team.html', 'live.html', 'analysis.html',
@@ -10,6 +10,15 @@ const SHELL = [
     'operator/operator.css', 'operator/profile.js', 'operator/ranking.js', 'operator/session.js', 'operator/settings-media.js',
     'operator/settings.js', 'operator/snapshot.js', 'operator/stage-scores.js', 'operator/state.js', 'operator/team-logs.js',
     'operator/theme.js',
+    // superadmin.html
+    'superadmin-page/backups.js', 'superadmin-page/boot.js', 'superadmin-page/camps.js', 'superadmin-page/excel-import.js', 'superadmin-page/form-link.js',
+    'superadmin-page/form-media.js', 'superadmin-page/form-rows.js', 'superadmin-page/form-tags.js', 'superadmin-page/form.js', 'superadmin-page/global-settings.js',
+    'superadmin-page/help.js', 'superadmin-page/helpers.js', 'superadmin-page/session.js', 'superadmin-page/state.js', 'superadmin-page/superadmin.css',
+    'superadmin-page/theme.js',
+    // board.html
+    'board/board.css', 'board/boot.js', 'board/ceremony.js', 'board/effects.js', 'board/helpers.js',
+    'board/info-bar.js', 'board/live.js', 'board/panels.js', 'board/screen.js', 'board/splash.js',
+    'board/state.js', 'board/table.js', 'board/theme.js',
     'favicon.svg', 'favicon.png', 'icon-192.png', 'manifest.webmanifest',
     'vendor/lucide-1.61.0.min.js', 'vendor/canvas-confetti-1.9.4.js', 'vendor/html2canvas-1.4.1.min.js',
     'vendor/qrcode-generator-1.4.4.js', 'vendor/vazirmatn/Vazirmatn-font-face.css',

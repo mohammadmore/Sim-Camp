@@ -1,0 +1,116 @@
+/* The live board (board.html). Shared styles are in style.css. */
+/* Board page layout. On a TV the whole board fits one screen; on phones and
+   portrait tablets the page scrolls instead of letting rows and the ticker overlap. */
+body.board-page {
+    margin: 0; padding: 10px; box-sizing: border-box;
+    display: flex; flex-direction: column;
+    min-height: 100vh; min-height: 100dvh;
+    overflow-x: hidden;
+}
+@media (min-width: 1024px) and (min-height: 600px) {
+    body.board-page { height: 100vh; height: 100dvh; overflow: hidden; }
+}
+body.board-page #board { flex-shrink: 0; }
+
+/* Header: as tall as the logos / title need (no fixed 15vh block). */
+#boardHeader {
+    margin: 0 auto 14px auto; display: flex; justify-content: space-between; align-items: center;
+    max-width: 1760px; width: 95%; min-height: 64px; max-height: 15vh; gap: 12px;
+}
+#campTitleText {
+    font-size: clamp(16px, 3.5vw, 70px); margin: 0; line-height: 1.25; padding: 0.08em 0.2em;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.18);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; text-align: center;
+}
+/* Phones: room for the theme / fullscreen buttons above the title */
+@media (max-width: 600px) {
+    /* top: theme / fullscreen buttons; bottom: the connection dot stays clear of the footer */
+    body.board-page { padding-top: 58px; padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px)); }
+    #boardHeader { margin-top: 0 !important; min-height: 0; }
+}
+
+/* Team rows: crisp text outline instead of a blurred shadow that gets cut into a box */
+body.board-page .team-name, body.board-page .score-val {
+    text-shadow: 0 1px 2px rgba(0,0,0,0.65), 0 0 1px rgba(0,0,0,0.9) !important;
+}
+/* Persian digits sit high in their line box: centre them optically */
+body.board-page .score-val { line-height: 1; padding-top: 0.12em; }
+body.board-page .name-container { flex: 1 1 auto; }
+body.board-page .team-name { flex: 0 1 auto; padding: 0.06em 0.12em; }
+body.board-page .team-name-wrap { line-height: 1.2; }
+/* Extras fill only the space the name leaves; chips that don't fit wrap onto a
+   hidden second line, so a chip is either shown whole or not at all. */
+body.board-page .team-extras {
+    flex: 1 1 0; display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start;
+    height: calc(1.45em + 2px); overflow: hidden; gap: 2em 0.45em;
+}
+body.board-page .tx-chip { line-height: 1.45; padding: 0 0.6em; white-space: nowrap; }
+body.board-page .tx-badge { line-height: 1.45; }
+body.board-page .tx-rank {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 1.35em; height: 1.35em;
+    margin-inline-start: 0.35em; border-radius: 999px; background: rgba(0,0,0,0.28); color: #fff; font-size: 0.85em;
+}
+
+/* Info chips: the frozen notice in the same pill style as the others */
+body.board-page .live-frozen small { font-weight: 600; opacity: 0.85; }
+
+/* Empty / not found message as a card */
+body.board-page #boardMessage {
+    max-width: 560px; width: calc(100% - 32px); margin: 6vh auto 0 auto; box-sizing: border-box;
+    padding: 36px 28px; border-radius: var(--radius-lg, 20px); opacity: 1;
+    background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    font-size: clamp(18px, 1.6vw, 26px); font-weight: 700; line-height: 1.8;
+}
+body.board-page #boardMessage small { display: block; margin-top: 6px; font-weight: 500; font-size: 0.75em; opacity: 0.8; }
+body.board-page #boardMessage .empty-icon { font-size: 64px; }
+
+/* Rotating panels: solid card, so the table behind doesn't show through */
+body.board-page .panel-overlay { background: rgba(2, 6, 23, 0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+body.board-page .panel-card { background: rgba(255, 255, 255, 0.97); max-height: 90vh; max-height: 90dvh; box-sizing: border-box; }
+[data-theme="dark"] body.board-page .panel-card { background: rgba(15, 23, 42, 0.97); }
+body.board-page .panel-body { overflow-x: auto; }
+
+/* Knockout bracket */
+body.board-page .bracket { justify-content: safe center; gap: clamp(16px, 3vw, 48px); padding: 4px 2px 8px; }
+body.board-page .br-col { flex: 0 1 300px; min-width: 200px; }
+body.board-page .br-head {
+    align-self: center; padding: 4px 16px; border-radius: 999px; opacity: 1;
+    background: rgba(79, 70, 229, 0.12); border: 1px solid rgba(79, 70, 229, 0.3); font-size: clamp(14px, 1.3vw, 22px);
+}
+body.board-page .br-col.br-final .br-head { background: #facc15; border-color: #eab308; color: #422006; }
+body.board-page .br-match { box-shadow: 0 4px 14px rgba(0,0,0,0.08); }
+body.board-page .br-team { display: flex; align-items: center; gap: 10px; border-inline-start: 6px solid var(--team, transparent); }
+body.board-page .br-team.tbd { opacity: 0.55; font-weight: 500; }
+body.board-page .br-team.win { background: rgba(22, 163, 74, 0.22); }
+body.board-page .br-team.win::after { content: '✓'; margin-inline-start: auto; color: #15803d; font-weight: 900; }
+[data-theme="dark"] body.board-page .br-team.win::after { color: #4ade80; }
+@media (max-width: 640px) {
+    body.board-page .panel-overlay { padding: 12px; }
+    body.board-page .panel-card { width: 100%; padding: 16px 14px; border-radius: 18px; }
+    /* Rounds stacked top-to-bottom: nothing is cut off on a phone */
+    body.board-page .bracket { flex-direction: column; gap: 18px; }
+    body.board-page .br-col { flex: none; min-width: 0; gap: 10px; }
+}
+
+/* Award ceremony: the teams already revealed */
+body.board-page .ceremony-list { gap: 8px; max-height: 32vh; max-height: 32dvh; }
+body.board-page .cer-row {
+    gap: 14px; padding: 8px 16px; border-radius: 14px; font-size: clamp(16px, 1.8vw, 28px);
+    background: rgba(255,255,255,0.08); border-inline-start: 6px solid var(--team, rgba(255,255,255,0.3));
+}
+body.board-page .cer-r {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 1.8em; height: 1.8em;
+    border-radius: 50%; background: rgba(255,255,255,0.14); font-size: 0.85em;
+}
+body.board-page .cer-n { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.board-page .cer-s { font-weight: 800; white-space: nowrap; }
+body.board-page .cer-s small { font-weight: 500; opacity: 0.7; font-size: 0.7em; margin-inline-start: 4px; }
+body.board-page .ceremony-overlay { height: 100vh; height: 100dvh; }
+body.board-page .cer-card { max-width: 92vw; box-sizing: border-box; }
+body.board-page .cer-name { overflow-wrap: anywhere; }
+
+/* Chance card effects as pills (signs stay next to their number) */
+body.board-page .chance-effect { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+body.board-page .ch-pill { padding: 2px 14px; border-radius: 999px; background: rgba(180, 83, 9, 0.12); }
+body.board-page .ch-teams { flex-basis: 100%; font-size: 0.7em; font-weight: 700; color: #78350f; }

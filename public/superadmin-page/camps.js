@@ -1,0 +1,188 @@
+// Dashboard: the list of camps and the actions on each card.
+
+function campMatchesFilter(camp) {
+    const f = document.getElementById('campFilter').value;
+    const locked = !!camp.locked;
+    if (f === 'archived') return !!camp.archived;
+    if (f === 'all') return true;
+    if (camp.archived) return false;
+    if (f === 'open') return !locked;
+    if (f === 'locked') return locked;
+    return true;
+}
+
+function toggleArchive(id, status, btnElement) {
+    const card = btnElement.closest('.camp-card');
+    const willHide = card && !campMatchesFilter({ ...allFetchedCamps.find(c => c.id === id), archived: status });
+    if (card && willHide) {
+        // Fly the card into the filter box so it is clear where it went.
+        const targetBtn = document.getElementById('campFilter');
+        const cardRect = card.getBoundingClientRect();
+        const targetRect = targetBtn.getBoundingClientRect();
+        const deltaX = (targetRect.left + targetRect.width / 2) - (cardRect.left + cardRect.width / 2);
+        const deltaY = (targetRect.top + targetRect.height / 2) - (cardRect.top + cardRect.height / 2);
+        card.style.position = 'relative';
+        card.style.zIndex = '2500';
+        card.style.pointerEvents = 'none';
+        card.style.transition = 'transform 0.6s cubic-bezier(0.5, 0, 0.2, 1), opacity 0.5s ease-out';
+        card.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(0.05)`;
+        card.style.opacity = '0';
+    } else if (card) {
+        btnElement.style.opacity = '0.5';
+        btnElement.innerText = 'درحال ثبت...';
+    }
+    setTimeout(() => {
+        fetch(`/superadmin/camps/${id}/archive`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ archived: status })
+        })
+        .then(jsonOrThrow)
+        .then(() => {
+            loadCamps();
+            window.showToast(status ? 'مسابقه آرشیو شد (از فیلتر «آرشیو» قابل مشاهده است).' : 'مسابقه از آرشیو خارج شد.', 'success');
+        })
+        .catch(e => { window.showToast(e.message, 'error'); loadCamps(); });
+    }, willHide ? 600 : 0);
+}
+
+function loadCamps() {
+    fetch('/superadmin/camps')
+    .then(jsonOrThrow)
+    .then(data => {
+        allFetchedCamps = data.camps;
+        (data.camps || []).forEach(c => I18N.names(c));
+        const badge = document.getElementById('trashCountBadge');
+        if (badge) { badge.textContent = fmtNum(data.trashCount || 0); badge.style.display = data.trashCount ? '' : 'none'; }
+        renderCampsGrid();
+    })
+    .catch(e => { if (e.status !== 401) window.showToast('دریافت فهرست مسابقات انجام نشد: ' + e.message, 'error'); });
+}
+
+function renderCampsGrid() {
+    const grid = document.getElementById('campsGrid');
+    grid.innerHTML = '';
+    const q = toEnDigits(document.getElementById('campSearch').value).trim().toLowerCase();
+    const campsToShow = allFetchedCamps.filter(campMatchesFilter).filter(c => !q ||
+        [c.title, c.orgName, c.id].some(v => String(v || '').toLowerCase().includes(q)));
+    const archivedCount = allFetchedCamps.filter(c => c.archived).length;
+    document.getElementById('campsSummary').textContent =
+        `${fmtNum(campsToShow.length)} مورد از ${fmtNum(allFetchedCamps.length)} مسابقه` + (archivedCount ? `، ${fmtNum(archivedCount)} مسابقه در آرشیو` : '');
+
+    if (campsToShow.length === 0) {
+        grid.innerHTML = allFetchedCamps.length === 0
+            ? '<div class="empty-state"><span class="empty-icon">🏕️</span>هنوز مسابقه‌ای ساخته نشده است.<br><small>با «مسابقه جدید» یا «ورود اکسل» شروع کنید.</small></div>'
+            : '<div class="empty-state"><span class="empty-icon">🔍</span>مسابقه‌ای با این جستجو یا فیلتر پیدا نشد.</div>';
+        return;
+    }
+
+    campsToShow.forEach((camp, index) => {
+        const card = document.createElement('div');
+        card.className = 'camp-card fade-in-up';
+        card.style.animationDelay = `${index * 0.05}s`;
+        if (camp.archived) card.style.opacity = '0.75';
+        
+        const isLocked = !!camp.locked;
+        const statusBadge = isLocked 
+            ? '<span class="camp-badge badge-locked"><i data-lucide="lock"></i> قفل شده</span>'
+            : '<span class="camp-badge badge-active"><i data-lucide="check-circle"></i> فعال</span>';
+        const archiveBtn = camp.archived
+            ? `<button type="button" onclick="toggleArchive('${camp.id}', false, this)" title="خروج از آرشیو"><i data-lucide="arrow-up-circle"></i> خروج از آرشیو</button>`
+            : `<button type="button" onclick="toggleArchive('${camp.id}', true, this)" title="آرشیو این رویداد"><i data-lucide="archive"></i> آرشیو</button>`;
+        
+        // Main actions (2-column grid), then the rarely used ones in a smaller row.
+        card.innerHTML = `
+                    <div class="camp-card-head">
+                        <div style="min-width: 0;">
+                            <h3>${esc(camp.title || 'بدون عنوان')}</h3>
+                            <div class="camp-card-org"><i data-lucide="building-2"></i> ${esc(camp.orgName || '-')}</div>
+                            ${SAF.ownerLabel(camp)}
+                        </div>
+                        ${statusBadge}
+                    </div>
+                    <div class="camp-actions">
+                        <button type="button" onclick="openSetupMode('${camp.id}')" title="ویرایش تنظیمات"><i data-lucide="edit-2"></i> ویرایش</button>
+                        <button type="button" onclick="openCampLinks('${camp.id}')" title="لینک‌ها و QR"><i data-lucide="qr-code"></i> لینک‌ها و QR</button>
+                        <a href="operator.html?id=${camp.id}" target="_blank" class="camp-link"><i data-lucide="external-link"></i> پنل اپراتور</a>
+                        <a href="board.html?id=${camp.id}" target="_blank" class="camp-link"><i data-lucide="monitor"></i> تابلوی زنده</a>
+                        ${SAF.cardAnalysis(camp)}
+                        <button type="button" onclick="toggleLock('${camp.id}', ${!isLocked})" title="${isLocked ? 'باز کردن قفل و امکان ثبت امتیاز' : 'قفل کردن ثبت امتیاز'}">${isLocked ? '<i data-lucide="unlock"></i> باز کردن' : '<i data-lucide="lock"></i> قفل'}</button>
+                    </div>
+                    <div class="camp-more">
+                        <button type="button" onclick="duplicateCamp('${camp.id}')" title="ساخت دوره جدید با همین تیم‌ها، مراحل و کاربران"><i data-lucide="copy"></i> تکثیر</button>
+                        ${SAF.cardExtras(camp)}
+                        <button type="button" onclick="exportCamp('${camp.id}')" title="دانلود فایل پشتیبان همین مسابقه (با امتیازها و تصاویر)"><i data-lucide="download"></i> خروجی</button>
+                        ${archiveBtn}
+                        <button type="button" onclick="deleteCamp('${camp.id}')" class="camp-delete-btn btn-danger" title="انتقال به سطل زباله"><i data-lucide="trash-2"></i> حذف</button>
+                    </div>
+                `;
+        grid.appendChild(card);
+    });
+    if(typeof refreshIcons === 'function') refreshIcons();
+}
+
+function campById(id) { return allFetchedCamps.find(c => c.id === id) || {}; }
+
+async function duplicateCamp(id) {
+    const src = campById(id);
+    const title = await uiPrompt('عنوان مسابقه جدید (تیم‌ها، مراحل و کاربران کپی می‌شوند؛ امتیازها خیر):', `${src.title || ''} (دوره جدید)`);
+    if (title === null) return;
+    const rawId = await uiPrompt('لینک اختصاصی مسابقه جدید (اختیاری؛ حروف انگلیسی، عدد، - و _). خالی بگذارید تا لینک تصادفی ساخته شود:', '');
+    if (rawId === null) return;
+    const customId = normalizeCustomId(rawId);
+    if (customId && !CAMP_ID_RE.test(customId)) return window.showToast(CAMP_ID_HELP, 'error');
+    fetch(`/superadmin/camps/${id}/duplicate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, customId: customId || undefined }) })
+        .then(jsonOrThrow)
+        .then(() => { window.showToast('مسابقه جدید ساخته شد.', 'success'); loadCamps(); })
+        .catch(e => window.showToast('تکثیر انجام نشد: ' + e.message, 'error'));
+}
+
+// Deleting moves the camp to the trash (restorable for 30 days); the live board and logins stop at once.
+async function deleteCamp(id) {
+    const camp = campById(id);
+    const name = camp.title || 'بدون عنوان';
+    if (!await uiConfirm(`«${name}» به سطل زباله منتقل شود؟\n\nلینک‌های ورود و تابلوی زنده از کار می‌افتند. تا ۳۰ روز می‌توانید آن را از «سطل زباله» بازگردانید؛ بعد از آن برای همیشه پاک می‌شود.`)) return;
+    fetch(`/superadmin/camps/${id}/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+        .then(jsonOrThrow)
+        .then(() => {
+            loadCamps();
+            window.undoToast(`«${name}» به سطل زباله رفت.`, () => restoreCamp(id, true), 8);
+        })
+        .catch(e => window.showToast('حذف انجام نشد: ' + e.message, 'error'));
+}
+
+function toggleLock(id, lockStatus) {
+    fetch(`/superadmin/camps/${id}/lock`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ locked: lockStatus })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) loadCamps();
+    });
+}
+
+function openCampLinks(id) {
+    const camp = campById(id);
+    const op = appUrl('operator.html?id=' + id);
+    const board = appUrl('board.html?id=' + id);
+    const results = appUrl('results.html?id=' + id);
+    // Same shape as SAF.linksExtra: text, address and buttons first, QR at the end side.
+    const block = (title, url, note) => `
+                <div class="link-block">
+                    <div class="link-info">
+                        <b>${title}</b><span class="manage-note">${note}</span>
+                        <input type="text" readonly value="${esc(url)}" dir="ltr" onclick="this.select()" aria-label="${title}">
+                        <div class="manage-row">
+                            <button type="button" onclick="copyText(${jsArg(url)})">کپی لینک</button>
+                            <a class="manage-link-btn" href="${esc(url)}" target="_blank" rel="noopener">باز کردن</a>
+                        </div>
+                    </div>
+                    <div class="link-qr">${qrSvg(url, 4)}</div>
+                </div>`;
+    Help.show(`لینک‌های «${camp.title || ''}»`,
+        block('ورود اپراتور و داوران', op, 'این لینک را به اپراتور و داورها بدهید؛ با نام کاربری و رمز خود وارد می‌شوند.') +
+        block('تابلوی زنده', board, 'برای نمایش روی تلویزیون یا پروژکتور؛ نیاز به ورود ندارد.') +
+        block('نتایج و تقدیرنامه (چاپ)', results, 'جدول نتایج و تقدیرنامه‌ها برای چاپ یا ذخیره PDF.') + SAF.linksExtra(id), { ok: false });
+}

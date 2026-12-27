@@ -15,13 +15,17 @@ test('every script and stylesheet a page loads exists', () => {
     for (const p of pages) for (const u of assets(read(p))) assert.ok(fs.existsSync(path.join(PUBLIC, u.split('?')[0])), `${p}: ${u}`);
 });
 
-test('operator.html loads every operator/ file, boot.js last, and all of them work offline', () => {
-    const used = assets(read('operator.html')), sw = read('sw.js');
-    for (const f of fs.readdirSync(path.join(PUBLIC, 'operator'))) {
-        assert.ok(used.includes('operator/' + f), `operator.html does not load operator/${f}`);
-        assert.ok(sw.includes(`'operator/${f}'`), `sw.js SHELL lacks operator/${f}`);
+const FOLDERS = { 'operator.html': 'operator', 'superadmin.html': 'superadmin-page', 'board.html': 'board' };
+test('the big pages load every file of their folder, boot.js last, and all of them work offline', () => {
+    const sw = read('sw.js');
+    for (const [page, dir] of Object.entries(FOLDERS)) {
+        const used = assets(read(page));
+        for (const f of fs.readdirSync(path.join(PUBLIC, dir))) {
+            assert.ok(used.includes(`${dir}/${f}`), `${page} does not load ${dir}/${f}`);
+            assert.ok(sw.includes(`'${dir}/${f}'`), `sw.js SHELL lacks ${dir}/${f}`);
+        }
+        assert.equal(used.at(-1), dir + '/boot.js');
     }
-    assert.equal(used.at(-1), 'operator/boot.js');
 });
 
 test('page scripts parse, and no name is declared twice on one page', () => {
@@ -39,7 +43,7 @@ test('page scripts parse, and no name is declared twice on one page', () => {
             const decl = [...code.matchAll(/^( *)(?:async )?(?:function|const|let|class) +([A-Za-z_$][\w$]*)/gm)];
             const top = Math.min(...decl.map(m => m[1].length));
             for (const [, , name] of decl.filter(m => m[1].length === top)) {
-                if (/^\s*\(function|^\s*\(\(\)/m.test(code) && file !== p && !file.startsWith('operator/')) break; // wrapped in its own scope
+                if (/^\s*\(function|^\s*\(\(\)/m.test(code) && file !== p && !Object.values(FOLDERS).some(d => file.startsWith(d + '/'))) break; // wrapped in its own scope
                 assert.ok(!seen.has(name), `${p}: "${name}" is declared in ${seen.get(name)} and again in ${file}`);
                 seen.set(name, file);
             }
