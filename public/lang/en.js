@@ -12,7 +12,6 @@ I18N.register('en', {
     "امکان «{{0}}» برای این مسابقه فعال نیست.": "The “{{0}}” feature isn't enabled for this competition.",
     "سقف امتیاز شما در یک ساعت ({{0}}) پر شده است.": "You've hit your hourly points cap ({{0}}).",
     "امتیاز دیگر می‌توانید ثبت کنید.": "more points can still be recorded.",
-    "رمز سوپرادمین هنوز تعیین نشده است. ابتدا صفحه setup_db.php را باز کنید.": "The super admin password hasn't been set yet. Open setup_db.php first.",
     "مسابقه یافت نشد": "Competition not found",
     "(اصلاح دستی)": "(manual fix)",
     "(کپی)": "(copy)",

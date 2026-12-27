@@ -248,3 +248,24 @@ test('works in a sub-folder as well as at the root', async () => {
     assert.equal((await fetch(base + '/health')).status, 200);
     for (const p of ['/camp', '/camp/']) assert.equal((await fetch(base + p, { redirect: 'manual' })).headers.get('location'), '/camp/superadmin.html');
 });
+
+test('a backup of the former PHP edition can still be imported', async () => {
+    const { createHash } = await import('node:crypto');
+    const image = Buffer.from('89504e470d0a1a0a7068', 'hex');
+    const name = createHash('sha256').update(image).digest('hex').slice(0, 32) + '.png';
+    const sa = await superadmin();
+    const r = await call('POST', '/superadmin/import', {
+        format: 'sim-camp-backup', version: 1, source: 'php', media: { [name]: image.toString('base64') },
+        camps: [{
+            id: 'from_php', title: 'Old', orgName: 'O', campType: 'simple', logo: 'media.php?f=' + name, password: '$2y$10$' + 'a'.repeat(53), users: [], stages: [],
+            teams: [{ id: 't_1', name: 'One', score: 7, stageScores: [], judgeStageScores: [], scoreLogs: [{ id: 'log_1', type: 'instant', value: 7, timestamp: 1000 }] }]
+        }]
+    }, sa);
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual([r.json.media, r.json.foreignPasswords], [1, true]);
+    const s = (await call('GET', '/api?action=poll&id=from_php')).json;
+    assert.equal(teamOf(s).score, 7);
+    assert.equal(s.logo, '/media/' + name);
+    assert.equal((await fetch(base + s.logo)).status, 200);
+    assert.notEqual((await call('POST', '/login', { id: 'from_php', username: 'admin', password: '$2y$10$' + 'a'.repeat(53) })).json.success, true);
+});

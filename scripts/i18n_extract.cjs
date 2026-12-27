@@ -74,8 +74,8 @@ function addText(text, file, out) {
     }
 }
 
-// Minimal JS/PHP lexer: finds string and template literals, skipping comments and regexes.
-function scanCode(src, file, out, php) {
+// Minimal JS lexer: finds string and template literals, skipping comments and regexes.
+function scanCode(src, file, out) {
     let i = 0;
     const n = src.length;
     let prevSignificant = '';
@@ -99,7 +99,7 @@ function scanCode(src, file, out, php) {
                     else if (d === "'" || d === '"') { readQuoted(d); continue; }
                     i++;
                 }
-                scanCode(src.slice(start, i), file, out, php);
+                scanCode(src.slice(start, i), file, out);
                 i++;
                 text += '{' + (ph++) + '}';
                 continue;
@@ -117,14 +117,7 @@ function scanCode(src, file, out, php) {
             const c = src[i];
             if (c === '\\') { i += unescape1(src, i, t => { text += t; }); continue; }
             if (c === q) { i++; break; }
-            if (c === '\n' && !php) break;
-            if (php && q === '"' && c === '$' && /[a-zA-Z_{]/.test(src[i + 1] || '')) {
-                // PHP interpolation "...$var..." / "{$x['y']}"
-                if (src[i + 1] === '{') { let d = 0; while (i < n) { if (src[i] === '{') d++; if (src[i] === '}') { d--; if (!d) { i++; break; } } i++; } }
-                else { i++; while (i < n && /[\w\[\]'>-]/.test(src[i]) && !(src[i] === '-' && src[i + 1] !== '>')) i++; }
-                text += '{' + (text.match(/\{\d+\}/g) || []).length + '}';
-                continue;
-            }
+            if (c === '\n') break;
             text += c;
             i++;
         }
@@ -133,9 +126,8 @@ function scanCode(src, file, out, php) {
     while (i < n) {
         const c = src[i];
         if (c === '/' && src[i + 1] === '/') { while (i < n && src[i] !== '\n') i++; continue; }
-        if (php && c === '#') { while (i < n && src[i] !== '\n') i++; continue; }
         if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2); if (i < 0) break; i += 2; continue; }
-        if (c === '/' && !php && /[(,=:[!&|?{};+\-*%<>~^]|^$|return$/.test(prevSignificant)) {
+        if (c === '/' && /[(,=:[!&|?{};+\-*%<>~^]|^$|return$/.test(prevSignificant)) {
             // regex literal
             i++;
             let inClass = false;
@@ -150,7 +142,7 @@ function scanCode(src, file, out, php) {
             prevSignificant = 'x';
             continue;
         }
-        if (c === '`' && !php) { addText(readTemplate(), file, out); prevSignificant = 'x'; continue; }
+        if (c === '`') { addText(readTemplate(), file, out); prevSignificant = 'x'; continue; }
         if (c === "'" || c === '"') { addText(readQuoted(c), file, out); prevSignificant = 'x'; continue; }
         if (!/\s/.test(c)) {
             if (/[A-Za-z_$0-9]/.test(c)) {
@@ -183,7 +175,7 @@ function extract() {
         if (!fs.existsSync(full)) continue;
         const src = fs.readFileSync(full, 'utf8');
         if (rel.endsWith('.html')) scanHtml(src, rel, out);
-        else scanCode(src, rel, out, rel.endsWith('.php'));
+        else scanCode(src, rel, out);
     }
     return out;
 }

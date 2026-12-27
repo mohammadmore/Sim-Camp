@@ -29,7 +29,7 @@ self.addEventListener('fetch', event => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
     // Uploaded images never change (the name is the hash of the content): cache first.
-    if (/\/media\/[a-f0-9]{32}\.\w+$/.test(url.pathname) || /\/media\.php$/.test(url.pathname)) {
+    if (/\/media\/[a-f0-9]{32}\.\w+$/.test(url.pathname)) {
         event.respondWith(caches.open(MEDIA_CACHE).then(c => c.match(req).then(hit => hit || fetch(req).then(res => {
             if (res.ok) c.put(req, res.clone());
             return res;

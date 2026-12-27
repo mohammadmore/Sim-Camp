@@ -1,4 +1,4 @@
-// Backend-independent API scenarios, run against both server.js and cpanel_export/api.php.
+// Backend-independent API scenarios, run against every storage adapter.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 

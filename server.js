@@ -1714,7 +1714,7 @@ setTimeout(() => { if (ready) cleanMedia().catch(e => console.error('[media]', e
 setInterval(() => { if (ready) purgeExpiredTrash().catch(e => console.error('[trash]', e.message)); }, 6 * 3600000).unref();
 
 // ---------------------------------------------------------------------------
-// Backups: one camp or everything, as a JSON file that both editions (Node / PHP) can import.
+// Backups: one camp or everything, as a JSON file that can be imported again (also from the former PHP edition).
 // ---------------------------------------------------------------------------
 function sendBackup(res, backup, name) {
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
@@ -1763,7 +1763,7 @@ app.post('/superadmin/import', route(async (req, res) => {
         delete camp.rev;
         delete camp.clientKey; // report links are not carried over
         camp.ownerId = admin.super ? (orgIds.has(raw.ownerId) ? raw.ownerId : null) : admin.orgId;
-        // Password hashes of the PHP edition (bcrypt) cannot be checked here and vice versa.
+        // Password hashes of the former PHP edition (bcrypt) cannot be checked here.
         const secrets = [camp.password, ...camp.users.map(u => u.password)].filter(Boolean);
         if (secrets.some(h => /^\$2[aby]\$/.test(h))) foreignPasswords = true;
         let id = CAMP_ID_RE.test(String(raw.id || '')) ? raw.id : newRandomCampId();

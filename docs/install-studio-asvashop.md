@@ -1,4 +1,4 @@
-> ⚠️ **این چک‌لیست برای نسخه‌ی قدیمی PHP است.** برای نسخه‌ی Node.js از [`DEPLOY.md`](../DEPLOY.md) استفاده کنید. برای آدرس `studio.asvashop.com/simcamp`:
+> ⚠️ **این چک‌لیست برای نسخه‌ی قدیمی PHP است که از پروژه حذف شده.** برای نسخه‌ی Node.js از [`DEPLOY.md`](../DEPLOY.md) استفاده کنید. برای آدرس `studio.asvashop.com/simcamp`:
 > در **Application URL** همین آدرس را بدهید و `BASE_PATH=/simcamp` را در `.env` بگذارید. پوشه‌ی برنامه بیرون از پوشه‌ی سایت باشد.
 
 # چک‌لیست نصب سیم‌کمپ روی `studio.asvashop.com/simcamp`

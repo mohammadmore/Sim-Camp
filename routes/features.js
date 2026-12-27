@@ -1,6 +1,6 @@
 // Endpoints of the optional features (operator controls, appeals, chance cards, budgets,
 // decision rounds, knockout bracket, peer review, undo, team page, referee calibration,
-// online registration and the analysis room). Mirrored in cpanel_export/api.php.
+// online registration and the analysis room).
 import crypto from 'crypto';
 import {
     isPlainObject, isValidId, num, round2, recomputeTeamScore, publicUser, displayName, teamBudget

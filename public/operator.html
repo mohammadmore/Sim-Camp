@@ -1170,7 +1170,7 @@
         else document.getElementById('boardLink').href = `board.html?id=${campId}`;
 
         // The server is the single source of truth for scores; this only normalises the shape
-        // of the data (PHP may send [] instead of {}) and never invents or rewrites score entries.
+        // of the data and never invents or rewrites score entries.
         function ensureLogsFormat(teams) {
             teams.forEach(team => {
                 if (!team.scoreLogs || !Array.isArray(team.scoreLogs)) team.scoreLogs = [];

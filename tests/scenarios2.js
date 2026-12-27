@@ -1,4 +1,4 @@
-// Scenarios of the optional features, run against both server.js and cpanel_export/api.php.
+// Scenarios of the optional features, run against every storage adapter.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
