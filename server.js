@@ -93,7 +93,7 @@ try {
 // Installed in a sub-folder (cPanel "Application URL" example.com/camp): BASE_PATH=/camp.
 const BASE_PATH = '/' + String(process.env.BASE_PATH || process.env.PASSENGER_BASE_URI || '').trim().replace(/^\/+|\/+$/g, '');
 if (BASE_PATH !== '/') app.use((req, res, next) => {
-    if (req.url === BASE_PATH || req.url.startsWith(BASE_PATH + '?')) return res.redirect(BASE_PATH + '/superadmin.html');
+    if (req.url === BASE_PATH || req.url.startsWith(BASE_PATH + '?')) return res.redirect(BASE_PATH + '/' + req.url.slice(BASE_PATH.length));
     if (req.url.startsWith(BASE_PATH + '/')) req.url = req.url.slice(BASE_PATH.length);
     next();
 });
@@ -918,8 +918,6 @@ app.post('/api/settings', route(async (req, res) => {
 // ---------------------------------------------------------------------------
 // Superadmin
 // ---------------------------------------------------------------------------
-app.get('/', (req, res) => res.redirect((BASE_PATH === '/' ? '' : BASE_PATH) + '/superadmin.html'));
-
 app.post('/superadmin/login', route(async (req, res) => {
     const password = req.body && req.body.password;
     const orgUser = req.body && typeof req.body.username === 'string' ? req.body.username.trim() : '';

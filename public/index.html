@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script>if (!/(\/|\.html)$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash); // in a sub-folder every link below is relative</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>سیمولیشن کمپ | امتیازدهی زنده مسابقه</title>
+    <meta name="description" content="داورها با گوشی امتیاز می‌دهند و تابلوی سالن همان لحظه به‌روز می‌شود. ثبت امتیاز، تابلوی زنده، قرعه‌کشی، مراسم جوایز و گزارش در یک سیستم.">
+    <meta property="og:title" content="سیمولیشن کمپ | امتیازدهی زنده مسابقه">
+    <meta property="og:description" content="داورها با گوشی امتیاز می‌دهند و تابلوی سالن همان لحظه به‌روز می‌شود.">
+    <meta property="og:image" content="landing/img/arena-m.webp">
+    <meta property="og:type" content="website">
+    <meta name="theme-color" content="#05080f">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="preload" href="vendor/vazirmatn/fonts/webfonts/Vazirmatn-Black.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="vendor/vazirmatn/Vazirmatn-font-face.css">
+    <link rel="preload" as="image" href="landing/img/arena.webp" media="(min-width: 901px)">
+    <link rel="preload" as="image" href="landing/img/arena-m.webp" media="(max-width: 900px)">
+    <link rel="stylesheet" href="landing/landing.css">
+    <script src="i18n.js" data-scope="panel"></script>
+    <script src="icons.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">رفتن به متن اصلی</a>
+
+<div class="hero">
+    <div class="hero-pic"><picture><source media="(max-width: 900px)" srcset="landing/img/arena-m.webp"><img src="landing/img/arena.webp" width="2000" height="1342" alt="تابلوی چهاروجهی نتایج زنده در سقف سالن" fetchpriority="high"></picture></div>
+    <header class="nav wrap">
+        <nav aria-label="بخش‌های صفحه">
+            <a href="#try">امتحان کنید</a>
+            <a href="#judges">داوری</a>
+            <a href="#command">مدیریت</a>
+            <a href="#features">امکانات</a>
+        </nav>
+        <span id="lang"></span>
+        <a class="btn small line" href="#enter">ورود</a>
+    </header>
+    <main id="main" class="wrap pitch">
+        <img class="logo" src="landing/img/logo.webp" width="1200" height="500" alt="Simulation Camp">
+        <h1>داور امتیاز می‌دهد، سالن همان لحظه می‌بیند</h1>
+        <p>گوشی داورها، میز اپراتور و تابلوی بزرگ سالن به هم وصل‌اند. بدون کاغذ، بدون جمع زدن دستی و بدون معطل ماندن برای نتیجه.</p>
+        <div class="cta">
+            <a class="btn" data-contact hidden href="#enter">درخواست برای مسابقه شما</a>
+            <a class="btn" data-start href="#try">یک امتیاز بدهید</a>
+            <a class="link" href="#enter">شناسه مسابقه دارم</a>
+        </div>
+    </main>
+</div>
+
+<section id="try" class="try">
+    <div class="wrap duo">
+        <div class="copy">
+            <h2>این بار شما داور باشید</h2>
+            <p>روی گوشی یک تیم را انتخاب کنید و امتیاز بدهید. جدول همان لحظه جابه‌جا می‌شود.</p>
+            <p>بعد اینترنت گوشی را قطع کنید و باز امتیاز بدهید. امتیازها در صف می‌مانند و با وصل شدن خودشان می‌رسند.</p>
+        </div>
+        <div class="stage" id="demo">
+            <div class="glass screen">
+                <div class="tv-head"><b>جام پاییز</b><span class="live"><i></i>زنده</span></div>
+                <ol class="rows" id="rows" aria-label="تابلوی نمونه"></ol>
+            </div>
+            <div class="phone" role="group" aria-label="گوشی نمونه داور">
+                <button type="button" class="net" id="net" aria-pressed="true"><i data-lucide="wifi"></i><span id="netText">اینترنت وصل است</span></button>
+                <div class="tiles" id="tiles"></div>
+                <p class="picked">امتیاز برای <b id="picked"></b></p>
+                <div class="keys">
+                    <button type="button" data-d="10">+۱۰</button>
+                    <button type="button" data-d="5">+۵</button>
+                    <button type="button" data-d="-5" class="neg">−۵</button>
+                </div>
+                <p class="queue" id="queue" role="status"></p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="judges" class="judges">
+    <div class="bleed"><picture><source media="(max-width: 900px)" srcset="landing/img/judges-m.webp"><img src="landing/img/judges.webp" width="1800" height="900" alt="پنل داوری میدانی با حالت آفلاین و امتیازهای در صف ارسال" loading="lazy"></picture></div>
+    <div class="wrap">
+        <div class="copy">
+            <h2>داوری کنار زمین، حتی بدون اینترنت</h2>
+            <p>هر داور با گوشی خودش وارد می‌شود. نصب لازم نیست؛ یک لینک یا کد QR کافی است.</p>
+            <ul>
+                <li>امتیاز اشتباه با یک دکمه برمی‌گردد.</li>
+                <li>مرحله‌های زمانی، کرنومتر جدا برای هر تیم دارند.</li>
+                <li>نمره چند داور خودکار با هم حساب می‌شود.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section id="command" class="command">
+    <div class="wrap">
+        <div class="copy mid">
+            <h2>همه مسابقه از یک اتاق فرمان</h2>
+            <p>شرکت‌کننده‌ها، تیم‌ها و قانون امتیازدهی را یک بار می‌چینید و بقیه‌اش را سیستم حساب می‌کند.</p>
+        </div>
+        <picture><source media="(max-width: 900px)" srcset="landing/img/command-m.webp"><img src="landing/img/command.webp" width="2000" height="895" alt="اتاق فرمان: ورود شرکت‌کننده‌ها از اکسل، چیدن تیم‌ها و تنظیم قانون امتیاز" loading="lazy"></picture>
+        <div class="three">
+            <div style="--c:#4ade80"><h3>ورود از اکسل</h3><p>فهرست نام‌ها را یک‌جا بارگذاری کنید. هر تغییر بعدی با نام کسی که انجامش داده ثبت می‌شود.</p></div>
+            <div style="--c:#60a5fa"><h3>قرعه‌کشی متعادل</h3><p>شرکت‌کننده‌ها با سیدبندی بین تیم‌ها پخش می‌شوند، زنده و جلوی چشم همه.</p></div>
+            <div style="--c:#f472b6"><h3>قانون امتیاز خودتان</h3><p>ضریب مرحله‌ها، امتیاز هر رتبه و روش حساب کردن نمره داورها را شما تعیین می‌کنید.</p></div>
+        </div>
+    </div>
+</section>
+
+<section class="teams">
+    <div class="bleed"><picture><source media="(max-width: 900px)" srcset="landing/img/teams-m.webp"><img src="landing/img/teams.webp" width="1920" height="920" alt="شش لباس تیمی نورانی در شش رنگ روی یک رخت‌آویز" loading="lazy"></picture></div>
+    <div class="wrap copy mid">
+        <h2>هر تیم با رنگ و نام خودش به میدان می‌آید</h2>
+        <p>رنگ هر تیم روی گوشی داور، تابلوی سالن و صفحه همان تیم یکی است.</p>
+    </div>
+</section>
+
+<section class="real">
+    <div class="wrap">
+        <div class="copy mid">
+            <h2>خود سیستم، همان‌طور که هست</h2>
+            <p>پنل اپراتور، گوشی داور و سکوی قهرمانی. تصویرها از نسخه واقعی گرفته شده‌اند.</p>
+        </div>
+        <div class="screens">
+            <figure class="op"><img src="landing/img/operator.webp" width="1920" height="1080" alt="پنل اپراتور با جدول تیم‌ها و ستون کنترل زنده" loading="lazy"><figcaption>اپراتور</figcaption></figure>
+            <figure class="ref"><img src="landing/img/referee.webp" width="780" height="1500" alt="صفحه داور روی گوشی با دکمه‌های رنگی تیم‌ها" loading="lazy"><figcaption>داور</figcaption></figure>
+            <figure class="pod"><img src="landing/img/podium.webp" width="1920" height="1080" alt="سکوی قهرمانی روی تابلوی سالن" loading="lazy"><figcaption>تابلوی سالن در اختتامیه</figcaption></figure>
+        </div>
+    </div>
+</section>
+
+<section id="features" class="features">
+    <div class="wrap">
+        <h2>جدول امکانات</h2>
+        <p class="lead">روی هر ردیف بزنید تا جزئیاتش باز شود.</p>
+        <div class="board">
+            <details open><summary><b>سه نوع مسابقه</b><span>ساده، حرفه‌ای، پلکانی</span></summary><p>امتیاز مستقیم، نمره چند داور یا امتیاز بر اساس رتبه هر مرحله. مرحله‌ها امتیازی یا زمانی‌اند و ضریب می‌گیرند.</p></details>
+            <details><summary><b>چهار سطح دسترسی</b><span>برگزارکننده تا داور</span></summary><p>برگزارکننده، اپراتور، سرداور و داور هر کدام فقط کار خودشان را می‌بینند. می‌توان به هر داور تیم‌ها و مرحله‌های مشخص سپرد.</p></details>
+            <details><summary><b>قرعه‌کشی تیم‌ها</b><span>با سیدبندی</span></summary><p>فایل اکسل نام و سید را بدهید؛ نام‌ها از گلدان بیرون می‌آیند و روی تابلو به خانه تیمشان می‌روند.</p></details>
+            <details><summary><b>اعتراض و بازبینی</b><span>VAR</span></summary><p>داور اعتراض را ثبت می‌کند، روی تابلو نشان داده می‌شود و سرداور تصمیم می‌گیرد.</p></details>
+            <details><summary><b>بازی‌های میان مسابقه</b><span>کارت شانس، بودجه، رأی‌گیری</span></summary><p>برای شبیه‌سازی‌های تیمی: کارت شانس، بودجه تیم، دور تصمیم‌گیری و جدول حذفی. هر کدام را فقط وقتی بخواهید روشن می‌کنید.</p></details>
+            <details><summary><b>اتاق آنالیز</b><span>نمودار و گزارش</span></summary><p>روند امتیاز، مهارت‌های هر تیم، اختلاف نظر داورها و خروجی اکسل، با لینک گزارش برای کارفرما.</p></details>
+            <details><summary><b>اطلاع‌رسانی خودکار</b><span>بله، ایتا، تلگرام</span></summary><p>نتیجه مرحله‌ها و قهرمان نهایی به کانال شما فرستاده می‌شود.</p></details>
+            <details><summary><b>سه زبان</b><span>فارسی، انگلیسی، عربی</span></summary><p>تابلو و پنل‌ها به هر سه زبان کار می‌کنند. هر نفر زبان پنل خودش را انتخاب می‌کند.</p></details>
+            <details><summary><b>بعد از مسابقه</b><span>کارنامه، تقدیرنامه، اکسل</span></summary><p>صفحه نتایج برای شرکت‌کننده‌ها، کارنامه هر تیم، تقدیرنامه آماده چاپ و خروجی کامل برای بایگانی.</p></details>
+        </div>
+    </div>
+</section>
+
+<section id="enter" class="enter">
+    <div class="wrap duo">
+        <div class="copy">
+            <h2>وارد مسابقه شوید</h2>
+            <p>شناسه مسابقه را از برگزارکننده بگیرید، یا لینکی را که برایتان فرستاده این‌جا بگذارید.</p>
+            <a class="btn" data-contact hidden href="#enter">درخواست برای مسابقه شما</a>
+        </div>
+        <form id="go" class="glass gate" novalidate>
+            <label for="camp">شناسه یا لینک مسابقه</label>
+            <input id="camp" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="summer-1405" aria-describedby="campErr">
+            <p id="campErr" role="alert"></p>
+            <div class="cta">
+                <button class="btn" type="submit" value="operator">ورود داور و اپراتور</button>
+                <button class="btn line" type="submit" value="board">دیدن تابلو</button>
+            </div>
+            <a class="link" href="superadmin.html">ورود برگزارکننده</a>
+        </form>
+    </div>
+</section>
+
+<footer class="foot"><div class="wrap"><img class="logo" src="landing/img/logo.webp" width="1200" height="500" alt="Simulation Camp" loading="lazy"><span>توسعه یافته توسط شرکت داده‌پردازان اسوا</span><span dir="ltr">Powered by Asva Studio</span></div></footer>
+
+<script src="landing/landing.js"></script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 // Service worker: keeps the app shell available offline. API calls are never cached.
-const CACHE = 'simcamp-shell-v11';
+const CACHE = 'simcamp-shell-v12';
 const MEDIA_CACHE = 'simcamp-media-v1';
 const SHELL = [
     './', 'operator.html', 'board.html', 'superadmin.html', 'results.html', 'team.html', 'live.html', 'analysis.html',
@@ -19,6 +19,8 @@ const SHELL = [
     'board/board.css', 'board/boot.js', 'board/ceremony.js', 'board/effects.js', 'board/helpers.js',
     'board/info-bar.js', 'board/live.js', 'board/panels.js', 'board/screen.js', 'board/splash.js',
     'board/state.js', 'board/table.js', 'board/theme.js',
+    // index.html
+    'landing/landing.css', 'landing/landing.js', 'landing/img/logo.webp',
     'favicon.svg', 'favicon.png', 'icon-192.png', 'manifest.webmanifest',
     'vendor/lucide-1.61.0.min.js', 'vendor/canvas-confetti-1.9.4.js', 'vendor/html2canvas-1.4.1.min.js',
     'vendor/qrcode-generator-1.4.4.js', 'vendor/vazirmatn/Vazirmatn-font-face.css',

@@ -17,7 +17,7 @@ const SOURCES = [
     ...fs.readdirSync(path.join(ROOT, 'public'))
         .filter(f => /\.(html|js)$/.test(f) && !['sw.js', 'i18n.js'].includes(f))
         .map(f => 'public/' + f),
-    ...['operator', 'superadmin-page', 'board'].flatMap(d => fs.readdirSync(path.join(ROOT, 'public', d)).filter(f => f.endsWith('.js')).map(f => `public/${d}/${f}`)),
+    ...['operator', 'superadmin-page', 'board', 'landing'].flatMap(d => fs.readdirSync(path.join(ROOT, 'public', d)).filter(f => f.endsWith('.js')).map(f => `public/${d}/${f}`)),
     'server.js',
     ...fs.readdirSync(path.join(ROOT, 'routes')).map(f => 'routes/' + f),
     ...fs.readdirSync(path.join(ROOT, 'lib')).filter(f => f !== 'notify.js').map(f => 'lib/' + f)

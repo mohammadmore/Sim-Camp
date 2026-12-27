@@ -246,7 +246,9 @@ test('works in a sub-folder as well as at the root', async () => {
     assert.equal((await fetch(base + '/camp/health')).status, 200);
     assert.equal((await fetch(base + '/camp/operator.html')).status, 200);
     assert.equal((await fetch(base + '/health')).status, 200);
-    for (const p of ['/camp', '/camp/']) assert.equal((await fetch(base + p, { redirect: 'manual' })).headers.get('location'), '/camp/superadmin.html');
+    // The landing page uses relative links, so its address must end in a slash.
+    assert.equal((await fetch(base + '/camp', { redirect: 'manual' })).headers.get('location'), '/camp/');
+    for (const p of ['/', '/camp/', '/camp?lang=en']) assert.match(await (await fetch(base + p)).text(), /landing\/landing\.js/, p);
 });
 
 test('a backup of the former PHP edition can still be imported', async () => {
