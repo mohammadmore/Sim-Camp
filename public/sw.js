@@ -1,9 +1,15 @@
 // Service worker: keeps the app shell available offline. API calls are never cached.
-const CACHE = 'simcamp-shell-v6';
+const CACHE = 'simcamp-shell-v7';
 const MEDIA_CACHE = 'simcamp-media-v1';
 const SHELL = [
     './', 'operator.html', 'board.html', 'superadmin.html', 'results.html', 'team.html', 'live.html', 'analysis.html',
     'style.css?v=20', 'i18n.js', 'lang/en.js', 'lang/ar.js', 'common.js', 'features.js', 'advanced.js', 'operator-features.js', 'draw-console.js', 'draw-board.js', 'tooltip.js', 'validateRealTime.js?v=5',
+    // operator.html
+    'operator/boot.js', 'operator/dashboard.js', 'operator/field-config.js', 'operator/field-score.js', 'operator/field-stages.js',
+    'operator/field-teams.js', 'operator/help.js', 'operator/helpers.js', 'operator/judges-table.js', 'operator/manage.js',
+    'operator/operator.css', 'operator/profile.js', 'operator/ranking.js', 'operator/session.js', 'operator/settings-media.js',
+    'operator/settings.js', 'operator/snapshot.js', 'operator/stage-scores.js', 'operator/state.js', 'operator/team-logs.js',
+    'operator/theme.js',
     'favicon.svg', 'favicon.png', 'icon-192.png', 'manifest.webmanifest',
     'vendor/lucide-1.61.0.min.js', 'vendor/canvas-confetti-1.9.4.js', 'vendor/html2canvas-1.4.1.min.js',
     'vendor/qrcode-generator-1.4.4.js', 'vendor/vazirmatn/Vazirmatn-font-face.css',
