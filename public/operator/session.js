@@ -75,6 +75,7 @@ function login(opts) {
                 currentNegativeTags = data.negativeTags || ['بی‌نظمی', 'تاخیر', 'نقض قوانین', 'رفتار نامناسب'];
                 currentCampType = data.campType || 'simple';
                 currentTieredPointsLadder = (data.tieredPointsLadder && Array.isArray(data.tieredPointsLadder)) ? data.tieredPointsLadder : [500, 400, 300, 200, 100];
+                currentTimeScoring = data.timeScoring || 'seconds';
                 currentClosedStages = data.closedStages || {};
                 currentStageTieredResults = data.stageTieredResults || {};
                 currentActiveStageId = data.activeStageId || null;

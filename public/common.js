@@ -632,22 +632,41 @@ document.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][tabindex]:not(button)')) { e.preventDefault(); e.target.click(); }
 });
 
-// Except in a "tiered" camp, the seconds of a time stage are added to the total as they are: the slower team gets
-// more. The settings forms say so under their list of stages.
+// Box under the list of stages in both settings forms: how a time stage gives points, except in a tiered
+// camp (there every stage is ranked). The ladder is the same value as in the tiered section.
+const ladderInputOf = listId => document.getElementById(listId === 'stagesList' ? 'tieredPointsLadder' : 'editTieredPointsLadder');
+function timeScoringBox(listId, typeId) {
+    const list = document.getElementById(listId);
+    let box = list.parentElement.querySelector('.time-points-note');
+    if (box) return box;
+    box = document.createElement('div');
+    box.className = 'time-points-note';
+    box.innerHTML = `
+        <label class="time-rank-on"><input type="checkbox"> <b>امتیاز مرحله زمانی از روی رتبه تیم‌ها</b></label>
+        <label class="time-rank-ladder">امتیاز رتبه‌ها، از رتبه اول به بعد: <input type="text" class="settings-input" dir="ltr"></label>
+        <p class="time-rank-text"></p>`;
+    list.after(box);
+    const update = () => window.noteTimeStages(listId, typeId);
+    document.getElementById(typeId).addEventListener('change', update);
+    list.addEventListener('change', update);
+    box.querySelector('[type=checkbox]').addEventListener('change', update);
+    box.querySelector('[type=text]').addEventListener('input', e => { ladderInputOf(listId).value = e.target.value; });
+    return box;
+}
 window.noteTimeStages = function (listId, typeId) {
-    const list = document.getElementById(listId), type = document.getElementById(typeId);
-    let note = list.parentElement.querySelector('.time-points-note');
-    if (!note) {
-        note = document.createElement('p');
-        note.className = 'time-points-note';
-        note.textContent = 'توجه: در این نوع مسابقه، ثانیه‌های مرحله زمانی همان‌طور که هست به امتیاز کل اضافه می‌شود (زمان بیشتر = امتیاز بیشتر). برای امتیاز بر اساس رتبه، نوع «مسابقه پلکانی» را انتخاب کنید.';
-        list.after(note);
-        const update = () => window.noteTimeStages(listId, typeId);
-        type.addEventListener('change', update);
-        list.addEventListener('change', update);
-    }
-    note.hidden = type.value === 'tiered' || ![...list.querySelectorAll('.stage-unit-select')].some(s => s.value.startsWith('time'));
+    const box = timeScoringBox(listId, typeId), on = box.querySelector('[type=checkbox]').checked;
+    box.hidden = document.getElementById(typeId).value === 'tiered' || ![...document.querySelectorAll(`#${listId} .stage-unit-select`)].some(s => s.value.startsWith('time'));
+    box.querySelector('.time-rank-ladder').hidden = !on;
+    box.querySelector('[type=text]').value = ladderInputOf(listId).value;
+    box.querySelector('.time-rank-text').textContent = on
+        ? 'با ثبت هر زمان، رتبه‌ها و امتیاز کل خودکار حساب می‌شود. تیم‌های هم‌زمان امتیاز برابر می‌گیرند؛ «عدم اتمام» و رتبه‌های بعد از آخرین عدد، صفر.'
+        : 'خاموش: ثانیه‌ها همان‌طور که هست به امتیاز کل اضافه می‌شود (زمان بیشتر = امتیاز بیشتر).';
 };
+window.setTimeScoring = function (listId, typeId, mode) {
+    timeScoringBox(listId, typeId).querySelector('[type=checkbox]').checked = mode === 'rank';
+    window.noteTimeStages(listId, typeId);
+};
+window.timeScoringOf = listId => (document.getElementById(listId).parentElement.querySelector('.time-points-note [type=checkbox]').checked ? 'rank' : 'seconds');
 
 // Clicking beside a dialog closes it, unless something was typed in it.
 window.closeOnBackdrop = function (m) {

@@ -307,6 +307,7 @@
         const d = t.data || {};
         if (d.campType) { document.getElementById('campType').value = d.campType; toggleUsersSection(); }
         if (d.tieredPointsLadder) document.getElementById('tieredPointsLadder').value = d.tieredPointsLadder.join(', ');
+        if (d.timeScoring) setTimeScoring('stagesList', 'campType', d.timeScoring);
         if (d.fieldJudgingMode) { document.getElementById('fieldJudgingMode').value = d.fieldJudgingMode; toggleFieldJudgingSettings(); }
         if (d.fieldJudgingValues) document.getElementById('fieldJudgingValuesInput').value = d.fieldJudgingValues.join(', ');
         if (d.positiveTags) { window.setFormTags(d.positiveTags, d.negativeTags || []); }

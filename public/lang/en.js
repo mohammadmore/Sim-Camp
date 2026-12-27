@@ -1913,5 +1913,11 @@ I18N.register('en', {
     "نام کاربری یکی از داورها خالی است.": "A referee has no username.",
     "برای «{0}» رمز عبور بنویسید.": "Enter a password for “{0}”.",
     "ذخیره انجام نشد: ارتباط با سرور برقرار نیست. دوباره تلاش کنید.": "Not saved: no connection to the server. Try again.",
-    "توجه: در این نوع مسابقه، ثانیه‌های مرحله زمانی همان‌طور که هست به امتیاز کل اضافه می‌شود (زمان بیشتر = امتیاز بیشتر). برای امتیاز بر اساس رتبه، نوع «مسابقه پلکانی» را انتخاب کنید.": "Note: in this type of camp, the seconds of a time stage are added to the total as they are (more time = more points). For points by rank, choose the ranked (tiered) type."
+    "امتیاز مرحله زمانی از روی رتبه تیم‌ها": "Points of time stages by team rank",
+    "امتیاز رتبه‌ها، از رتبه اول به بعد:": "Points per rank, from first place on:",
+    "با ثبت هر زمان، رتبه‌ها و امتیاز کل خودکار حساب می‌شود. تیم‌های هم‌زمان امتیاز برابر می‌گیرند؛ «عدم اتمام» و رتبه‌های بعد از آخرین عدد، صفر.": "Ranks and totals are updated with every recorded time. Equal times get equal points; “Did not finish” and ranks after the last number get zero.",
+    "خاموش: ثانیه‌ها همان‌طور که هست به امتیاز کل اضافه می‌شود (زمان بیشتر = امتیاز بیشتر).": "Off: the seconds are added to the total as they are (more time = more points).",
+    "امتیاز از روی رتبه زمان:": "Points by time rank:",
+    "امتیاز این مرحله از رتبه زمان حساب می‌شود. برای اصلاح، زمان تیم را در پنجره همان مرحله تغییر دهید.": "The points of this stage come from the time ranks. To correct them, change the team's time in that stage's window.",
+    "(از روی رتبه زمان)": "(by time rank)"
 });

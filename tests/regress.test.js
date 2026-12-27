@@ -269,3 +269,46 @@ test('a backup of the former PHP edition can still be imported', async () => {
     assert.equal((await fetch(base + s.logo)).status, 200);
     assert.notEqual((await call('POST', '/login', { id: 'from_php', username: 'admin', password: '$2y$10$' + 'a'.repeat(53) })).json.success, true);
 });
+
+test('time stages of a simple camp give points by rank, and follow every change', async () => {
+    const teams = ['t_1', 't_2', 't_3'].map((id, i) => ({ id, name: 'T' + i, color: '#ff0000' }));
+    const stage = { id: 's_t', name: 'Time', unit: 'time', timeOrder: 'asc', multiplier: 2 };
+    const c = await newCamp({ teams, stages: [stage], tieredPointsLadder: [50, 30] });
+    const scores = s => ['t_1', 't_2', 't_3'].map(id => teamOf(s, id).score);
+    const record = (map, tok = c.r1) => call('POST', `/api/judge_stage_score?id=${c.id}`, { stageId: 's_t', scores: map }, tok);
+    const r = await record({ t_1: 80, t_2: 60 });
+    assert.deepEqual(['t_1', 't_2'].map(id => r.json.teams.find(t => t.id === id).score), [60, 100], 'the faster team gets more, at once');
+    assert.equal(teamOf(await c.poll(c.op), 't_3').stageScores.s_t, undefined, 'no time yet: no points');
+    await record({ t_3: 60 });
+    assert.deepEqual(scores(await c.poll(c.op)), [60, 100, 100], 'equal times, equal points');
+    await record({ t_3: '-' });
+    assert.deepEqual(scores(await c.poll(c.op)), [60, 100, 0], 'did not finish');
+    await call('POST', `/api/stage_scores?id=${c.id}`, { stageId: 's_t', scores: { t_1: 10 } }, c.op);
+    assert.deepEqual(scores(await c.poll(c.op)), [100, 60, 0], 'a corrected time moves the others too');
+    assert.equal((await call('POST', `/api/team_logs?id=${c.id}`, { teamId: 't_1', stageValues: { s_t: 5 } }, c.op)).status, 400);
+    const set = async b => assert.equal((await call('POST', `/api?id=${c.id}`, b, c.op)).status, 200);
+    await set({ tieredPointsLadder: [10, 5] });
+    assert.deepEqual(scores(await c.poll(c.op)), [20, 10, 0], 'new ladder');
+    await set({ stages: [{ ...stage, unit: 'time', timeOrder: 'desc' }] });
+    assert.deepEqual(scores(await c.poll(c.op)), [10, 20, 0], 'endurance: longer is better');
+    await set({ timeScoring: 'seconds' });
+    assert.deepEqual(scores(await c.poll(c.op)), [10, 60, 0], 'switched off: the seconds');
+    await set({ timeScoring: 'rank' });
+    assert.deepEqual(scores(await c.poll(c.op)), [10, 20, 0]);
+    await set({ stages: [{ ...stage, unit: 'points' }] });
+    assert.deepEqual(scores(await c.poll(c.op)), [10, 60, 0], 'no longer a time stage');
+});
+
+test('camps from before the option keep their totals until it is switched on', async () => {
+    const sa = await superadmin();
+    const old = { id: 'old-time-camp', title: 'Old', password: '', campType: 'simple', stages: [{ id: 's_t', name: 'Time', unit: 'time', timeOrder: 'asc' }], users: [],
+        teams: [{ id: 't_1', name: 'A', stageScores: { s_t: 40 }, judgeStageScores: { s_t: { r: { score: 40, timestamp: 1 } } } }, { id: 't_2', name: 'B', stageScores: { s_t: 30 } }] };
+    const r = await call('POST', '/superadmin/import', { format: 'sim-camp-backup', version: 1, camps: [old] }, sa);
+    assert.equal(r.status, 200, r.text);
+    const id = r.json.imported[0].id;
+    const poll = async () => (await call('GET', `/api?action=poll&id=${id}`)).json.teams.map(t => t.score);
+    assert.deepEqual(await poll(), [40, 30]);
+    const form = { campId: id, orgName: 'O', title: 'Old', campType: 'simple', teams: old.teams.map(t => ({ id: t.id, name: t.name })), stages: old.stages, users: [] };
+    assert.equal((await call('POST', '/setup', { ...form, base: {}, timeScoring: 'rank' }, sa)).json.success, true);
+    assert.deepEqual(await poll(), [400, 500], 'the time without a referee entry is ranked too');
+});

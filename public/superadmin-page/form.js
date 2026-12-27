@@ -38,6 +38,7 @@ function openSetupMode(campId) {
                 if (document.getElementById('tieredPointsLadder')) {
                     document.getElementById('tieredPointsLadder').value = (c.tieredPointsLadder && Array.isArray(c.tieredPointsLadder)) ? c.tieredPointsLadder.join(', ') : '500, 400, 300, 200, 100';
                 }
+                setTimeScoring('stagesList', 'campType', c.timeScoring || 'seconds');
                 toggleUsersSection();
                 
                 document.getElementById('fieldJudgingMode').value = c.fieldJudgingMode || 'free';
@@ -84,6 +85,7 @@ function openSetupMode(campId) {
         if (document.getElementById('tieredPointsLadder')) {
             document.getElementById('tieredPointsLadder').value = '500, 400, 300, 200, 100';
         }
+        setTimeScoring('stagesList', 'campType', 'rank');
         toggleUsersSection();
         document.getElementById('fieldJudgingMode').value = 'free';
         toggleFieldJudgingSettings();
@@ -289,6 +291,7 @@ function collectSetup() {            const campId = document.getElementById('edi
         title: campTitle,
         campType: campType,
         tieredPointsLadder: cleanLadder.length > 0 ? cleanLadder : [500, 400, 300, 200, 100],
+        timeScoring: timeScoringOf('stagesList'),
         logo: logo,
         password: password, 
         teams: teams, 

@@ -13,7 +13,7 @@ import { buildUndo, applyUndo, UNDO_KEEP } from './lib/undo.js';
 import {
     DEFAULT_POSITIVE_TAGS, DEFAULT_NEGATIVE_TAGS, DEFAULT_FIELD_JUDGING_VALUES, DEFAULT_LADDER, OVERRIDE_KEY,
     isValidId, isPlainObject, parseMaybeJson, isDnfValue, num, round2, parseLadder, normalizeTeam, recomputeTeamScore,
-    applyJudgesToStage, computeTieredResults, mergeTeams, publicUser, displayName, teamBudget, cleanStageScore, shortName, renameJudges
+    applyJudgesToStage, computeTieredResults, rankedTimeStages, applyTimeRanks, mergeTeams, publicUser, displayName, teamBudget, cleanStageScore, shortName, renameJudges
 } from './lib/campLogic.js';
 import {
     parseExtras, effectiveDisplay, effectiveFeatures, maskNotify, ensurePins, cleanMembers, cleanCriteria, cleanSchedule,
@@ -465,8 +465,13 @@ async function mutateCamp(id, { allowLocked = false, allowDeleted = false } = {}
             if (!entry || (!allowDeleted && entry.doc.deletedAt)) throw new HttpError(404, 'مسابقه یافت نشد.');
             const { camp, baseLogs } = repo.snapshot(entry);
             if (!allowLocked && isLocked(camp)) throw new HttpError(403, 'این مسابقه قفل شده است.');
+            const rankedBefore = rankedTimeStages(camp).map(s => s.id);
             const result = await mutate(camp);
             let changes = result && result.changes;
+            if (changes && ['teams', 'stages', 'campType', 'timeScoring', 'tieredPointsLadder'].some(k => changes[k] !== undefined)) {
+                const next = { ...camp, ...changes };
+                if (applyTimeRanks(next, rankedBefore)) changes = { ...changes, teams: next.teams };
+            }
             if (changes && result.audit) {
                 const { user, action, details } = result.audit;
                 const item = {
@@ -1056,6 +1061,7 @@ app.post('/setup', route(async (req, res) => {
         dir: b.dir === 'ltr' ? 'ltr' : 'rtl',
         campType: ['simple', 'professional', 'tiered'].includes(b.campType) ? b.campType : 'simple',
         tieredPointsLadder: parseLadder(b.tieredPointsLadder),
+        timeScoring: b.timeScoring === 'rank' ? 'rank' : 'seconds',
         fieldJudgingMode: b.fieldJudgingMode === 'restricted' ? 'restricted' : 'free',
         fieldJudgingValues: cleanNumberList(b.fieldJudgingValues, DEFAULT_FIELD_JUDGING_VALUES),
         positiveTags: cleanStringList(b.positiveTags, DEFAULT_POSITIVE_TAGS),
@@ -1103,7 +1109,7 @@ app.post('/setup', route(async (req, res) => {
     const teamDefs = cleanTeamDefs(b.teams || []);
     const advancedInput = advancedOf(b);
     const camp = {
-        id, ...cleanBase(b),
+        id, ...cleanBase({ ...b, timeScoring: b.timeScoring ?? 'rank' }),
         password: await hashPassword(requireNewPassword(b.password)),
         teams: mergeTeams([], teamDefs),
         users: await cleanUsers(b.users, []),
@@ -1286,6 +1292,7 @@ app.post('/api', route(async (req, res) => {
         if (b.positiveTags !== undefined) changes.positiveTags = cleanStringList(b.positiveTags, DEFAULT_POSITIVE_TAGS);
         if (b.negativeTags !== undefined) changes.negativeTags = cleanStringList(b.negativeTags, DEFAULT_NEGATIVE_TAGS);
         if (b.campType !== undefined) changes.campType = ['simple', 'professional', 'tiered'].includes(b.campType) ? b.campType : camp.campType;
+        if (b.timeScoring !== undefined) changes.timeScoring = b.timeScoring === 'rank' ? 'rank' : 'seconds';
         if (b.tieredPointsLadder !== undefined) changes.tieredPointsLadder = parseLadder(b.tieredPointsLadder);
         const details = {};
         if (changes.teams) {
@@ -1543,6 +1550,10 @@ app.post('/api/team_logs', route(async (req, res) => {
         const team = camp.teams.find(t => t.id === teamId);
         if (!team) throw new HttpError(404, 'تیم یافت نشد.');
         const scoreBefore = team.score;
+        const ranked = new Set(rankedTimeStages(camp).map(s => s.id));
+        if ([...Object.keys(isPlainObject(stageValues) ? stageValues : {}), ...(Array.isArray(removedStages) ? removedStages : [])].some(sid => ranked.has(sid))) {
+            throw new HttpError(400, 'امتیاز این مرحله از رتبه زمان حساب می‌شود. برای اصلاح، زمان تیم را در پنجره همان مرحله تغییر دهید.');
+        }
         const removedSet = new Set(Array.isArray(removed) ? removed : []);
         team.scoreLogs = team.scoreLogs.filter(l => !(l && removedSet.has(l.id)));
         if (isPlainObject(values)) {
@@ -1804,7 +1815,7 @@ app.post('/superadmin/camps/:id/duplicate', route(async (req, res) => {
     const camp = {
         id: newId, orgName: src.orgName || '', title, logo: src.logo || '', password: src.password || '',
         teams, stages: src.stages, users: src.users, numLang: src.numLang, dir: src.dir, campType: src.campType,
-        tieredPointsLadder: src.tieredPointsLadder, fieldJudgingMode: src.fieldJudgingMode, fieldJudgingValues: src.fieldJudgingValues,
+        tieredPointsLadder: src.tieredPointsLadder, timeScoring: src.timeScoring || 'rank', fieldJudgingMode: src.fieldJudgingMode, fieldJudgingValues: src.fieldJudgingValues,
         positiveTags: src.positiveTags, negativeTags: src.negativeTags,
         locked: 0, archived: false, closedStages: {}, stageTieredResults: {}, auditLog: [], announcement: null, activeStageId: null,
         display: src.display, features: src.features, skills: src.skills, tagSkills: src.tagSkills, divisions: src.divisions, roles: src.roles,

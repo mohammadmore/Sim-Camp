@@ -9,7 +9,7 @@ function settingsSnapshot() {
         numLang: currentNumLang, dir: currentDir,
         fieldJudgingMode: currentFieldJudgingMode, fieldJudgingValues: currentFieldJudgingValues,
         positiveTags: currentPositiveTags, negativeTags: currentNegativeTags,
-        campType: currentCampType, tieredPointsLadder: currentTieredPointsLadder
+        campType: currentCampType, tieredPointsLadder: currentTieredPointsLadder, timeScoring: currentTimeScoring
     };
 }
 
@@ -37,6 +37,7 @@ function syncData(body, base) {
         if (data.positiveTags) currentPositiveTags = data.positiveTags;
         if (data.negativeTags) currentNegativeTags = data.negativeTags;
         if (data.campType) currentCampType = data.campType;
+        currentTimeScoring = data.timeScoring || 'seconds';
         if (data.tieredPointsLadder) currentTieredPointsLadder = data.tieredPointsLadder;
         return data;
     })
@@ -126,6 +127,7 @@ function openSettings() {
     else { setLogoMode('url'); document.getElementById('editLogoUrl').value = currentLogo || ''; }
     updatePreview();
     document.getElementById('editStagesList').innerHTML = '';
+    setTimeScoring('editStagesList', 'editCampType', currentTimeScoring);
     currentStages.forEach(s => addEditStage(s.name, s.id, s.unit, s.timeOrder, s.multiplier));
     document.getElementById('editTeamsList').innerHTML = '';
     currentTeams.forEach(t => addEditTeam(t.name, t.color, t.id, t.score, t.scoreLogs, t.stageScores, t.image || '', t.happyImage || '', t.sadImage || '', t.judgeStageScores || {}));
@@ -147,6 +149,7 @@ function openSettings() {
         document.getElementById('editTieredPointsLadder').value = (currentTieredPointsLadder && Array.isArray(currentTieredPointsLadder)) ? currentTieredPointsLadder.join(', ') : '500, 400, 300, 200, 100';
     }
 
+    noteTimeStages('editStagesList', 'editCampType');
     document.body.style.overflow = 'hidden';
     const sModal = document.getElementById('settingsModal');
     sModal.style.display = 'flex';
@@ -411,7 +414,8 @@ function saveSettings() {
         fieldJudgingValues: fjVals.length > 0 ? fjVals : [5, 10, 15, 20],
         positiveTags: [...tempEditPosTags], negativeTags: [...tempEditNegTags],
         campType: document.getElementById('editCampType').value,
-        tieredPointsLadder: ladder.length > 0 ? ladder : [500, 400, 300, 200, 100]
+        tieredPointsLadder: ladder.length > 0 ? ladder : [500, 400, 300, 200, 100],
+        timeScoring: timeScoringOf('editStagesList')
     };
 
     const btn = document.querySelector('.op-sticky-save button');

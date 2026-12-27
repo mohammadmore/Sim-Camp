@@ -647,7 +647,7 @@
                 const v = (t.stageScores || {})[s.id];
                 const r = ((res[s.id] || {}).results || []).find(x => x.teamId === t.id);
                 const medal = r && typeof r.rank === 'number' ? (MEDAL[r.rank] || `<small>(${N(r.rank)})</small>`) : '';
-                return `<td>${v === undefined ? '<small>—</small>' : esc(fmtStageVal(s, v))} ${medal}</td>`;
+                return `<td>${v === undefined ? '<small>—</small>' : esc(camp.timeScoring === 'rank' || camp.campType === 'tiered' ? N(num(v)) : fmtStageVal(s, v))} ${medal}</td>`;
             }).join('');
             const inst = sum(D.instants.filter(x => x.t.id === t.id).map(x => x.v));
             return `<tr><td class="l"><span class="team-cell">${teamDot(t)}${esc(t.name)}</span></td>${cells}<td>${esc(sN(r2(inst)))}</td><td><b>${N(num(t.score))}</b></td><td>${MEDAL[D.rank[t.id]] || N(D.rank[t.id])}</td></tr>`;

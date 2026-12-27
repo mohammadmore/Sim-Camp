@@ -37,7 +37,7 @@ function openLogsModal(teamId) {
     } else {
         const sortedLogs = allLogs.sort((a,b) => b.timestamp - a.timestamp);
         sortedLogs.forEach(log => {
-            let title = log.type === 'stage' ? 'مرحله: ' + (currentStages.find(s => s.id === log.stageId)?.name || 'نامشخص') + ' (مجموع داوران)' : 'امتیاز لحظه‌ای (دستی)';
+            let title = log.type === 'stage' ? 'مرحله: ' + (currentStages.find(s => s.id === log.stageId)?.name || 'نامشخص') + ' ' + (isRankedTimeStage(currentStages.find(s => s.id === log.stageId)) ? '(از روی رتبه زمان)' : '(مجموع داوران)') : 'امتیاز لحظه‌ای (دستی)';
             let tagBadge = log.tag ? `<span class="log-tag-badge"><i data-lucide="tag" style="width: 11px; height: 11px;"></i> ${esc(log.tag)}</span>` : '';
             let dateStr = log.timestamp === 0 ? 'ثبت گروهی' : new Date(log.timestamp).toLocaleTimeString(I18N.locale);
             let userStr = '';
@@ -66,7 +66,7 @@ function openLogsModal(teamId) {
             }
 
             let editUI = '';
-            if (currentUser && currentUser.role !== 'referee' && !isLocked) {
+            if (currentUser && currentUser.role !== 'referee' && !isLocked && !(log.type === 'stage' && isRankedTimeStage(currentStages.find(s => s.id === log.stageId)))) {
                 editUI = `
                             <div style="display: flex; align-items: center; gap: 10px;">
                                 <input type="number" class="log-val-input" value="${esc(log.value)}" style="width: 70px; height: 35px; font-size: 16px; padding: 0 5px; text-align: center; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--text-color);">

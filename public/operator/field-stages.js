@@ -365,7 +365,7 @@ function renderStagesJudgingView() {
             `;
     }).join('');
 
-    teamsGrid.innerHTML = tieredBannerHtml + (isTime ? '<p class="fj-time-hint">زمان را به ثانیه (مثلاً ۸۳٫۵) یا دقیقه:ثانیه (مثلاً ۱:۲۳٫۵) بنویسید؛ یا با کرنومتر بگیرید: با زدن «توقف»، زمان در کادر همان تیم نوشته می‌شود.</p>' : '') + cardsHtml;
+    teamsGrid.innerHTML = tieredBannerHtml + (isTime ? '<p class="fj-time-hint">زمان را به ثانیه (مثلاً ۸۳٫۵) یا دقیقه:ثانیه (مثلاً ۱:۲۳٫۵) بنویسید؛ یا با کرنومتر بگیرید: با زدن «توقف»، زمان در کادر همان تیم نوشته می‌شود.</p>' : '') + (isRankedTimeStage(currentStage) ? `<p class="fj-time-hint"><b>امتیاز از روی رتبه زمان:</b> ${rankPointsText(currentStage)}</p>` : '') + cardsHtml;
     document.getElementById('fjSaveBar').hidden = isClosed;
     if (isClosed) teamsGrid.querySelectorAll('.fj-stage-team-card input, .fj-stage-team-card button').forEach(el => { el.disabled = true; });
     restoreDrafts();

@@ -73,6 +73,7 @@ setInterval(() => {
     if (data.negativeTags) currentNegativeTags = data.negativeTags;
     if (data.campType) currentCampType = data.campType;
     if (data.tieredPointsLadder) currentTieredPointsLadder = data.tieredPointsLadder;
+    currentTimeScoring = data.timeScoring || 'seconds';
     if (data.closedStages) currentClosedStages = data.closedStages;
     if (data.stageTieredResults) currentStageTieredResults = data.stageTieredResults;
     currentActiveStageId = data.activeStageId || null;

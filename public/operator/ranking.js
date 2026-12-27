@@ -57,6 +57,16 @@ function getStageCriteria(stage) {
     };
 }
 
+// Points of this stage come from the rank of the time (the server calculates them after every record).
+function isRankedTimeStage(stage) {
+    return currentTimeScoring === 'rank' && currentCampType !== 'tiered' && getStageCriteria(stage).unit === 'time';
+}
+
+// "500، 400، ..." with the stage's multiplier.
+function rankPointsText(stage) {
+    return currentTieredPointsLadder.map(x => faN(Math.round(x * getStageCriteria(stage).multiplier))).join('، ');
+}
+
 function isTeamStageDnf(team, stageId) {
     if (!team) return false;
     if (team.judgeStageScores && team.judgeStageScores[stageId]) {

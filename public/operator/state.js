@@ -45,6 +45,7 @@ let currentPositiveTags = ['نظم', 'خلاقیت', 'کار تیمی', 'اخل�
 let currentNegativeTags = ['بی‌نظمی', 'تاخیر', 'نقض قوانین', 'رفتار نامناسب'];
 let currentCampType = "simple";
 let currentTieredPointsLadder = [500, 400, 300, 200, 100];
+let currentTimeScoring = 'seconds'; // points of time stages: 'rank' or the seconds themselves
 let currentClosedStages = {};
 let currentStageTieredResults = {};
 let currentActiveStageId = null;

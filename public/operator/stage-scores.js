@@ -356,6 +356,7 @@ function renderScoreModalTeams(stageId) {
                             </div>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 ${dnfButtonHtml}
+                                ${isRankedTimeStage(stage) && team.stageScores[stage.id] !== undefined ? `<b class="stage-rank-points">${faN(team.stageScores[stage.id])} امتیاز</b>` : ''}
                                 <span style="font-size: 13px; opacity: 0.75;">مقدار (${criteria.unitLabel}):</span>
                                 <input type="text" id="score_${team.id}" value="${esc(finalInputVal)}" placeholder="—" data-orig="${esc(finalInputVal)}" data-dnf="${finalInputVal === '-' ? 'true' : 'false'}" class="stage-input" style="width: 85px; height: 35px; padding: 4px; text-align: center; font-size: 16px; font-weight: 800; color: ${finalInputVal === '-' ? '#ef4444' : 'inherit'};">
                             </div>
