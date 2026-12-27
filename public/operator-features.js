@@ -65,19 +65,19 @@
         const parts = [];
         if (s.timer && Feat.shown(s, 'judgeTimer')) {
             const ms = Feat.timerRemaining(s.timer);
-            parts.push(`<span class="fj-chip ${ms < 60000 ? 'urgent' : ''}">⏱ ${s.timer.label ? `<span>${esc(s.timer.label)}</span>` : ''}<b dir="ltr">${Feat.fmtClock(ms, lang())}</b>${s.timer.running ? '' : ' ⏸'}</span>`);
+            parts.push(`<span class="fj-chip ${ms < 60000 ? 'urgent' : ''}"><i data-lucide="timer"></i> ${s.timer.label ? `<span>${esc(s.timer.label)}</span>` : ''}<b dir="ltr">${Feat.fmtClock(ms, lang())}</b>${s.timer.running ? '' : ' <i data-lucide="pause"></i>'}</span>`);
         }
         const rem = Feat.shown(s, 'judgeRemaining') ? remainingInActiveStage() : null;
         if (rem) parts.push(rem.left
-            ? `<span class="fj-chip">📋 ${esc(rem.stage.name)}: <b>${N(rem.left)}</b> تیم مانده</span>`
-            : `<span class="fj-chip done">✅ ${esc(rem.stage.name)}: همه تیم‌ها را داوری کرده‌اید</span>`);
+            ? `<span class="fj-chip"><i data-lucide="clipboard-list"></i> ${esc(rem.stage.name)}: <b>${N(rem.left)}</b> تیم مانده</span>`
+            : `<span class="fj-chip done"><i data-lucide="circle-check"></i> ${esc(rem.stage.name)}: همه تیم‌ها را داوری کرده‌اید</span>`);
         const cases = Feat.on(s, 'calibration') ? ((s.calibration || {}).cases || []) : [];
-        if (cases.length) parts.push(`<button type="button" class="fj-chip action" onclick="OPF.openCalibration()">🎯 کارگاه هماهنگی (${N(cases.length)})</button>`);
+        if (cases.length) parts.push(`<button type="button" class="fj-chip action" onclick="OPF.openCalibration()"><i data-lucide="target"></i> کارگاه هماهنگی (${N(cases.length)})</button>`);
         const msg = s.judgeMessage;
         let dismissed = null;
         try { dismissed = sessionStorage.getItem('jm_seen_' + campId); } catch (e) { /* ignore */ }
         if (msg && Feat.shown(s, 'judgeMessages') && String(msg.at) !== dismissed) {
-            parts.push(`<div class="fj-msg"><span class="fj-msg-text">💬 <b>${esc(msg.by || 'اپراتور')}:</b> ${esc(msg.text)}</span><button type="button" onclick="OPF.dismissMessage(${msg.at})" aria-label="بستن پیام">✕</button></div>`);
+            parts.push(`<div class="fj-msg"><span class="fj-msg-text"><i data-lucide="message-square"></i> <b>${esc(msg.by || 'اپراتور')}:</b> ${esc(msg.text)}</span><button type="button" onclick="OPF.dismissMessage(${msg.at})" aria-label="بستن پیام">✕</button></div>`);
         }
         const html = parts.join('');
         if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
@@ -98,7 +98,7 @@
             html += `<div class="fj-players"><span class="fj-players-label">بازیکن (اختیاری):</span>${fresh.members.map(m =>
                 `<button type="button" class="fj-player" data-member="${esc(m.id)}">${esc(m.name)}${m.role ? ` <small>${esc(m.role)}</small>` : ''}</button>`).join('')}</div>`;
         }
-        if (Feat.on(s, 'appeals')) html += `<button type="button" class="fj-appeal" onclick="OPF.fileAppeal(${jsArg(team.id)})">⚖️ ثبت اعتراض درباره این تیم</button>`;
+        if (Feat.on(s, 'appeals')) html += `<button type="button" class="fj-appeal" onclick="OPF.fileAppeal(${jsArg(team.id)})"><i data-lucide="scale"></i> ثبت اعتراض درباره این تیم</button>`;
         el.innerHTML = html;
         const noteBtn = document.getElementById('fjNoteBtn');
         if (noteBtn) noteBtn.style.display = Feat.shown(s, 'notes') ? '' : 'none';
@@ -139,7 +139,7 @@
     function openNoteDialog() {
         const m = toolModal('یادداشت و عکس برای این امتیاز', `
             <textarea id="fjNoteText" rows="3" class="settings-input" placeholder="مثلاً: کمک به تیم مقابل بعد از زمین خوردن" maxlength="300"></textarea>
-            <label class="adv-label">عکس (اختیاری)</label><label class="file-pick"><input type="file" id="fjNotePhoto" accept="image/*" capture="environment">📷 انتخاب فایل <span class="file-name"></span></label>
+            <label class="adv-label">عکس (اختیاری)</label><label class="file-pick"><input type="file" id="fjNotePhoto" accept="image/*" capture="environment"><i data-lucide="camera"></i> انتخاب فایل <span class="file-name"></span></label>
             <div class="manage-row" style="margin-top:12px"><button type="button" class="manage-primary" id="fjNoteSave">ثبت امتیاز با یادداشت</button></div>`);
         m.querySelector('#fjNoteSave').onclick = async () => {
             const note = m.querySelector('#fjNoteText').value.trim();
@@ -233,27 +233,34 @@
         const openAppeals = (s.varOpen || []).length;
         const regs = s.registration && s.registration.open && managerCfg ? (managerCfg.registration.requests || []).length : 0;
         const btn = (tool, icon, label, extra) => `<button type="button" class="ctl-btn ${extra || ''}" onclick="OPF.tool('${tool}')">${icon} <span>${label}</span></button>`;
-        const timerTxt = s.timer ? ` <b dir="ltr">${Feat.fmtClock(Feat.timerRemaining(s.timer), lang())}</b>` : '';
-        let html = '<span class="ctl-title">میز کنترل</span>';
-        html += btn('timer', '⏱', 'تایمر' + timerTxt, s.timer ? 'active' : '');
-        html += btn('ticker', '📣', 'نوار خبری', s.ticker ? 'active' : '');
-        html += btn('message', '💬', 'پیام به داورها', s.judgeMessage ? 'active' : '');
-        html += btn('moment', '⭐', 'لحظه کلیدی');
-        html += btn('judges', '👥', 'وضعیت داورها');
-        html += btn('freeze', '🙈', s.frozen ? 'جدول مخفی است' : 'جدول مخفی', s.frozen ? 'active warn' : '');
-        html += btn('ceremony', '🏆', 'مراسم جوایز', s.ceremony ? 'active' : '');
-        if (f('appeals')) html += btn('appeals', '⚖️', 'اعتراض‌ها' + (openAppeals ? ` <b class="ctl-badge">${N(openAppeals)}</b>` : ''), openAppeals ? 'warn' : '');
-        if (f('chanceCards')) html += btn('chance', '🎴', 'کارت شانس');
-        if (f('budget')) html += btn('budget', '💰', 'بودجه');
-        if (f('decisions')) html += btn('rounds', '🗳', 'تصمیم‌گیری');
-        if (f('bracket')) html += btn('bracket', '🏁', 'جدول حذفی');
-        if (f('peerReview')) html += btn('peer', '🤝', 'رأی هم‌تیمی', s.peerReview && s.peerReview.open ? 'active' : '');
-        if (f('draw')) html += btn('draw', '🎲', 'قرعه‌کشی', s.draw && s.draw.live ? 'active' : '');
-        if (f('registration')) html += btn('registrations', '📝', 'ثبت‌نام‌ها' + (regs ? ` <b class="ctl-badge">${N(regs)}</b>` : ''));
-        html += `<a class="ctl-btn" href="analysis.html?id=${encodeURIComponent(campId)}#t=${encodeURIComponent(Auth.get())}" target="_blank" rel="noopener">📊 <span>اتاق آنالیز</span></a>`;
+        let html = '<h2>کنترل زنده</h2>';
+        if (s.timer) html += `<div class="ctl-timer"><button type="button" class="ctl-clock" onclick="OPF.tool('timer')" title="تایمر مرحله" dir="ltr"></button><span>${esc(s.timer.label || '')}</span>
+            <div class="ctl-timer-row"><button type="button" onclick="OPF.timer('${s.timer.running ? 'pause' : 'resume'}')">${s.timer.running ? '<i data-lucide="pause"></i> توقف' : '<i data-lucide="play"></i> ادامه'}</button><button type="button" onclick="OPF.timer('add', 1)">+۱ دقیقه</button></div></div>`;
+        else html += btn('timer', '<i data-lucide="timer"></i>', 'تایمر مرحله');
+        html += btn('ticker', '<i data-lucide="megaphone"></i>', 'نوار خبری', s.ticker ? 'active' : '');
+        html += btn('message', '<i data-lucide="message-square"></i>', 'پیام به داورها', s.judgeMessage ? 'active' : '');
+        html += btn('moment', '<i data-lucide="star"></i>', 'لحظه کلیدی');
+        html += btn('judges', '<i data-lucide="users"></i>', 'وضعیت داورها');
+        html += btn('freeze', '<i data-lucide="eye-off"></i>', s.frozen ? 'جدول مخفی است' : 'جدول مخفی', s.frozen ? 'active warn' : '');
+        html += btn('ceremony', '<i data-lucide="trophy"></i>', 'مراسم جوایز', s.ceremony ? 'active' : '');
+        if (f('appeals')) html += btn('appeals', '<i data-lucide="scale"></i>', 'اعتراض‌ها' + (openAppeals ? ` <b class="ctl-badge">${N(openAppeals)}</b>` : ''), openAppeals ? 'warn' : '');
+        if (f('chanceCards')) html += btn('chance', '<i data-lucide="gift"></i>', 'کارت شانس');
+        if (f('budget')) html += btn('budget', '<i data-lucide="coins"></i>', 'بودجه');
+        if (f('decisions')) html += btn('rounds', '<i data-lucide="vote"></i>', 'تصمیم‌گیری');
+        if (f('bracket')) html += btn('bracket', '<i data-lucide="flag"></i>', 'جدول حذفی');
+        if (f('peerReview')) html += btn('peer', '<i data-lucide="handshake"></i>', 'رأی هم‌تیمی', s.peerReview && s.peerReview.open ? 'active' : '');
+        if (f('draw')) html += btn('draw', '<i data-lucide="dices"></i>', 'قرعه‌کشی', s.draw && s.draw.live ? 'active' : '');
         if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
-        el.style.display = 'flex';
+        const clock = el.querySelector('.ctl-clock');
+        if (clock) clock.textContent = Feat.fmtClock(Feat.timerRemaining(s.timer), lang());
+        el.style.display = '';
+        document.querySelectorAll('.nav-regs').forEach(b => {
+            b.hidden = !f('registration');
+            const badge = b.querySelector('.ctl-badge');
+            badge.hidden = !regs; badge.textContent = N(regs);
+        });
     }
+    O.timer = (op, minutes) => api('live', { action: 'timer', op, minutes }).then(r => { O.state.timer = r.timer; renderControlStrip(); }).catch(fail);
     setInterval(() => { if (O.state && O.state.timer && isManager()) renderControlStrip(); }, 1000);
 
     const TOOLS = {};
@@ -268,7 +275,7 @@
                 <input type="text" inputmode="decimal" id="tmMinutes" size="5" value="${esc((stage && stage.durationMin) || 10)}" aria-label="دقیقه"> دقیقه</div>
             <div class="manage-row" style="margin-top:10px">
                 <button type="button" class="manage-primary" data-op="start">▶ شروع</button>
-                <button type="button" data-op="pause">⏸ توقف</button><button type="button" data-op="resume">⏯ ادامه</button>
+                <button type="button" data-op="pause"><i data-lucide="pause"></i> توقف</button><button type="button" data-op="resume"><i data-lucide="play"></i> ادامه</button>
                 <button type="button" data-op="add" data-min="1">+۱ دقیقه</button><button type="button" data-op="add" data-min="-1">−۱ دقیقه</button>
                 <button type="button" class="manage-danger" data-op="stop">■ پایان</button></div>
             <p class="manage-note">تایمر روی تابلو و صفحه داورها نمایش داده می‌شود (قابل خاموش کردن در تنظیمات پیشرفته).</p>`);
@@ -299,7 +306,7 @@
         const m = toolModal('ثبت لحظه کلیدی', `<input type="text" id="mmText" class="settings-input" placeholder="مثلاً: تیم آبی با یک تصمیم جسورانه برگشت" maxlength="300">
             <select id="mmTeam" class="settings-input"><option value="">— همه / بدون تیم خاص —</option>${(s.teams || []).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select>
             <p class="manage-note">لحظه‌های کلیدی در اتاق آنالیز و جلسه مرور بعد از مسابقه نمایش داده می‌شوند.</p>
-            <div class="manage-row"><button type="button" class="manage-primary" id="mmSave">⭐ ثبت</button></div>`);
+            <div class="manage-row"><button type="button" class="manage-primary" id="mmSave"><i data-lucide="star"></i> ثبت</button></div>`);
         m.querySelector('#mmSave').onclick = () => api('live', { action: 'moment', text: m.querySelector('#mmText').value.trim(), teamId: m.querySelector('#mmTeam').value || null })
             .then(() => { toast('لحظه کلیدی ثبت شد.'); m.style.display = 'none'; }).catch(fail);
     };
@@ -372,7 +379,7 @@
             const m = toolModal('کارت شانس', cfg.chanceCards.length ? `
                 <select id="ccCard" class="settings-input">${cfg.chanceCards.map(c => `<option value="${esc(c.id)}">${esc(c.title)}${c.points ? ` (${c.points > 0 ? '+' : ''}${N(c.points)} امتیاز)` : ''}${c.budget ? ` (${c.budget > 0 ? '+' : ''}${N(c.budget)} بودجه)` : ''}</option>`).join('')}</select>
                 <p class="manage-note">برای کدام تیم‌ها؟</p>${teamChecks('cc-team')}
-                <div class="manage-row" style="margin-top:10px"><button type="button" class="manage-primary" id="ccGo">🎴 رو کردن کارت</button></div>`
+                <div class="manage-row" style="margin-top:10px"><button type="button" class="manage-primary" id="ccGo"><i data-lucide="gift"></i> رو کردن کارت</button></div>`
                 : '<p class="manage-note">هنوز کارتی تعریف نشده است. از «مدیریت مسابقه ← تنظیمات پیشرفته ← کارت‌های شانس» تعریف کنید.</p>');
             const go = m.querySelector('#ccGo');
             if (go) go.onclick = () => {
@@ -387,7 +394,7 @@
         const s = O.state;
         const opts = (s.teams || []).map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
         const m = toolModal('بودجه تیم‌ها', `
-            <div class="tool-table-wrap"><table class="tool-table tool-budget"><tbody>${(s.teams || []).map(t => `<tr><th class="wrap-name">${esc(t.name)}</th><td>💰 <b>${N(t.budget || 0)}</b></td></tr>`).join('')}</tbody></table></div>
+            <div class="tool-table-wrap"><table class="tool-table tool-budget"><tbody>${(s.teams || []).map(t => `<tr><th class="wrap-name">${esc(t.name)}</th><td><i data-lucide="coins"></i> <b>${N(t.budget || 0)}</b></td></tr>`).join('')}</tbody></table></div>
             <section class="manage-section"><h3>افزایش / کاهش</h3><div class="manage-row"><select id="bgTeam">${opts}</select><input type="text" inputmode="decimal" id="bgDelta" placeholder="مبلغ (منفی = کسر)" size="10"><input type="text" id="bgNote" placeholder="بابت"><button type="button" class="manage-primary" id="bgSave">ثبت</button></div></section>
             <section class="manage-section"><h3>انتقال بین تیم‌ها</h3><div class="manage-row"><select id="bgFrom">${opts}</select> ← <select id="bgTo">${opts}</select><input type="text" inputmode="decimal" id="bgAmount" placeholder="مبلغ" size="8"><button type="button" id="bgTransfer">انتقال</button></div></section>
             <p class="manage-note">بودجه جدا از امتیاز است و در امتیاز کل حساب نمی‌شود.</p>`);
@@ -428,7 +435,7 @@
             <div id="brMatches"></div>`);
         const draw = br => {
             m.querySelector('#brMatches').innerHTML = br ? br.rounds.map((r, i) => `<section class="manage-section"><h3>${i === br.rounds.length - 1 ? 'فینال' : 'دور ' + N(i + 1)}</h3>${r.matches.map(x => `
-                <div class="manage-row br-pick">${['a', 'b'].map(k => x[k] ? `<button type="button" class="${x.winner === x[k] ? 'manage-primary' : ''}" data-m="${esc(x.id)}" data-t="${esc(x[k])}">${x.winner === x[k] ? '🏆 ' : ''}${esc(teamName(x[k]))}</button>` : '<span class="manage-note">—</span>').join('<span>در برابر</span>')}</div>`).join('')}</section>`).join('') : '';
+                <div class="manage-row br-pick">${['a', 'b'].map(k => x[k] ? `<button type="button" class="${x.winner === x[k] ? 'manage-primary' : ''}" data-m="${esc(x.id)}" data-t="${esc(x[k])}">${x.winner === x[k] ? '<i data-lucide="trophy"></i> ' : ''}${esc(teamName(x[k]))}</button>` : '<span class="manage-note">—</span>').join('<span>در برابر</span>')}</div>`).join('')}</section>`).join('') : '';
             m.querySelectorAll('[data-m]').forEach(btn => btn.onclick = () => api('bracket', { op: 'winner', matchId: btn.dataset.m, teamId: btn.dataset.t }).then(r => { O.state.bracket = r.bracket; draw(r.bracket); }).catch(fail));
         };
         draw(b);

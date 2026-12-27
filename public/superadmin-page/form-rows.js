@@ -35,14 +35,14 @@ function addTeam(name = '', color = COLORS[Math.floor(Math.random() * COLORS.len
                     <div class="t-react-box">
                         <span>عکس‌های واکنش امتیاز (اختیاری ۱۶:۹ - در صورت خالی بودن، عکس اصلی استفاده می‌شود):</span>
                         <div class="img-row">
-                            <div class="t-img-thumb" title="پیش‌نمایش عکس خوشحالی">${happyImage ? `<img src="${esc(safeUrl(happyImage))}" onerror="this.style.display='none'">` : `<span>😄</span>`}</div>
+                            <div class="t-img-thumb" title="پیش‌نمایش عکس خوشحالی">${happyImage ? `<img src="${esc(safeUrl(happyImage))}" onerror="this.style.display='none'">` : `<span><i data-lucide="smile"></i></span>`}</div>
                             <input type="text" class="t-happy-image" placeholder="عکس حالت خوشحالی (+)" value="${esc(happyImage)}" oninput="updateTeamImgThumb(this)">
                             <button type="button" class="icon-btn" onclick="triggerSuperPhotoInput(this)" title="آپلود عکس خوشحالی"><i data-lucide="upload"></i> آپلود</button>
                             <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearSuperPhoto(this)" title="حذف عکس" style="display: ${happyImage ? 'inline-flex' : 'none'};">✕</button>
                             <input type="file" accept="image/*" class="t-photo-file-input" style="display: none;" onchange="handleSuperPhotoSelected(this, '.t-happy-image')">
                         </div>
                         <div class="img-row">
-                            <div class="t-img-thumb" title="پیش‌نمایش عکس ناراحتی">${sadImage ? `<img src="${esc(safeUrl(sadImage))}" onerror="this.style.display='none'">` : `<span>😔</span>`}</div>
+                            <div class="t-img-thumb" title="پیش‌نمایش عکس ناراحتی">${sadImage ? `<img src="${esc(safeUrl(sadImage))}" onerror="this.style.display='none'">` : `<span><i data-lucide="frown"></i></span>`}</div>
                             <input type="text" class="t-sad-image" placeholder="عکس حالت ناراحتی (-)" value="${esc(sadImage)}" oninput="updateTeamImgThumb(this)">
                             <button type="button" class="icon-btn" onclick="triggerSuperPhotoInput(this)" title="آپلود عکس ناراحتی"><i data-lucide="upload"></i> آپلود</button>
                             <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearSuperPhoto(this)" title="حذف عکس" style="display: ${sadImage ? 'inline-flex' : 'none'};">✕</button>
@@ -70,9 +70,9 @@ function addStage(name = '', id = '', unit = 'points', timeOrder = 'asc', multip
                 <div class="stage-grid">
                     <input type="text" class="stage-name-input" placeholder="نام مرحله" value="${esc(name)}">
                     <select class="stage-unit-select settings-input" title="واحد سنجش مرحله">
-                        <option value="points" ${unitVal === 'points' ? 'selected' : ''}>🎯 امتیاز (بیشترین = برتر)</option>
-                        <option value="time_asc" ${unitVal === 'time_asc' ? 'selected' : ''}>⚡ زمان - سرعت عمل (کمترین زمان = برتر)</option>
-                        <option value="time_desc" ${unitVal === 'time_desc' ? 'selected' : ''}>⏳ زمان - استقامت (بیشترین زمان = برتر)</option>
+                        <option value="points" ${unitVal === 'points' ? 'selected' : ''}>امتیاز (بیشترین = برتر)</option>
+                        <option value="time_asc" ${unitVal === 'time_asc' ? 'selected' : ''}>زمان - سرعت عمل (کمترین زمان = برتر)</option>
+                        <option value="time_desc" ${unitVal === 'time_desc' ? 'selected' : ''}>زمان - استقامت (بیشترین زمان = برتر)</option>
                     </select>
                     <label class="stage-mult" title="ضریب مرحله (مثلاً ۱ یا ۲ - در مسابقه پلکانی امتیازات مرحله در این ضریب ضرب می‌شوند)">
                         <span>ضریب:</span>

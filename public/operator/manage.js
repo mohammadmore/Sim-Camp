@@ -78,8 +78,8 @@ function renderManageBoard() {
                 <div class="manage-row">
                     ${announcing
                     ? `<button type="button" onclick="setAnnouncement('hide')">بازگشت تابلو به جدول</button>`
-                    : `<button type="button" class="manage-primary" onclick="setAnnouncement('show')">🏆 نمایش نتایج روی تابلو</button>`}
-                    ${isLocked ? '<span class="manage-badge">مسابقه قفل است</span>' : `<button type="button" class="manage-danger" onclick="finishCompetition()">🏁 پایان مسابقه و اعلام نتایج</button>`}
+                    : `<button type="button" class="manage-primary" onclick="setAnnouncement('show')"><i data-lucide="trophy"></i> نمایش نتایج روی تابلو</button>`}
+                    ${isLocked ? '<span class="manage-badge">مسابقه قفل است</span>' : `<button type="button" class="manage-danger" onclick="finishCompetition()"><i data-lucide="flag"></i> پایان مسابقه و اعلام نتایج</button>`}
                 </div>
             </section>
             <section class="manage-section">
@@ -89,7 +89,7 @@ function renderManageBoard() {
                     <div class="manage-row" style="flex-direction: column; align-items: stretch;">
                         <button type="button" onclick="copyText(${jsArg(boardUrl)})">کپی لینک تابلو</button>
                         <button type="button" onclick="copyText(${jsArg(appUrl('operator.html?id=' + campId))})">کپی لینک ورود داوران</button>
-                        <a class="manage-link-btn" href="${esc(resultsUrl)}" target="_blank" rel="noopener">🖨️ چاپ / PDF نتایج و تقدیرنامه‌ها</a>
+                        <a class="manage-link-btn" href="${esc(resultsUrl)}" target="_blank" rel="noopener"><i data-lucide="printer"></i> چاپ / PDF نتایج و تقدیرنامه‌ها</a>
                     </div>
                 </div>
             </section>`;

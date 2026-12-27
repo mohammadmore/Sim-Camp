@@ -31,10 +31,10 @@
     const mean = arr => (arr.length ? sum(arr) / arr.length : 0);
     const OVERRIDE = '__override__';
     const ROLE = { operator: 'اپراتور', head_referee: 'سرداور', referee: 'داور' };
-    const MEDAL = { 1: '🥇', 2: '🥈', 3: '🥉' };
+    const MEDAL = { 1: '<span class="medal-no m1">۱</span>', 2: '<span class="medal-no m2">۲</span>', 3: '<span class="medal-no m3">۳</span>' };
     const TYPES = {
-        score: ['امتیاز لحظه‌ای', '⚡'], stage: ['نمره مرحله', '📝'], close: ['سوت پایان مرحله', '🏁'], moment: ['لحظه طلایی', '⭐'],
-        chance: ['کارت شانس', '🎴'], appeal: ['اعتراض (VAR)', '⚖️'], decision: ['تصمیم تیم', '🗳'], admin: ['اتاق فرمان', '🛠']
+        score: ['امتیاز لحظه‌ای', '<i data-lucide="zap"></i>'], stage: ['نمره مرحله', '<i data-lucide="notebook-pen"></i>'], close: ['سوت پایان مرحله', '<i data-lucide="flag"></i>'], moment: ['لحظه طلایی', '<i data-lucide="star"></i>'],
+        chance: ['کارت شانس', '<i data-lucide="gift"></i>'], appeal: ['اعتراض (VAR)', '<i data-lucide="scale"></i>'], decision: ['تصمیم تیم', '<i data-lucide="vote"></i>'], admin: ['اتاق فرمان', '<i data-lucide="wrench"></i>']
     };
     const AUDIT = {
         stage_reopen: 'بازگشایی مرحله', freeze: 'جدول مخفی شد', unfreeze: 'جدول دوباره نمایش داده شد', team_logs: 'اصلاح تاریخچه امتیاز تیم',
@@ -206,13 +206,13 @@
             const top = (r.results || []).filter(x => typeof x.rank === 'number').slice(0, 3);
             ev.push({
                 type: 'close', at: r.closedAt, stageId: sid, teamId: top[0] ? top[0].teamId : null,
-                text: top.length ? top.map(x => `${MEDAL[x.rank] || N(x.rank)} ${x.teamName} (${sN(num(x.assignedScore))})`).join('   ') : 'بدون رتبه'
+                text: top.length ? top.map(x => `${N(x.rank)}. ${x.teamName} (${sN(num(x.assignedScore))})`).join('   ') : 'بدون رتبه'
             });
         });
         (camp.moments || []).forEach(m => {
             ev.push({ type: m.kind === 'chance' ? 'chance' : 'moment', at: m.at, teamId: m.teamId || null, stageId: m.stageId || null, text: m.text || '', by: m.by || '' });
         });
-        const APPEAL = { open: 'باز', accepted: 'پذیرفته شد ✅', rejected: 'رد شد ❌' };
+        const APPEAL = { open: 'باز', accepted: 'پذیرفته شد', rejected: 'رد شد' };
         (camp.appeals || []).forEach(a => {
             ev.push({
                 type: 'appeal', at: a.at, teamId: a.teamId, stageId: a.stageId || null, status: a.status,
@@ -253,8 +253,8 @@
     // ---- Key moments & lead changes ---------------------------------------------------------------------
     function keyMoments(events) {
         const out = [];
-        (camp.moments || []).filter(m => m.kind !== 'chance').forEach(m => out.push({ at: m.at, icon: '⭐', text: m.text, sub: m.teamId ? teamName(m.teamId) : (m.by ? 'ثبت: ' + m.by : '') }));
-        (camp.moments || []).filter(m => m.kind === 'chance').forEach(m => out.push({ at: m.at, icon: '🎴', text: 'کارت شانس رو شد: ' + m.text, sub: m.teamId ? teamName(m.teamId) : 'همه تیم‌ها' }));
+        (camp.moments || []).filter(m => m.kind !== 'chance').forEach(m => out.push({ at: m.at, icon: '<i data-lucide="star"></i>', text: m.text, sub: m.teamId ? teamName(m.teamId) : (m.by ? 'ثبت: ' + m.by : '') }));
+        (camp.moments || []).filter(m => m.kind === 'chance').forEach(m => out.push({ at: m.at, icon: '<i data-lucide="gift"></i>', text: 'کارت شانس رو شد: ' + m.text, sub: m.teamId ? teamName(m.teamId) : 'همه تیم‌ها' }));
         // Lead changes (from the cumulative scores).
         const pts = [];
         D.series.forEach(s => s.points.forEach(p => pts.push(p[0])));
@@ -268,18 +268,18 @@
             const tie = D.teams.filter(t => sc[t.id] === sc[best.id]).length > 1;
             if (tie || (leader && leader === best.id)) return;
             if (leader !== null) changes++;
-            out.push({ at: ts, icon: leader === null ? '🚀' : '👑', text: leader === null ? `«${best.name}» اولین صدرنشین مسابقه شد` : `«${best.name}» صدر جدول را از «${teamName(leader)}» گرفت`, sub: `امتیاز ${N(sc[best.id])}`, lead: true });
+            out.push({ at: ts, icon: leader === null ? '<i data-lucide="rocket"></i>' : '<i data-lucide="crown"></i>', text: leader === null ? `«${best.name}» اولین صدرنشین مسابقه شد` : `«${best.name}» صدر جدول را از «${teamName(leader)}» گرفت`, sub: `امتیاز ${N(sc[best.id])}`, lead: true });
             leader = best.id;
         });
         D.leadChanges = changes;
         const ri = D.refInstants;
         if (ri.length) {
             const top = ri.reduce((a, b) => (b.v > a.v ? b : a));
-            if (top.v > 0) out.push({ at: top.at, icon: '💥', text: `بزرگ‌ترین امتیاز تک: ${sN(top.v)} برای «${top.t.name}»${top.l.tag ? ' — ' + top.l.tag : ''}`, sub: top.l.note || ('داور: ' + refName(top.l.user)) });
+            if (top.v > 0) out.push({ at: top.at, icon: '<i data-lucide="chevrons-up"></i>', text: `بزرگ‌ترین امتیاز تک: ${sN(top.v)} برای «${top.t.name}»${top.l.tag ? ' — ' + top.l.tag : ''}`, sub: top.l.note || ('داور: ' + refName(top.l.user)) });
             const low = ri.reduce((a, b) => (b.v < a.v ? b : a));
-            if (low.v < 0) out.push({ at: low.at, icon: '🟥', text: `سنگین‌ترین جریمه: ${sN(low.v)} برای «${low.t.name}»${low.l.tag ? ' — ' + low.l.tag : ''}`, sub: low.l.note || ('داور: ' + refName(low.l.user)) });
+            if (low.v < 0) out.push({ at: low.at, icon: '<i data-lucide="chevrons-down"></i>', text: `سنگین‌ترین جریمه: ${sN(low.v)} برای «${low.t.name}»${low.l.tag ? ' — ' + low.l.tag : ''}`, sub: low.l.note || ('داور: ' + refName(low.l.user)) });
         }
-        events.filter(e => e.type === 'close').forEach(e => out.push({ at: e.at, icon: '🏁', text: `پایان «${stageName(e.stageId)}»`, sub: e.text }));
+        events.filter(e => e.type === 'close').forEach(e => out.push({ at: e.at, icon: '<i data-lucide="flag"></i>', text: `پایان «${stageName(e.stageId)}»`, sub: e.text }));
         return out.sort((a, b) => a.at - b.at);
     }
 
@@ -418,11 +418,11 @@
         const qs = debriefQuestions();
         $('#pane-review').innerHTML = `
             <div class="an-grid-2">
-                ${box('🎬 خط زمانی مسابقه', 'هر امتیاز، نمره مرحله، کارت شانس، اعتراض و تصمیم تیم‌ها به ترتیب زمان. مرحله امتیازهای لحظه‌ای از «مرحله در حال اجرا» در همان لحظه حدس زده می‌شود.', timeline)}
-                ${box('🔑 لحظه‌های کلیدی', 'صدرنشینی‌ها، بزرگ‌ترین امتیاز و جریمه، لحظه‌های ستاره‌دار اپراتور و پایان مراحل.', kmHtml)}
+                ${box('<i data-lucide="clapperboard"></i> خط زمانی مسابقه', 'هر امتیاز، نمره مرحله، کارت شانس، اعتراض و تصمیم تیم‌ها به ترتیب زمان. مرحله امتیازهای لحظه‌ای از «مرحله در حال اجرا» در همان لحظه حدس زده می‌شود.', timeline)}
+                ${box('<i data-lucide="key-round"></i> لحظه‌های کلیدی', 'صدرنشینی‌ها، بزرگ‌ترین امتیاز و جریمه، لحظه‌های ستاره‌دار اپراتور و پایان مراحل.', kmHtml)}
             </div>
-            ${box('♟️ مقایسه تاکتیک تیم‌ها', 'تصمیم هر تیم در دورهای بسته‌شده یا اعلام‌شده، جریان بودجه و رفتارهایی که داورها برچسب زدند.', tacticTable())}
-            ${box('🗣️ سؤال‌های پیشنهادی برای جلسه مرور', 'از داده‌های همین مسابقه ساخته شده‌اند؛ برای شروع گفت‌وگو با تیم‌ها.', `<ol class="qs">${qs.map(q => `<li>${esc(q.q)}<span class="q-why">${esc(q.why)}</span></li>`).join('')}</ol>`)}`;
+            ${box('<i data-lucide="swords"></i> مقایسه تاکتیک تیم‌ها', 'تصمیم هر تیم در دورهای بسته‌شده یا اعلام‌شده، جریان بودجه و رفتارهایی که داورها برچسب زدند.', tacticTable())}
+            ${box('<i data-lucide="messages-square"></i> سؤال‌های پیشنهادی برای جلسه مرور', 'از داده‌های همین مسابقه ساخته شده‌اند؛ برای شروع گفت‌وگو با تیم‌ها.', `<ol class="qs">${qs.map(q => `<li>${esc(q.q)}<span class="q-why">${esc(q.why)}</span></li>`).join('')}</ol>`)}`;
         ['tlTeam', 'tlStage', 'tlType', 'tlOrder'].forEach(id => $('#' + id).addEventListener('change', () => { tlLimit = TL_PAGE; renderTimeline(); }));
         renderTimeline();
     }
@@ -473,7 +473,7 @@
         if (!D.teams.length) return empty('تیمی ثبت نشده است.');
         const rounds = (camp.rounds || []).filter(r => r.status === 'closed' || r.revealed);
         const budget = on('budget');
-        const head = `<th class="l">تیم</th><th>رتبه</th><th>امتیاز</th>${rounds.map(r => `<th title="${esc(r.question || '')}">🗳 ${esc(r.title)}</th>`).join('')}${budget ? '<th>بودجه خرج‌شده</th><th>بودجه به‌دست‌آمده</th>' : ''}<th>برچسب مثبت</th><th>برچسب منفی</th><th class="l">پرتکرارترین برچسب‌ها</th>`;
+        const head = `<th class="l">تیم</th><th>رتبه</th><th>امتیاز</th>${rounds.map(r => `<th title="${esc(r.question || '')}"><i data-lucide="vote"></i> ${esc(r.title)}</th>`).join('')}${budget ? '<th>بودجه خرج‌شده</th><th>بودجه به‌دست‌آمده</th>' : ''}<th>برچسب مثبت</th><th>برچسب منفی</th><th class="l">پرتکرارترین برچسب‌ها</th>`;
         const rows = D.teams.slice().sort((a, b) => D.rank[a.id] - D.rank[b.id]).map(t => {
             const s = D.tstat.get(t.id);
             const dec = rounds.map(r => {
@@ -510,8 +510,8 @@
         const cap = Feat.captain(t);
         const div = on('divisions') && t.division ? ((camp.divisions || []).find(d => d.id === t.division) || {}).name : '';
         const badges = (D.badges[t.id] || []).map(b => `<span class="chip">${b.icon} ${esc(b.label)}</span>`).join('');
-        const notes = s.notes.slice(-3).map(l => `<li>💬 ${esc(l.note)} <small>(${esc(l.tag || '')}${l.tag ? '، ' : ''}${esc(sN(num(l.value)))})</small></li>`);
-        (camp.moments || []).filter(m => m.kind === 'moment' && m.teamId === t.id).slice(-2).forEach(m => notes.push(`<li>⭐ ${esc(m.text)}</li>`));
+        const notes = s.notes.slice(-3).map(l => `<li><i data-lucide="message-square"></i> ${esc(l.note)} <small>(${esc(l.tag || '')}${l.tag ? '، ' : ''}${esc(sN(num(l.value)))})</small></li>`);
+        (camp.moments || []).filter(m => m.kind === 'moment' && m.teamId === t.id).slice(-2).forEach(m => notes.push(`<li><i data-lucide="star"></i> ${esc(m.text)}</li>`));
         const sub = [div ? (/^گروه/.test(div) ? div : `گروه ${div}`) : '', cap ? `کاپیتان: ${cap.name}` : '', (t.members || []).length ? `${N(t.members.length)} بازیکن` : ''].filter(Boolean).join('، ');
         const budgetTile = on('budget') && shown('budget') ? `<div><b>${N(num(t.budget))}</b><span>بودجه</span></div>` : `<div><b>${N(s.tags.size)}</b><span>برچسب متفاوت</span></div>`;
         return `<article class="fc ${rank === 1 ? 'gold' : ''}" style="--tc:${esc(safeColor(t.color, '#3b82f6'))}">
@@ -524,12 +524,12 @@
             <div class="fc-stats">
                 <div><b>${N(num(t.score))}</b><span>امتیاز</span></div>
                 ${budgetTile}
-                <div><b>${N(s.pos)}</b><span>مثبت 👍</span></div>
-                <div><b>${N(s.neg)}</b><span>منفی 👎</span></div>
+                <div><b>${N(s.pos)}</b><span>مثبت</span></div>
+                <div><b>${N(s.neg)}</b><span>منفی</span></div>
             </div>
-            ${strengths.length ? `<div class="fc-row"><em>نقطه قوت</em>${strengths.map(x => `<span class="chip good">💪 ${esc(x.name)}</span>`).join('')}</div>` : ''}
-            ${weak ? `<div class="fc-row"><em>قابل بهبود</em><span class="chip bad">🎯 ${esc(weak.name)}</span></div>` : ''}
-            ${mvp && shown('individual') ? `<div class="fc-row"><em>ستاره تیم</em><span class="chip">🌟 ${esc(mvp.member.name)} (${N(mvp.points)})</span></div>` : ''}
+            ${strengths.length ? `<div class="fc-row"><em>نقطه قوت</em>${strengths.map(x => `<span class="chip good"><i data-lucide="trending-up"></i> ${esc(x.name)}</span>`).join('')}</div>` : ''}
+            ${weak ? `<div class="fc-row"><em>قابل بهبود</em><span class="chip bad"><i data-lucide="target"></i> ${esc(weak.name)}</span></div>` : ''}
+            ${mvp && shown('individual') ? `<div class="fc-row"><em>ستاره تیم</em><span class="chip"><i data-lucide="star"></i> ${esc(mvp.member.name)} (${N(mvp.points)})</span></div>` : ''}
             ${badges ? `<div class="fc-row"><em>نشان‌ها</em>${badges}</div>` : ''}
             ${notes.length ? `<ul class="fc-notes">${notes.join('')}</ul>` : ''}
         </article>`;
@@ -557,7 +557,7 @@
                 <div class="fc-top">
                     <div class="fc-ovr"><b>${N(pts[m.id] || 0)}</b><small>امتیاز</small></div>
                     <div class="fc-id"><h3 class="fc-name">${esc(m.name)}</h3><div class="fc-sub">${esc([t.name, m.role].filter(Boolean).join('، '))}</div></div>
-                    <div class="fc-medal">${isMvp ? '🌟' : i < 3 && pts[m.id] > 0 ? MEDAL[i + 1] : ''}</div>
+                    <div class="fc-medal">${isMvp ? '<i data-lucide="star"></i>' : i < 3 && pts[m.id] > 0 ? MEDAL[i + 1] : ''}</div>
                 </div>
                 ${radar}
                 <div class="fc-stats">
@@ -566,7 +566,7 @@
                     <div><b>${o.peerAvg === null ? '—' : N(r2(o.peerAvg))}</b><span>هم‌تیمی‌ها</span></div>
                     <div><b>${o.selfAvg === null ? '—' : N(r2(o.selfAvg))}</b><span>خودارزیابی</span></div>
                 </div>
-                ${crowd ? '<div class="fc-row"><span class="chip good">👏 محبوب هم‌تیمی‌ها</span></div>' : ''}
+                ${crowd ? '<div class="fc-row"><span class="chip good"><i data-lucide="heart-handshake"></i> محبوب هم‌تیمی‌ها</span></div>' : ''}
                 ${cmp}
             </article>`;
         }).join('');
@@ -580,11 +580,11 @@
         let players = '';
         if (anyMembers) {
             const opts = teams.filter(t => (t.members || []).length).map(t => `<option value="${esc(t.id)}" ${cardsTeam === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
-            players = box('🧑‍🤝‍🧑 کارت بازیکن‌ها', 'امتیاز فردی از امتیازهایی که داور به بازیکن نسبت داده؛ رأی MVP و میانگین نمره (از ۵) از «رأی هم‌تیمی‌ها و خودارزیابی».',
+            players = box('<i data-lucide="users"></i> کارت بازیکن‌ها', 'امتیاز فردی از امتیازهایی که داور به بازیکن نسبت داده؛ رأی MVP و میانگین نمره (از ۵) از «رأی هم‌تیمی‌ها و خودارزیابی».',
                 `<div class="an-controls"><select id="pcTeam" aria-label="تیم بازیکن‌ها"><option value="">همه تیم‌ها</option>${opts}</select>
                  <button type="button" class="an-btn" id="printPlayers"><i data-lucide="printer"></i>چاپ کارت بازیکن‌ها</button></div><div id="pcList"></div>`);
         }
-        $('#pane-cards').innerHTML = box('🃏 کارنامه فنی تیم‌ها', 'نمودار مهارت‌ها نسبت به بهترین تیم همین مسابقه است (۱۰۰ = بهترین). نقطه قوت دو مهارت بالا و «قابل بهبود» پایین‌ترین مهارت است.',
+        $('#pane-cards').innerHTML = box('<i data-lucide="id-card"></i> کارنامه فنی تیم‌ها', 'نمودار مهارت‌ها نسبت به بهترین تیم همین مسابقه است (۱۰۰ = بهترین). نقطه قوت دو مهارت بالا و «قابل بهبود» پایین‌ترین مهارت است.',
             `<div class="an-controls"><button type="button" class="an-btn" id="printTeams"><i data-lucide="printer"></i>چاپ کارنامه تیم‌ها</button></div>${teamCards}`) + players;
         $('#printTeams').onclick = () => printHtml(printHeader('کارنامه فنی تیم‌ها') + `<div class="cards">${teams.map(teamCard).join('')}</div>`);
         if (anyMembers) {
@@ -641,7 +641,7 @@
         if (!D.stages.length) return empty('مرحله‌ای تعریف نشده است.');
         const teams = D.teams.slice().sort((a, b) => D.rank[a.id] - D.rank[b.id]);
         const res = camp.stageTieredResults || {};
-        const head = `<th class="l">تیم</th>${D.stages.map(s => `<th>${esc(s.name)}${camp.closedStages && camp.closedStages[s.id] ? ' 🏁' : ''}</th>`).join('')}<th>لحظه‌ای</th><th>مجموع</th><th>رتبه</th>`;
+        const head = `<th class="l">تیم</th>${D.stages.map(s => `<th>${esc(s.name)}${camp.closedStages && camp.closedStages[s.id] ? ' <i data-lucide="flag"></i>' : ''}</th>`).join('')}<th>لحظه‌ای</th><th>مجموع</th><th>رتبه</th>`;
         const rows = teams.map(t => {
             const cells = D.stages.map(s => {
                 const v = (t.stageScores || {})[s.id];
@@ -699,14 +699,14 @@
     function renderStats() {
         const trend = `<div class="chart-box">${Feat.lineChart(D.series, { lang: camp.numLang })}</div>`;
         $('#pane-stats').innerHTML = `
-            ${box('📊 خلاصه مسابقه', '', statsKpis())}
-            ${box('📈 روند امتیاز تیم‌ها', 'مجموع امتیاز هر تیم در طول زمان (امتیازهای لحظه‌ای و نمره مراحل).', trend)}
+            ${box('<i data-lucide="chart-column"></i> خلاصه مسابقه', '', statsKpis())}
+            ${box('<i data-lucide="chart-line"></i> روند امتیاز تیم‌ها', 'مجموع امتیاز هر تیم در طول زمان (امتیازهای لحظه‌ای و نمره مراحل).', trend)}
             <div class="an-grid-2">
-                ${box('🏆 نتایج مراحل', '🏁 = مرحله بسته شده؛ مدال‌ها رتبه تیم در همان مرحله است.', stageTable())}
-                ${box('🏷️ پرتکرارترین برچسب‌ها', 'سبز = رفتار مثبت، قرمز = منفی. کارت شانس و تصمیم تیم‌ها حساب نشده‌اند.', tagBars())}
+                ${box('<i data-lucide="trophy"></i> نتایج مراحل', 'پرچم = مرحله بسته شده؛ مدال‌ها رتبه تیم در همان مرحله است.', stageTable())}
+                ${box('<i data-lucide="tags"></i> پرتکرارترین برچسب‌ها', 'سبز = رفتار مثبت، قرمز = منفی. کارت شانس و تصمیم تیم‌ها حساب نشده‌اند.', tagBars())}
             </div>
-            ${box('🧑‍⚖️ فعالیت داورها', 'تعداد و میانگین امتیازهایی که هر داور داده و نسبت برچسب‌های مثبت به منفی.', refereeTable())}
-            ${on('divisions') ? box('🗂️ گروه‌ها', '', divisionsTable()) : ''}`;
+            ${box('<i data-lucide="gavel"></i> فعالیت داورها', 'تعداد و میانگین امتیازهایی که هر داور داده و نسبت برچسب‌های مثبت به منفی.', refereeTable())}
+            ${on('divisions') ? box('<i data-lucide="folders"></i> گروه‌ها', '', divisionsTable()) : ''}`;
     }
 
     // ---- Tab 4: referees ------------------------------------------------------------------------------------
@@ -740,12 +740,12 @@
                     const e = map[k];
                     if (!e) return '<td><small>—</small></td>';
                     const crit = e.criteria && s.criteria ? s.criteria.filter(c => e.criteria[c.id] !== undefined).map(c => `${c.name}: ${e.criteria[c.id]}`).join(' | ') : '';
-                    return `<td title="${esc(crit)}">${esc(fmtStageVal(s, e.score))}${crit ? ' <small>📋</small>' : ''}</td>`;
+                    return `<td title="${esc(crit)}">${esc(fmtStageVal(s, e.score))}${crit ? ' <small><i data-lucide="clipboard-list"></i></small>' : ''}</td>`;
                 }).join('');
                 const ov = hasOverride ? `<td>${map[OVERRIDE] ? esc(fmtStageVal(s, map[OVERRIDE].score)) : '<small>—</small>'}</td>` : '';
                 if (!vals.length && !map[OVERRIDE]) return '';
                 return `<tr><td class="l"><span class="team-cell">${teamDot(t)}${esc(t.name)}</span></td>${cells}${ov}<td>${m === null ? '—' : N(r2(m))}</td>
-                    <td class="${big ? 'flag' : spread === 0 ? 'ok' : ''}">${spread === null ? '<small>یک داور</small>' : N(r2(spread)) + (big ? ' ⚠️' : '')}</td></tr>`;
+                    <td class="${big ? 'flag' : spread === 0 ? 'ok' : ''}">${spread === null ? '<small>یک داور</small>' : N(r2(spread)) + (big ? ' <i data-lucide="triangle-alert"></i>' : '')}</td></tr>`;
             }).join('');
             const head = `<th class="l">تیم</th>${keys.map(k => `<th>${esc(names.get(k))}</th>`).join('')}${hasOverride ? '<th>اصلاح دستی</th>' : ''}<th>میانگین</th><th>اختلاف (بیشینه − کمینه)</th>`;
             out.push(`<h3 class="team-group-title">${esc(s.name)} <span class="chip ${flagged ? 'neg' : 'pos'}">${flagged ? `${N(flagged)} اختلاف بزرگ` : 'هم‌نظر'}</span>${spreads.length ? ` <small class="an-count">میانگین اختلاف: ${N(r2(mean(spreads)))}</small>` : ''}</h3>
@@ -756,7 +756,7 @@
         const biasHtml = b.length ? `<h3 class="team-group-title">گرایش هر داور نسبت به میانگین هم‌داورها</h3><div class="bars">${b.map(x => {
             const lbl = x.relAvg <= -0.05 ? 'سخت‌گیر' : x.relAvg >= 0.05 ? 'دست‌ودل‌باز' : 'هم‌راستا';
             const w = Math.min(100, Math.abs(x.relAvg) * 250);
-            return `<div class="bar-row"><span class="bar-label">${esc(x.name)}</span><span class="bar-track"><span class="bar-fill ${x.relAvg < 0 ? 'neg' : 'pos'}" style="width:${Math.max(3, w)}%;display:block"></span></span><b class="val" title="${esc(lbl)}">${esc(sN(r2(x.avg)))}</b></div><div class="an-hint" style="margin:-4px 0 4px;font-size:12px;color:var(--an-muted)">${esc(lbl)}، ${esc(N(x.diffs.length))} نمره مشترک</div>`;
+            return `<div class="bar-row"><span class="bar-label">${esc(x.name)}</span><span class="bar-track"><span class="bar-fill ${x.relAvg < 0 ? 'neg' : 'pos'}" style="width:${Math.max(3, w)}%;display:block"></span></span><b class="val" title="${esc(lbl)}">${esc(sN(r2(x.avg)))}</b></div><div class="an-hint" style="margin:-4px 0 4px;font-size:13px;color:var(--an-muted)">${esc(lbl)}، ${esc(N(x.diffs.length))} نمره مشترک</div>`;
         }).join('')}</div>` : '';
         return out.join('') + biasHtml;
     }
@@ -822,9 +822,9 @@
 
     function renderJudges() {
         $('#pane-judges').innerHTML = `
-            ${box('🤝 هم‌نظری داورها در هر مرحله', 'وقتی چند داور به یک تیم نمره داده‌اند، اختلاف بیش از ۲۰٪ میانگین با ⚠️ مشخص می‌شود. نشانگر را روی 📋 ببرید تا نمره معیارها دیده شود.', agreementBlock())}
-            ${box('🎯 کارگاه هماهنگی (کالیبراسیون)', 'نمره هر داور به نمونه‌های تمرینی؛ فاصله از میانگین و از نمره مرجع. هرچه فاصله کمتر، داور هماهنگ‌تر.', calibrationBlock())}
-            ${box('🗺️ پوشش داوری', '', coverageBlock())}`;
+            ${box('<i data-lucide="handshake"></i> هم‌نظری داورها در هر مرحله', 'وقتی چند داور به یک تیم نمره داده‌اند، اختلاف بیش از ۲۰٪ میانگین با علامت هشدار مشخص می‌شود. نشانگر را روی آیکون فهرست ببرید تا نمره معیارها دیده شود.', agreementBlock())}
+            ${box('<i data-lucide="target"></i> کارگاه هماهنگی (کالیبراسیون)', 'نمره هر داور به نمونه‌های تمرینی؛ فاصله از میانگین و از نمره مرجع. هرچه فاصله کمتر، داور هماهنگ‌تر.', calibrationBlock())}
+            ${box('<i data-lucide="map"></i> پوشش داوری', '', coverageBlock())}`;
     }
 
     // ---- Tab 5: export ----------------------------------------------------------------------------------------
@@ -899,7 +899,7 @@
     }
 
     function renderExport() {
-        $('#pane-export').innerHTML = box('📦 خروجی گزارش', 'فایل اکسل برای بایگانی و تحلیل بیشتر؛ چاپ گزارش برای جلسه مرور یا تحویل به مشتری (در پنجره چاپ «ذخیره به PDF» را انتخاب کنید).',
+        $('#pane-export').innerHTML = box('<i data-lucide="package"></i> خروجی گزارش', 'فایل اکسل برای بایگانی و تحلیل بیشتر؛ چاپ گزارش برای جلسه مرور یا تحویل به مشتری (در پنجره چاپ «ذخیره به PDF» را انتخاب کنید).',
             `<div class="an-controls">
                 <button type="button" class="an-btn primary" id="xlsxBtn"><i data-lucide="file-spreadsheet"></i>دانلود اکسل آنالیز</button>
                 <button type="button" class="an-btn" id="printBtn"><i data-lucide="printer"></i>چاپ گزارش</button>
@@ -921,7 +921,7 @@
     let other = null;
     function renderCompare() {
         if (access === 'client') { $('#pane-compare').innerHTML = ''; return; }
-        $('#pane-compare').innerHTML = box('⚔️ مقایسه با یک دوره دیگر', 'شناسه مسابقه دیگری را که به آن دسترسی دارید وارد کنید. تیم‌ها و بازیکن‌ها با نام تطبیق داده می‌شوند تا اثر آموزش بین دو دوره دیده شود. نمره مهارت نسبت به بهترین تیم همان مسابقه است (۰ تا ۱۰۰).',
+        $('#pane-compare').innerHTML = box('<i data-lucide="git-compare"></i> مقایسه با یک دوره دیگر', 'شناسه مسابقه دیگری را که به آن دسترسی دارید وارد کنید. تیم‌ها و بازیکن‌ها با نام تطبیق داده می‌شوند تا اثر آموزش بین دو دوره دیده شود. نمره مهارت نسبت به بهترین تیم همان مسابقه است (۰ تا ۱۰۰).',
             `<div class="an-controls">
                 <input id="cmpId" type="text" placeholder="شناسه مسابقه دیگر" aria-label="شناسه مسابقه دیگر" dir="ltr" autocomplete="off" style="min-width:180px">
                 <select id="cmpOrder" aria-label="ترتیب دو مسابقه"><option value="before">آن مسابقه «قبل» و این «بعد» است</option><option value="after">این مسابقه «قبل» و آن «بعد» است</option></select>
@@ -988,7 +988,7 @@
                 <td>${fa.peerAvg === null ? '—' : N(r2(fa.peerAvg))} → ${fbB.peerAvg === null ? '—' : N(r2(fbB.peerAvg))} ${delta(fa.peerAvg === null ? null : r2(fa.peerAvg), fbB.peerAvg === null ? null : r2(fbB.peerAvg))}</td>
                 <td>${N(fa.mvpVotes)} → ${N(fbB.mvpVotes)} ${delta(fa.mvpVotes, fbB.mvpVotes)}</td></tr>`);
         }));
-        html += `<h3 class="team-group-title">🧑 بازیکن‌های هم‌نام</h3>` + (prow.length
+        html += `<h3 class="team-group-title"><i data-lucide="user"></i> بازیکن‌های هم‌نام</h3>` + (prow.length
             ? `<div class="an-scroll"><table class="an-t"><thead><tr><th class="l">بازیکن</th><th>امتیاز فردی</th><th>نظر هم‌تیمی‌ها (از ۵)</th><th>رأی MVP</th></tr></thead><tbody>${prow.join('')}</tbody></table></div>`
             : empty('بازیکن هم‌نامی پیدا نشد.'));
         $('#cmpOut').innerHTML = html;
@@ -1006,7 +1006,7 @@
             `<span class="an-pill acc">${esc(accessLabel)}</span>`,
             `<span class="an-pill">${N(D.teams.length)} تیم</span>`,
             `<span class="an-pill">${N(D.stages.length)} مرحله</span>`,
-            camp.locked ? '<span class="an-pill">🏁 مسابقه تمام شده</span>' : '<span class="an-pill">🟢 در جریان</span>'
+            camp.locked ? '<span class="an-pill"><i data-lucide="flag"></i> مسابقه تمام شده</span>' : '<span class="an-pill"><i data-lucide="radio"></i> در جریان</span>'
         ].join('');
     }
 
@@ -1018,7 +1018,7 @@
         document.querySelectorAll('.an-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
         if (!rendered.has(name)) {
             rendered.add(name);
-            try { RENDER[name](); } catch (e) { console.error(e); $('#pane-' + name).innerHTML = box('⚠️ خطا', '', empty('نمایش این بخش با خطا روبه‌رو شد: ' + e.message)); }
+            try { RENDER[name](); } catch (e) { console.error(e); $('#pane-' + name).innerHTML = box('<i data-lucide="triangle-alert"></i> خطا', '', empty('نمایش این بخش با خطا روبه‌رو شد: ' + e.message)); }
             refreshIcons();
         }
         try { localStorage.setItem('analysis_tab', name); } catch (e) { /* ignore */ }

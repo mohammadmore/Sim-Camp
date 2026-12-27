@@ -178,7 +178,7 @@ function requestedCampId(raw) {
 // Writes a new camp, refusing to overwrite an existing one with the same id (also across server instances).
 async function createCampUnique(id, camp) {
     try {
-        await repo.create(id, camp);
+        await repo.create(id, { ...camp, createdAt: Date.now() });
     } catch (e) {
         if (e instanceof ExistsError) throw new HttpError(409, `لینک «${id}» قبلاً برای مسابقه دیگری استفاده شده است. لینک دیگری انتخاب کنید.`);
         if (e instanceof TooLargeError) throw tooLarge();
@@ -280,7 +280,7 @@ function frozenTeams(camp) {
 function publicState(camp, view = 'public') {
     const member = view === 'member';
     const {
-        password, users, auditLog, deletedAt, clientKey, ownerId, notify, assignments, chanceCards, judgeMessage,
+        password, users, auditLog, deletedAt, createdAt, clientKey, ownerId, notify, assignments, chanceCards, judgeMessage,
         appeals, moments, decisions, rounds, registration, calibration, scoreCap, frozen, draw, lockedBy, ...rest
     } = camp;
     const display = effectiveDisplay(camp.display);
@@ -976,7 +976,7 @@ app.get('/superadmin/me', route(async (req, res) => {
     res.json({ success: true, role: admin.super ? 'superadmin' : 'organizer', name: admin.name || '' });
 }));
 
-const CAMP_LIST_FIELDS = ['orgName', 'title', 'locked', 'campType', 'archived', 'deletedAt', 'ownerId'];
+const CAMP_LIST_FIELDS = ['orgName', 'title', 'locked', 'campType', 'archived', 'deletedAt', 'ownerId', 'teams', 'stages', 'createdAt'];
 const visibleTo = admin => c => admin.super || c.ownerId === admin.orgId;
 
 app.get('/superadmin/camps', route(async (req, res) => {
@@ -988,7 +988,8 @@ app.get('/superadmin/camps', route(async (req, res) => {
     const orgNames = admin.super ? new Map((await getOrganizers()).map(o => [o.id, o.name || o.username])) : new Map();
     const camps = mine.filter(c => !c.deletedAt).map(c => ({
         id: c.id, orgName: c.orgName, title: c.title, locked: isLocked(c), campType: c.campType, archived: !!c.archived,
-        owner: c.ownerId ? orgNames.get(c.ownerId) || '' : ''
+        owner: c.ownerId ? orgNames.get(c.ownerId) || '' : '',
+        teamCount: (c.teams || []).length, stageCount: (c.stages || []).length, createdAt: c.createdAt || null
     }));
     res.json({ success: true, camps, trashCount: mine.length - camps.length });
 }));

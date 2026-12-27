@@ -4,13 +4,13 @@ ConnectionStatus.mount({ staleAfter: 40000 });
 
 if (!campId || !/^[A-Za-z0-9_-]{1,64}$/.test(campId)) {
     ConnectionStatus.show(false);
-    showBoardMessage('🔗', 'لینک تابلو نامعتبر است.<br><small>لینک صحیح را از اپراتور مسابقه دریافت کنید.</small>');
+    showBoardMessage('<i data-lucide="link-2-off"></i>', 'لینک تابلو نامعتبر است.<br><small>لینک صحیح را از اپراتور مسابقه دریافت کنید.</small>');
 } else {
     fetch('/api?action=info&id=' + campId).then(r => r.json()).then(d => {
         if (!d.success) {
             stopLive();
             ConnectionStatus.show(false);
-            showBoardMessage('🔍', 'مسابقه‌ای با این لینک پیدا نشد.<br><small>ممکن است حذف شده باشد یا لینک اشتباه باشد.</small>');
+            showBoardMessage('<i data-lucide="search-x"></i>', 'مسابقه‌ای با این لینک پیدا نشد.<br><small>ممکن است حذف شده باشد یا لینک اشتباه باشد.</small>');
         }
     }).catch(() => {});
 

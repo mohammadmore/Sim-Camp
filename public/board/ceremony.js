@@ -47,24 +47,29 @@ function handleAnnouncement(data) {
 function renderPodium(data) {
     const lang = data.numLang || 'fa';
     const teams = [...(data.teams || [])].sort((a, b) => b.score - a.score);
-    const groups = [];
-    teams.forEach((t, i) => {
-        const rank = (i > 0 && t.score === teams[i - 1].score) ? groups[groups.length - 1].rank : i + 1;
-        if (rank > 3) return;
-        if (groups.length && groups[groups.length - 1].rank === rank) groups[groups.length - 1].teams.push(t);
-        else groups.push({ rank, teams: [t] });
-    });
-    const order = [groups[1], groups[0], groups[2]].filter(Boolean); // 2nd, 1st, 3rd
+    // Places 1 to 3. Tied teams each get their own step of the same height; a very large tie shares one step.
+    const ranks = Feat.rankMap(teams);
+    const places = teams.filter(t => ranks[t.id] <= 3);
+    const many = places.length > 5;
+    const steps = many
+        ? [1, 2, 3].map(rank => ({ rank, teams: places.filter(t => ranks[t.id] === rank) })).filter(g => g.teams.length)
+        : places.map(t => ({ rank: ranks[t.id], teams: [t] }));
+    // First place in the middle, the rest alternate to its sides.
+    const order = [];
+    steps.forEach((g, i) => { if (i % 2) order.unshift(g); else order.push(g); });
+    const SHOWN = many ? 4 : 5;
     const html = order.map(g => `
                 <div class="podium-step podium-rank-${g.rank}">
                     <div class="podium-medal">${document.getElementById('medal-' + g.rank).innerHTML}</div>
-                    ${g.teams.map(t => `<div class="podium-team" style="border-color: ${safeColor(t.color, '#fff')}">${esc(t.name)}</div>`).join('')}
+                    ${g.teams.slice(0, SHOWN).map(t => `<div class="podium-team" style="border-color: ${safeColor(t.color, '#fff')}">${esc(t.name)}</div>`).join('')}
+                    ${g.teams.length > SHOWN ? `<div class="podium-more" dir="ltr">+${formatNumber(g.teams.length - SHOWN, lang)}</div>` : ''}
                     <div class="podium-score">${formatNumber(g.teams[0].score, lang)} ${esc(L('امتیاز'))}</div>
                     <div class="podium-block">${formatNumber(g.rank, lang)}</div>
                 </div>`).join('');
     document.getElementById('announceTitleText').textContent = L('نتایج نهایی');
-    const steps = document.getElementById('announceSteps');
-    if (steps.dataset.html !== html) { steps.innerHTML = html; steps.dataset.html = html; }
+    const box = document.getElementById('announceSteps');
+    box.classList.toggle('podium-many', many);
+    if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
 }
 
 // Award ceremony: from the last place up to the champion, one step per click of the operator.
@@ -80,7 +85,7 @@ function handleCeremony(data) {
     const ranks = Feat.rankMap(sorted);
     const total = sorted.length;
     const shown = sorted.slice(Math.max(0, total - c.revealed));
-    ov.querySelector('.ceremony-title').textContent = '🏆 ' + L('مراسم اهدای جوایز');
+    ov.querySelector('.ceremony-title').innerHTML = '<i data-lucide="trophy"></i> ' + esc(L('مراسم اهدای جوایز'));
     const cur = shown[0];
     const medal = r => (r <= 3 ? document.getElementById('medal-' + r).innerHTML : `<span class="cer-rank">${formatNumber(r, lang)}</span>`);
     document.getElementById('ceremonyCurrent').innerHTML = cur
@@ -111,7 +116,7 @@ function handleChance(data) {
     const lang = data.numLang || 'fa';
     const ov = document.getElementById('chanceOverlay');
     const names = (data.teams || []).filter(t => (ch.teamIds || []).includes(t.id)).map(t => t.name);
-    ov.querySelector('.chance-kicker').textContent = '🎴 ' + L('کارت شانس');
+    ov.querySelector('.chance-kicker').innerHTML = '<i data-lucide="gift"></i> ' + esc(L('کارت شانس'));
     ov.querySelector('.chance-title').textContent = ch.title;
     ov.querySelector('.chance-text').textContent = ch.text || '';
     const eff = [];

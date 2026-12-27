@@ -79,6 +79,8 @@ function login(opts) {
                     Help.once('referee', 'راهنمای داوری', REFEREE_HELP);
                 } else {
                     document.getElementById('operatorSection').style.display = 'block';
+                    document.body.classList.add('op-on');
+                    dockCornerControls();
                     renderDashboard();
                     Help.once('operator', 'راهنمای پنل اپراتور', OPERATOR_HELP);
                 }
@@ -107,32 +109,33 @@ function logout() {
 }
 
 function updateHeaderUI() {
-    document.getElementById('orgTitle').innerText = (currentTitle || 'اپراتور') + ' - ' + (currentOrgName || '');
+    document.getElementById('orgTitle').innerText = currentTitle || 'اپراتور';
+    document.getElementById('opOrgName').innerText = currentOrgName || '';
+    const logo = document.getElementById('opLogo');
+    const logoHtml = currentLogo ? `<img src="${esc(safeUrl(currentLogo))}" alt="">` : esc(monogram(currentOrgName || currentTitle));
+    if (logo.dataset.html !== logoHtml) { logo.innerHTML = logoHtml; logo.dataset.html = logoHtml; }
+    logo.classList.toggle('has-img', !!currentLogo);
+    document.querySelectorAll('.nav-analysis').forEach(a => { a.href = `analysis.html?id=${encodeURIComponent(campId)}#t=${encodeURIComponent(Auth.get())}`; });
     
     const userContainer = document.getElementById('userInfoContainer');
     if (currentUser && userContainer) {
-        let roleIcon = 'user';
         let roleLabel = 'اپراتور';
-        if (currentUser.role === 'head_referee') { roleIcon = 'award'; roleLabel = 'سرداور'; }
-        else if (currentUser.role === 'referee') { roleIcon = 'check-circle'; roleLabel = 'داور'; }
+        if (currentUser.role === 'head_referee') { roleLabel = 'سرداور'; }
+        else if (currentUser.role === 'referee') { roleLabel = 'داور'; }
         
         const name = (currentUser.firstName ? `${currentUser.firstName} ${currentUser.lastName || ''}`.trim() : currentUser.username) || 'کاربر';
         const photoHtml = getUserAvatarHtml(currentUser, 38);
 
-        userContainer.innerHTML = `
-                    <div style="display: flex; align-items: center; gap: 10px; background: var(--input-bg); padding: 5px 15px; border-radius: 30px; border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);">
-                        ${photoHtml}
-                        <span style="font-weight: bold; font-size: 16px; color: var(--text-color);">${esc(name)}</span>
-                        <span style="font-size: 12px; opacity: 0.85; display: flex; align-items: center; gap: 4px; background: var(--glass-bg); padding: 3px 8px; border-radius: 12px; border: 1px solid var(--glass-border);"><i data-lucide="${roleIcon}" style="width:14px; height:14px;"></i> ${roleLabel}</span>
-                    </div>
-                `;
+        userContainer.innerHTML = `${getUserAvatarHtml(currentUser, 36)}
+            <span class="op-user"><b>${esc(name)}</b><small>${roleLabel}</small></span>`;
     }
     
     if (typeof refreshIcons === 'function') refreshIcons();
     
     const fieldBtn = document.getElementById('btnFieldJudging');
     if (currentUser && (currentUser.role === 'referee' || currentUser.role === 'head_referee')) {
-        if(fieldBtn) fieldBtn.style.display = 'flex';
+        if(fieldBtn) fieldBtn.style.display = '';
+        document.querySelectorAll('.nav-judging').forEach(b => { b.hidden = false; });
     } else {
         if(fieldBtn) fieldBtn.style.display = 'none';
     }
@@ -145,6 +148,19 @@ function updateHeaderUI() {
     }
 }
 
+// The theme button and the language menu move from the page corner into the top bar.
+function dockCornerControls() {
+    const end = document.getElementById('opEnd');
+    const before = document.getElementById('userInfoContainer');
+    document.querySelectorAll('body > .theme-toggle, body > .lang-picker, body > .conn-status').forEach(el => {
+        el.classList.remove('lang-fixed');
+        end.insertBefore(el, before);
+    });
+    // Phones have no room for the language menu in the bar: it is under «بیشتر».
+    const more = document.querySelector('.op-phone');
+    if (!more.querySelector('.lang-picker')) more.appendChild(I18N.picker('lang-picker'));
+}
+
 function renderDashboard() {
     renderStagesButtons();
     renderPreviewBoard();
@@ -155,13 +171,11 @@ function getUserAvatarHtml(user, size = 38) {
     const photo = user.profilePic || user.photo || user.avatar || user.image;
     const name = (user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : user.username) || 'کاربر';
     const role = user.role || 'operator';
-    const gradient = role === 'head_referee' 
-        ? 'linear-gradient(135deg, #f59e0b, #d97706)' 
-        : (role === 'referee' ? 'linear-gradient(135deg, #3b82f6, #8b5cf6)' : 'linear-gradient(135deg, #10b981, #059669)');
+    const gradient = 'var(--primary)';
     
     if (photo) {
         return `
-                    <div class="user-avatar-badge" onclick="openProfilePicModal()" title="عکس پروفایل ${esc(name)} (کلیک برای ویرایش)" style="position: relative; width: ${size}px; height: ${size}px; border-radius: 50%; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.18);">
+                    <div class="user-avatar-badge" onclick="openProfilePicModal()" title="عکس پروفایل ${esc(name)} (کلیک برای ویرایش)" style="position: relative; width: ${size}px; height: ${size}px; border-radius: 50%; cursor: pointer; flex-shrink: 0;">
                         <img src="${esc(safeUrl(photo))}" alt="${esc(name)}" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid var(--glass-border); display: block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div style="display: none; width: 100%; height: 100%; border-radius: 50%; background: ${gradient}; border: 2px solid var(--glass-border); align-items: center; justify-content: center; color: #fff;">
                             <i data-lucide="user" style="width: ${Math.round(size * 0.52)}px; height: ${Math.round(size * 0.52)}px;"></i>
@@ -170,7 +184,7 @@ function getUserAvatarHtml(user, size = 38) {
                 `;
     } else {
         return `
-                    <div class="user-avatar-badge" onclick="openProfilePicModal()" title="عکس پروفایل ${esc(name)} (کلیک برای ثبت عکس)" style="width: ${size}px; height: ${size}px; border-radius: 50%; background: ${gradient}; border: 2px solid var(--glass-border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.18); color: #fff; cursor: pointer;">
+                    <div class="user-avatar-badge" onclick="openProfilePicModal()" title="عکس پروفایل ${esc(name)} (کلیک برای ثبت عکس)" style="width: ${size}px; height: ${size}px; border-radius: 50%; background: ${gradient}; border: 2px solid var(--glass-border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #fff; cursor: pointer;">
                         <i data-lucide="user" style="width: ${Math.round(size * 0.52)}px; height: ${Math.round(size * 0.52)}px;"></i>
                     </div>
                 `;

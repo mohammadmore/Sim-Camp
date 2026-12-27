@@ -47,11 +47,11 @@ function renderJudgesBreakdownTable() {
                         <i data-lucide="${stageCriteria.icon}" style="width: 14px; height: 14px;"></i>
                         <span>${stageCriteria.badgeText}</span>
                     </span>
-                    <span style="font-size: 12px; opacity: 0.9; font-weight: 600;">${stageCriteria.descText}</span>
+                    <span style="font-size: 13px; opacity: 0.9; font-weight: 600;">${stageCriteria.descText}</span>
                 `;
         } else {
             infoEl.innerHTML = `
-                    <span style="font-size: 13px; font-weight: 700; color: var(--text-color);"><i data-lucide="layers" style="width: 14px; height: 14px; vertical-align: middle;"></i> کارنامه تجمیعی تمام مراحل مسابقه</span>
+                    <span style="font-size: 14px; font-weight: 700; color: var(--text-color);"><i data-lucide="layers" style="width: 14px; height: 14px; vertical-align: middle;"></i> کارنامه تجمیعی تمام مراحل مسابقه</span>
                 `;
         }
     }
@@ -65,10 +65,10 @@ function renderJudgesBreakdownTable() {
         `;
     (currentStages || []).forEach(stage => {
         const stCrit = getStageCriteria(stage);
-        const iconSymbol = stCrit.unit === 'time' ? (stCrit.timeOrder === 'asc' ? '⚡' : '⏳') : '🎯';
+        const iconSymbol = stCrit.unit === 'time' ? (stCrit.timeOrder === 'asc' ? '<i data-lucide="zap"></i>' : '<i data-lucide="hourglass"></i>') : '<i data-lucide="target"></i>';
         filterHtml += `
                 <button type="button" class="fj-stage-pill ${currentBreakdownStageFilter === stage.id ? 'active' : ''}" onclick="setBreakdownStageFilter('${stage.id}')" title="${stCrit.descText}">
-                    <span style="font-size: 12px;">${iconSymbol}</span>
+                    <span style="font-size: 13px;">${iconSymbol}</span>
                     <span>${esc(stage.name)}</span>
                 </button>
             `;
@@ -137,8 +137,8 @@ function renderJudgesBreakdownTable() {
                     <th>
                         <div class="breakdown-judge-header">
                             ${photoImg}
-                            <span style="font-weight: bold; font-size: 13px;">${esc(j.name)}</span>
-                            <span style="font-size: 12px; opacity: 0.75; background: rgba(255,255,255,0.1); padding: 1px 6px; border-radius: 6px;">${roleBadge}</span>
+                            <span style="font-weight: bold; font-size: 14px;">${esc(j.name)}</span>
+                            <span style="font-size: 13px; opacity: 0.75; background: rgba(255,255,255,0.1); padding: 1px 6px; border-radius: 8px;">${roleBadge}</span>
                         </div>
                     </th>
                 `;

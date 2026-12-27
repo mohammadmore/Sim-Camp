@@ -1,3 +1,6 @@
+// First letter of a name, shown where there is no logo.
+function monogram(name) { return [...String(name || '').trim()][0] || ''; }
+
 // Shared helpers for all pages: HTML escaping, session token handling and image compression.
 (function () {
     // Escape text before putting it into innerHTML / HTML attributes.

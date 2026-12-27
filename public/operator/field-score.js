@@ -315,7 +315,7 @@ function renderFjTags(sign) {
     }
 
     if (tagsList.length === 0) {
-        grid.innerHTML = '<span style="font-size: 12px; opacity: 0.6; padding: 5px;">برچسبی برای این حالت تعریف نشده است</span>';
+        grid.innerHTML = '<span style="font-size: 13px; opacity: 0.6; padding: 5px;">برچسبی برای این حالت تعریف نشده است</span>';
         return;
     }
 
@@ -324,7 +324,7 @@ function renderFjTags(sign) {
         const isPos = sign === '+';
         const isActive = fjSelectedTag === tag;
         pill.className = `fj-tag-pill ${isPos ? 'positive' : 'negative'} ${isActive ? 'active' : ''}`;
-        pill.innerHTML = `<span>${esc(tag)}</span>${isActive ? '<span style="font-size: 12px;">✓</span>' : ''}`;
+        pill.innerHTML = `<span>${esc(tag)}</span>${isActive ? '<span style="font-size: 13px;">✓</span>' : ''}`;
         pill.onclick = () => toggleFjTag(tag);
         grid.appendChild(pill);
     });
@@ -363,7 +363,7 @@ function updateFjPreview() {
                 submitBtn.style.boxShadow = '0 8px 24px rgba(0, 230, 118, 0.35)';
                 submitBtn.style.border = '1px solid rgba(255,255,255,0.3)';
             } else {
-                submitBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+                submitBtn.style.background = '#047857';
                 submitBtn.style.color = '#ffffff';
                 submitBtn.style.boxShadow = '0 8px 24px rgba(5, 150, 105, 0.35)';
                 submitBtn.style.border = '1px solid rgba(255,255,255,0.4)';
@@ -383,7 +383,7 @@ function updateFjPreview() {
                 submitBtn.style.boxShadow = '0 8px 24px rgba(255, 23, 68, 0.35)';
                 submitBtn.style.border = '1px solid rgba(255,255,255,0.3)';
             } else {
-                submitBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+                submitBtn.style.background = '#b91c1c';
                 submitBtn.style.color = '#ffffff';
                 submitBtn.style.boxShadow = '0 8px 24px rgba(220, 38, 38, 0.35)';
                 submitBtn.style.border = '1px solid rgba(255,255,255,0.4)';
@@ -437,7 +437,7 @@ function submitFjScore() {
             const btn = document.getElementById('fjSubmitBtn');
             const oldHtml = btn.innerHTML;
             const oldBg = btn.style.background;
-            btn.innerHTML = res.queued ? '⏳ در صف ارسال' : '✔ ثبت شد';
+            btn.innerHTML = res.queued ? '<i data-lucide="hourglass"></i> در صف ارسال' : '✔ ثبت شد';
             btn.style.background = '#3b82f6';
             setTimeout(() => {
                 btn.innerHTML = oldHtml;

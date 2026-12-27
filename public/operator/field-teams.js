@@ -15,7 +15,7 @@ function updateFjRefereeHeader() {
                     ${photoHtml}
                     <div style="display: flex; flex-direction: column; text-align: right; line-height: 1.25;">
                         <span style="font-weight: bold; font-size: 14px; color: var(--text-color);">${esc(name)}</span>
-                        <span style="font-size: 12px; opacity: 0.75; color: var(--text-color);">${roleLabel}</span>
+                        <span style="font-size: 13px; opacity: 0.75; color: var(--text-color);">${roleLabel}</span>
                     </div>
                 </div>
             `;
@@ -25,47 +25,13 @@ function updateFjRefereeHeader() {
     }
 }
 
+// Flat team colour, dark enough for white text, so every tile reads the same way.
 function applyGlassOrbStyle(card, color) {
-    const { r, g, b } = parseColorToRgb(color);
-    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-    const isLight = brightness >= 128;
-    const textColor = isLight ? '#000000' : '#ffffff';
-
-    card.classList.remove('is-light-bg', 'is-dark-bg');
-    if (isLight) {
-        card.classList.add('is-light-bg');
-        card.style.background = `linear-gradient(145deg, rgba(${r}, ${g}, ${b}, 0.96) 0%, rgba(${Math.max(0, r - 35)}, ${Math.max(0, g - 35)}, ${Math.max(0, b - 35)}, 0.98) 100%)`;
-        card.style.boxShadow = `
-                0 8px 18px -4px rgba(0, 0, 0, 0.28),
-                0 0 10px rgba(0, 0, 0, 0.12),
-                inset 0 1px 1px rgba(255, 255, 255, 0.8)
-            `;
-        card.style.borderColor = `rgba(0, 0, 0, 0.22)`;
-        card.style.setProperty('--fj-top-bar-bg', 'rgba(0, 0, 0, 0.22)');
-    } else {
-        card.classList.add('is-dark-bg');
-        card.style.background = `linear-gradient(145deg, rgba(${r}, ${g}, ${b}, 0.92) 0%, rgba(${Math.round(r * 0.8)}, ${Math.round(g * 0.8)}, ${Math.round(b * 0.8)}, 0.98) 100%)`;
-        card.style.boxShadow = `
-                0 8px 18px -4px rgba(0, 0, 0, 0.4),
-                0 0 12px -2px rgba(${r}, ${g}, ${b}, 0.45),
-                inset 0 1px 1px rgba(255, 255, 255, 0.4)
-            `;
-        card.style.borderColor = `rgba(255, 255, 255, 0.4)`;
-        card.style.setProperty('--fj-top-bar-bg', 'rgba(255, 255, 255, 0.85)');
-    }
-    card.style.color = textColor;
-    card.style.setProperty('--fj-card-color', textColor);
-    card.style.setProperty('--fj-card-shadow', isLight ? 'none' : '0 1.5px 4px rgba(0, 0, 0, 0.75)');
+    card.style.background = rowTint(color);
 }
 
 function applyMiniGlassOrbStyle(orb, color) {
-    const { r, g, b } = parseColorToRgb(color);
-    const isLight = getPerceivedBrightness(color) >= 128;
-    orb.style.background = `linear-gradient(145deg, rgba(${r}, ${g}, ${b}, 0.95) 0%, rgba(${Math.round(r * 0.75)}, ${Math.round(g * 0.75)}, ${Math.round(b * 0.75)}, 0.98) 100%)`;
-    orb.style.boxShadow = isLight
-        ? `0 4px 10px rgba(0, 0, 0, 0.25), 0 0 6px rgba(0, 0, 0, 0.15), inset 0 1px 2px rgba(255, 255, 255, 0.8)`
-        : `0 4px 10px rgba(0, 0, 0, 0.35), 0 0 8px rgba(${r}, ${g}, ${b}, 0.4), inset 0 1px 2px rgba(255, 255, 255, 0.5)`;
-    orb.style.border = isLight ? '1.5px solid rgba(0, 0, 0, 0.3)' : '1.5px solid rgba(255, 255, 255, 0.7)';
+    orb.style.background = rowTint(color);
 }
 
 function updateFjSelectedTeamBanner(team) {
@@ -75,11 +41,8 @@ function updateFjSelectedTeamBanner(team) {
 
     if (bannerOrb) {
         applyMiniGlassOrbStyle(bannerOrb, team.color);
-        const formatted = formatNumber(team.score || 0, typeof currentNumLang !== 'undefined' ? currentNumLang : 'fa');
-        const brightness = getPerceivedBrightness(team.color || '#3b82f6');
-        const textColor = brightness >= 155 ? '#0f172a' : '#ffffff';
-        const shadow = brightness >= 155 ? '0 1px 2px rgba(255,255,255,0.9)' : '0 2px 4px rgba(0,0,0,0.9)';
-        bannerOrb.innerHTML = `<span class="fj-orb-score-text" style="color: ${textColor}; text-shadow: ${shadow};">${formatted}</span>`;
+        const formatted = faN(team.score || 0);
+        bannerOrb.innerHTML = `<span class="fj-orb-score-text">${formatted}</span>`;
     }
 
     if (bannerScore) {
@@ -122,11 +85,11 @@ function calculateOptimalFjGrid(count, containerWidth, containerHeight) {
         } else if (count <= 10) {
             cols = isPortrait ? 3 : 5;
             maxSize = 98;
-            fontSize = "clamp(13px, 2.5vw, 17px)";
+            fontSize = "clamp(15px, 2.5vw, 17px)";
         } else {
             cols = isPortrait ? 3 : 4;
             maxSize = 88;
-            fontSize = "clamp(12px, 2.2vw, 16px)";
+            fontSize = "clamp(14px, 2.2vw, 16px)";
         }
         return {
             cols,
@@ -209,10 +172,7 @@ function renderFjOrbs() {
         circle.dataset.id = team.id;
         applyGlassOrbStyle(circle, team.color);
 
-        const isLight = getPerceivedBrightness(team.color) >= 128;
-        const textColor = isLight ? "#000000" : "#ffffff";
-
-        circle.innerHTML = `<span class="fj-orb-text" style="color: ${textColor} !important; text-shadow: ${isLight ? "none" : "0 1.5px 4px rgba(0, 0, 0, 0.75)"} !important;">${esc(team.name)}</span>`;
+        circle.innerHTML = `<span class="fj-orb-text">${esc(team.name)}</span>`;
         circle.onclick = () => selectFjTeam(circle, team);
         container.appendChild(circle);
     });

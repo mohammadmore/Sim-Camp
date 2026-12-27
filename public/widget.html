@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="vendor/vazirmatn/Vazirmatn-font-face.css">
     <script src="i18n.js" data-scope="public"></script>
     <script src="common.js"></script>
+    <script src="icons.js"></script>
     <script src="features.js"></script>
     <style>
         /* Embeddable standings (iframe): ?id=CAMP&n=5&theme=dark */
@@ -49,7 +50,7 @@
                 const ranks = Feat.rankMap(s.teams);
                 const N = v => fmtNum(v, s.numLang);
                 shown = true;
-                root.innerHTML = `<h1>${esc(s.title || '')}${s.frozen ? ' <small>🙈</small>' : ''}<small>● زنده</small></h1>` +
+                root.innerHTML = `<h1>${esc(s.title || '')}${s.frozen ? ' <small><i data-lucide="eye-off"></i></small>' : ''}<small>● زنده</small></h1>` +
                     teams.slice(0, max).map(t => `<div class="row" style="--team:${safeColor(t.color, '#3b82f6')}">${showRanks ? `<span class="r">${N(ranks[t.id])}</span>` : ''}<span class="n">${esc(t.name)}</span><span class="s">${N(t.score)}</span></div>`).join('') +
                     `<a class="more" href="${esc(appUrl('board.html?id=' + encodeURIComponent(campId)))}" target="_blank" rel="noopener">جدول کامل</a>`;
             }).catch(err => { note(/[آ-ی]/.test(err.message) ? err.message : 'خطا در برقراری ارتباط با سرور'); throw err; });

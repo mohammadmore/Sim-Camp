@@ -71,8 +71,8 @@ function renderCampsGrid() {
 
     if (campsToShow.length === 0) {
         grid.innerHTML = allFetchedCamps.length === 0
-            ? '<div class="empty-state"><span class="empty-icon">🏕️</span>هنوز مسابقه‌ای ساخته نشده است.<br><small>با «مسابقه جدید» یا «ورود اکسل» شروع کنید.</small></div>'
-            : '<div class="empty-state"><span class="empty-icon">🔍</span>مسابقه‌ای با این جستجو یا فیلتر پیدا نشد.</div>';
+            ? '<div class="empty-state"><span class="empty-icon"><i data-lucide="tent"></i></span>هنوز مسابقه‌ای ساخته نشده است.<br><small>با «مسابقه جدید» یا «ورود اکسل» شروع کنید.</small></div>'
+            : '<div class="empty-state"><span class="empty-icon"><i data-lucide="search-x"></i></span>مسابقه‌ای با این جستجو یا فیلتر پیدا نشد.</div>';
         return;
     }
 
@@ -83,43 +83,80 @@ function renderCampsGrid() {
         if (camp.archived) card.style.opacity = '0.75';
         
         const isLocked = !!camp.locked;
-        const statusBadge = isLocked 
-            ? '<span class="camp-badge badge-locked"><i data-lucide="lock"></i> قفل شده</span>'
-            : '<span class="camp-badge badge-active"><i data-lucide="check-circle"></i> فعال</span>';
-        const archiveBtn = camp.archived
-            ? `<button type="button" onclick="toggleArchive('${camp.id}', false, this)" title="خروج از آرشیو"><i data-lucide="arrow-up-circle"></i> خروج از آرشیو</button>`
-            : `<button type="button" onclick="toggleArchive('${camp.id}', true, this)" title="آرشیو این رویداد"><i data-lucide="archive"></i> آرشیو</button>`;
-        
-        // Main actions (2-column grid), then the rarely used ones in a smaller row.
+        const statusBadge = camp.archived
+            ? '<span class="camp-badge badge-archived"><i data-lucide="archive"></i> آرشیو</span>'
+            : isLocked
+                ? '<span class="camp-badge badge-locked"><i data-lucide="lock"></i> قفل شده</span>'
+                : '<span class="camp-badge badge-active"><i data-lucide="circle-check"></i> فعال</span>';
+        const item = (icon, label, call, title, cls) => `<button type="button" role="menuitem" onclick="${call}"${cls ? ` class="${cls}"` : ''} title="${title}"><i data-lucide="${icon}"></i> ${label}</button>`;
+        const stat = (icon, text) => `<span><i data-lucide="${icon}"></i> ${text}</span>`;
+
+        // What the camp is, the two things done most often, and everything else in the «⋯» menu.
         card.innerHTML = `
                     <div class="camp-card-head">
-                        <div style="min-width: 0;">
+                        <div class="camp-card-title">
                             <h3>${esc(camp.title || 'بدون عنوان')}</h3>
                             <div class="camp-card-org"><i data-lucide="building-2"></i> ${esc(camp.orgName || '-')}</div>
                             ${SAF.ownerLabel(camp)}
                         </div>
+                        <div class="menu-wrap">
+                            <button type="button" class="camp-menu-btn" onclick="toggleCampMenu(this)" aria-haspopup="menu" aria-expanded="false" aria-label="کارهای بیشتر" title="کارهای بیشتر"><i data-lucide="ellipsis"></i></button>
+                            <div class="menu-pop" role="menu">
+                                ${item(isLocked ? 'lock-open' : 'lock', isLocked ? 'باز کردن قفل' : 'قفل کردن', `toggleLock('${camp.id}', ${!isLocked})`, isLocked ? 'باز کردن قفل و امکان ثبت امتیاز' : 'قفل کردن ثبت امتیاز')}
+                                ${item('copy', 'تکثیر', `duplicateCamp('${camp.id}')`, 'ساخت دوره جدید با همین تیم‌ها، مراحل و کاربران')}
+                                ${SAF.cardExtras(camp)}
+                                ${item('download', 'خروجی', `exportCamp('${camp.id}')`, 'دانلود فایل پشتیبان همین مسابقه (با امتیازها و تصاویر)')}
+                                ${camp.archived ? item('archive-restore', 'خروج از آرشیو', `toggleArchive('${camp.id}', false, this)`, 'خروج از آرشیو') : item('archive', 'آرشیو', `toggleArchive('${camp.id}', true, this)`, 'آرشیو این رویداد')}
+                                ${item('trash-2', 'حذف', `deleteCamp('${camp.id}')`, 'انتقال به سطل زباله', 'menu-danger camp-delete-btn')}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="camp-stats">
                         ${statusBadge}
+                        ${stat('users', `${fmtNum(camp.teamCount || 0)} تیم`)}
+                        ${stat('layers', `${fmtNum(camp.stageCount || 0)} مرحله`)}
+                        ${camp.createdAt ? stat('calendar', esc(new Date(camp.createdAt).toLocaleDateString(I18N.locale, { year: 'numeric', month: 'short', day: 'numeric' }))) : ''}
                     </div>
                     <div class="camp-actions">
-                        <button type="button" onclick="openSetupMode('${camp.id}')" title="ویرایش تنظیمات"><i data-lucide="edit-2"></i> ویرایش</button>
-                        <button type="button" onclick="openCampLinks('${camp.id}')" title="لینک‌ها و QR"><i data-lucide="qr-code"></i> لینک‌ها و QR</button>
-                        <a href="operator.html?id=${camp.id}" target="_blank" class="camp-link"><i data-lucide="external-link"></i> پنل اپراتور</a>
-                        <a href="board.html?id=${camp.id}" target="_blank" class="camp-link"><i data-lucide="monitor"></i> تابلوی زنده</a>
-                        ${SAF.cardAnalysis(camp)}
-                        <button type="button" onclick="toggleLock('${camp.id}', ${!isLocked})" title="${isLocked ? 'باز کردن قفل و امکان ثبت امتیاز' : 'قفل کردن ثبت امتیاز'}">${isLocked ? '<i data-lucide="unlock"></i> باز کردن' : '<i data-lucide="lock"></i> قفل'}</button>
+                        <a href="operator.html?id=${camp.id}" target="_blank" class="camp-main"><i data-lucide="external-link"></i> پنل اپراتور</a>
+                        <a href="board.html?id=${camp.id}" target="_blank"><i data-lucide="monitor"></i> تابلوی زنده</a>
                     </div>
-                    <div class="camp-more">
-                        <button type="button" onclick="duplicateCamp('${camp.id}')" title="ساخت دوره جدید با همین تیم‌ها، مراحل و کاربران"><i data-lucide="copy"></i> تکثیر</button>
-                        ${SAF.cardExtras(camp)}
-                        <button type="button" onclick="exportCamp('${camp.id}')" title="دانلود فایل پشتیبان همین مسابقه (با امتیازها و تصاویر)"><i data-lucide="download"></i> خروجی</button>
-                        ${archiveBtn}
-                        <button type="button" onclick="deleteCamp('${camp.id}')" class="camp-delete-btn btn-danger" title="انتقال به سطل زباله"><i data-lucide="trash-2"></i> حذف</button>
+                    <div class="camp-links">
+                        <button type="button" onclick="openSetupMode('${camp.id}')" title="ویرایش تنظیمات"><i data-lucide="pencil"></i> ویرایش</button>
+                        <button type="button" onclick="openCampLinks('${camp.id}')" title="لینک‌ها و QR"><i data-lucide="qr-code"></i> لینک‌ها و QR</button>
+                        ${SAF.cardAnalysis(camp)}
                     </div>
                 `;
         grid.appendChild(card);
     });
     if(typeof refreshIcons === 'function') refreshIcons();
 }
+
+// The «⋯» menu of a card: one open at a time; a click elsewhere or Escape closes it.
+function closeCampMenus(except) {
+    document.querySelectorAll('.menu-wrap.open').forEach(w => {
+        if (w === except) return;
+        w.classList.remove('open');
+        w.querySelector('.camp-menu-btn').setAttribute('aria-expanded', 'false');
+        w.closest('.camp-card').classList.remove('menu-open');
+    });
+}
+
+function toggleCampMenu(btn) {
+    const wrap = btn.parentElement;
+    closeCampMenus(wrap);
+    const open = wrap.classList.toggle('open');
+    btn.setAttribute('aria-expanded', String(open));
+    wrap.closest('.camp-card').classList.toggle('menu-open', open);
+    if (open) wrap.querySelector('.menu-pop button').focus();
+}
+
+document.addEventListener('click', e => closeCampMenus(e.target.closest('.menu-pop') ? null : e.target.closest('.menu-wrap')));
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const open = document.querySelector('.menu-wrap.open');
+    if (open) { closeCampMenus(); open.querySelector('.camp-menu-btn').focus(); }
+});
 
 function campById(id) { return allFetchedCamps.find(c => c.id === id) || {}; }
 

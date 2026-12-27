@@ -6,11 +6,12 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=20">
+    <link rel="stylesheet" href="style.css?v=21">
     <title>صفحه تیم</title>
     <script src="i18n.js" data-scope="public"></script>
     <script>window.AUTH_STORAGE_KEY = 'team_page';</script>
     <script src="common.js"></script>
+    <script src="icons.js"></script>
     <script src="features.js"></script>
     <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');</script>
 </head>
@@ -37,8 +38,8 @@
                     return r.json();
                 })
                 .then(d => { if (d) { state = d; render(); } })
-                .catch(err => { if (err.message === '404') root.innerHTML = `<div class="empty-state"><span class="empty-icon">🔍</span>${esc(L('مسابقه‌ای با این لینک پیدا نشد.'))}</div>`;
-                    else if (!state) root.innerHTML = `<div class="empty-state"><span class="empty-icon">📡</span>${esc(L('خطا در برقراری ارتباط با سرور'))}</div>`; });
+                .catch(err => { if (err.message === '404') root.innerHTML = `<div class="empty-state"><span class="empty-icon"><i data-lucide="search-x"></i></span>${esc(L('مسابقه‌ای با این لینک پیدا نشد.'))}</div>`;
+                    else if (!state) root.innerHTML = `<div class="empty-state"><span class="empty-icon"><i data-lucide="wifi-off"></i></span>${esc(L('خطا در برقراری ارتباط با سرور'))}</div>`; });
         }
 
         // Do not redraw under the user's fingers while they type the code or fill in the vote.
@@ -51,8 +52,8 @@
             const team = (state.teams || []).find(t => t.id === teamId);
             I18N.campLang(state.uiLang, state);
             document.documentElement.dir = I18N.pageDir(state.dir);
-            if (!team) { root.innerHTML = '<div class="empty-state"><span class="empty-icon">🔍</span>این تیم پیدا نشد.</div>'; return; }
-            if (!Feat.shown(state, 'teamPage')) { root.innerHTML = '<div class="empty-state"><span class="empty-icon">🔒</span>صفحه تیم‌ها برای این مسابقه فعال نیست.</div>'; return; }
+            if (!team) { root.innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="search-x"></i></span>این تیم پیدا نشد.</div>'; return; }
+            if (!Feat.shown(state, 'teamPage')) { root.innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="lock"></i></span>صفحه تیم‌ها برای این مسابقه فعال نیست.</div>'; return; }
             document.title = team.name + ' — ' + (state.title || '');
             const ranks = Feat.rankMap(state.teams);
             const badges = Feat.badges(state)[team.id] || [];
@@ -68,10 +69,10 @@
                     <div class="pub-stats">
                         ${Feat.shown(state, 'ranks') ? `<div><b>${state.teams.some(t => t.score !== 0) ? N(ranks[team.id]) : '–'}</b><span>${esc(L('رتبه'))}</span></div>` : ''}
                         <div><b>${N(team.score)}</b><span>${esc(L('امتیاز'))}</span></div>
-                        ${Feat.on(state, 'budget') && Feat.shown(state, 'budget') ? `<div><b>💰 ${N(team.budget || 0)}</b><span>${esc(L('بودجه'))}</span></div>` : ''}
+                        ${Feat.on(state, 'budget') && Feat.shown(state, 'budget') ? `<div><b><i data-lucide="coins"></i> ${N(team.budget || 0)}</b><span>${esc(L('بودجه'))}</span></div>` : ''}
                         ${div && Feat.on(state, 'divisions') ? `<div><b>${esc(div.name)}</b><span>${esc(L('گروه'))}</span></div>` : ''}
                     </div>
-                    ${state.frozen ? `<div class="pub-note">🙈 ${esc(L('جدول مخفی است'))}</div>` : ''}
+                    ${state.frozen ? `<div class="pub-note"><i data-lucide="eye-off"></i> ${esc(L('جدول مخفی است'))}</div>` : ''}
                 </div></header>`;
             if (badges.length && Feat.shown(state, 'badges')) html += `<section class="pub-card"><h2>${esc(L('نشان‌ها'))}</h2><div class="pub-badges">${badges.map(b => `<span class="pub-badge">${b.icon} ${esc(b.label)}</span>`).join('')}</div></section>`;
             if ((team.members || []).length) {
@@ -79,7 +80,7 @@
                     <div class="pub-member ${mvp && mvp.member.id === m.id && Feat.on(state, 'individual') ? 'mvp' : ''}">
                         <b>${esc(m.name)}</b>${m.role && Feat.on(state, 'roles') ? `<small>${esc(m.role)}</small>` : ''}
                         ${Feat.on(state, 'individual') && pts[m.id] ? `<span class="pub-pts">${N(pts[m.id])} امتیاز</span>` : ''}
-                        ${mvp && mvp.member.id === m.id && Feat.on(state, 'individual') ? '<span class="pub-star">⭐</span>' : ''}
+                        ${mvp && mvp.member.id === m.id && Feat.on(state, 'individual') ? '<span class="pub-star"><i data-lucide="star"></i></span>' : ''}
                     </div>`).join('')}</div></section>`;
             }
             if (Feat.shown(state, 'teamSkills') && (state.skills || []).length >= 3) {
@@ -104,7 +105,7 @@
                 }).join('')}</div></section>`;
             }
             const needsPin = ['decisions', 'secretCards', 'peerReview'].some(k => Feat.on(state, k));
-            if (needsPin) html += `<section class="pub-card" id="pinCard">${pinView ? privateHtml() : `<h2>🔐 ${esc(L('کد تیم'))}</h2>
+            if (needsPin) html += `<section class="pub-card" id="pinCard">${pinView ? privateHtml() : `<h2><i data-lucide="lock-keyhole"></i> ${esc(L('کد تیم'))}</h2>
                 <p class="pub-muted">برای انتخاب تاکتیک، دیدن کارت‌های محرمانه و رأی به هم‌تیمی‌ها، کد شش‌رقمی تیم را از داور یا اپراتور بگیرید.</p>
                 <div class="pub-row"><input id="pinInput" inputmode="numeric" maxlength="6" dir="ltr" placeholder="••••••" value="${esc(pin)}"><button type="button" onclick="unlock()">${esc(L('ورود'))}</button></div>`}</section>`;
             html += `<p class="pub-foot"><a href="board.html?id=${encodeURIComponent(campId)}">جدول زنده</a><a href="live.html?id=${encodeURIComponent(campId)}">همه تیم‌ها</a></p>`;
@@ -114,13 +115,13 @@
         function privateHtml() {
             const v = pinView;
             let h = '';
-            if (v.secretCards && v.secretCards.length) h += `<h2>🃏 کارت‌های محرمانه</h2>${v.secretCards.map(c => `<div class="pub-secret"><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div>`).join('')}`;
-            if (v.rounds && v.rounds.length) h += `<h2>🗳 انتخاب تاکتیک</h2>${v.rounds.map(r => `<div class="pub-round"><b>${esc(r.title)}</b><p>${esc(r.question || '')}</p>
+            if (v.secretCards && v.secretCards.length) h += `<h2><i data-lucide="id-card"></i> کارت‌های محرمانه</h2>${v.secretCards.map(c => `<div class="pub-secret"><b>${esc(c.title)}</b><p>${esc(c.text)}</p></div>`).join('')}`;
+            if (v.rounds && v.rounds.length) h += `<h2><i data-lucide="vote"></i> انتخاب تاکتیک</h2>${v.rounds.map(r => `<div class="pub-round"><b>${esc(r.title)}</b><p>${esc(r.question || '')}</p>
                 <div class="pub-options">${r.options.map(o => `<button type="button" class="${r.choice === o.id ? 'chosen' : ''}" onclick="decide(${jsArg(r.id)}, ${jsArg(o.id)})">${r.choice === o.id ? '✓ ' : ''}${esc(o.label)}</button>`).join('')}</div>
                 <small class="pub-muted">تا وقتی دور باز است می‌توانید انتخاب را عوض کنید.</small></div>`).join('')}`;
             if (v.peer) {
                 const members = v.team.members || [];
-                h += `<h2>🤝 رأی هم‌تیمی‌ها — ${esc(v.peer.stageName)}</h2>${members.length ? `
+                h += `<h2><i data-lucide="handshake"></i> رأی هم‌تیمی‌ها — ${esc(v.peer.stageName)}</h2>${members.length ? `
                     <label class="pub-muted">من:</label><select id="peerFrom">${members.map(m => `<option value="${esc(m.id)}" ${v.peer.done.includes(m.id) ? 'disabled' : ''}>${esc(m.name)}${v.peer.done.includes(m.id) ? ' (ثبت شد)' : ''}</option>`).join('')}</select>
                     <div class="pub-peer">${members.map(m => `<div class="pub-peer-row"><b>${esc(m.name)}</b>${v.peer.skills.map(s => `<label>${esc(s.name)}<select data-m="${esc(m.id)}" data-s="${esc(s.id)}"><option value="">—</option>${[1, 2, 3, 4, 5].map(n => `<option>${n}</option>`).join('')}</select></label>`).join('')}</div>`).join('')}</div>
                     <label class="pub-muted">بهترین بازیکن تیم (به جز خودتان):</label><select id="peerMvp"><option value="">—</option>${members.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select>
@@ -149,7 +150,7 @@
         // The PIN view refreshes with the page (open rounds, peer review window).
         function refreshPrivate() { if (pinView && pin) teamPost({ op: 'view' }).then(v => { pinView = v; if (!document.activeElement || !document.activeElement.closest('#pinCard')) render(); }).catch(() => {}); }
 
-        if (!campId || !teamId) root.innerHTML = '<div class="empty-state"><span class="empty-icon">🔗</span>لینک نامعتبر است.</div>';
+        if (!campId || !teamId) root.innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="link-2-off"></i></span>لینک نامعتبر است.</div>';
         else {
             pollEvery(load, 6000);
             setInterval(() => { if (!document.hidden) refreshPrivate(); }, 15000);

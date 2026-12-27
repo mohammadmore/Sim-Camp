@@ -46,7 +46,7 @@ function openLogsModal(teamId) {
                 const logPic = log.user.profilePic || log.user.photo || log.user.avatar || log.user.image;
                 const logName = (log.user.firstName ? `${log.user.firstName} ${log.user.lastName || ''}`.trim() : log.user.username) || '';
                 userStr = `
-                            <div style="font-size: 12px; color: var(--blue-color); margin-top: 3px; display: flex; align-items: center; gap: 6px;">
+                            <div style="font-size: 13px; color: var(--blue-color); margin-top: 3px; display: flex; align-items: center; gap: 6px;">
                                 ${logPic ? `<img src="${esc(safeUrl(logPic))}" alt="${esc(logName)}" style="width: 20px; height: 20px; border-radius: 50%; object-fit: cover; border: 1px solid var(--glass-border); display: block;" onerror="this.style.display='none'">` : ''}
                                 <span>توسط: ${esc(logName)}</span>
                             </div>
@@ -57,7 +57,7 @@ function openLogsModal(teamId) {
             if (log.type === 'stage' && team.judgeStageScores && team.judgeStageScores[log.stageId]) {
                 const jEntries = Object.values(team.judgeStageScores[log.stageId]);
                 if (jEntries.length > 0) {
-                    stageJudgesStr = '<div style="font-size: 12px; opacity: 0.9; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 5px;">';
+                    stageJudgesStr = '<div style="font-size: 13px; opacity: 0.9; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 5px;">';
                     jEntries.forEach(je => {
                         const rBadge = je.judgeRole === 'head_referee' ? 'سرداور' : 'داور';
                         stageJudgesStr += `<span style="background: rgba(255,255,255,0.08); padding: 2px 7px; border-radius: 8px; border: 1px solid var(--glass-border);">${esc(je.judgeName || 'داور')} (${rBadge}): <strong style="color:var(--blue-color);">${esc(je.score)}</strong></span>`;
@@ -70,8 +70,8 @@ function openLogsModal(teamId) {
             if (currentUser && currentUser.role !== 'referee') {
                 editUI = `
                             <div style="display: flex; align-items: center; gap: 10px;">
-                                <input type="number" class="log-val-input" value="${esc(log.value)}" style="width: 70px; height: 35px; font-size: 16px; padding: 0 5px; text-align: center; border-radius: 5px; border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--text-color);">
-                                <button onclick="confirmRemoveItem(this, 'log')" style="background: var(--danger-bg); color: var(--danger-color); padding: 5px 10px; border-radius: 5px; border:none; cursor:pointer; font-size: 16px;" title="حذف"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>
+                                <input type="number" class="log-val-input" value="${esc(log.value)}" style="width: 70px; height: 35px; font-size: 16px; padding: 0 5px; text-align: center; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--text-color);">
+                                <button onclick="confirmRemoveItem(this, 'log')" style="background: var(--danger-bg); color: var(--danger-color); padding: 5px 10px; border-radius: 8px; border:none; cursor:pointer; font-size: 16px;" title="حذف"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></button>
                             </div>
                         `;
             } else {
@@ -82,7 +82,7 @@ function openLogsModal(teamId) {
                         <div class="glass log-item" data-id="${esc(log.id)}" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 15px;">
                             <div>
                                 <div style="font-weight: bold; font-size: 15px; display: flex; align-items: center; gap: 6px;">${esc(title)} ${tagBadge}</div>
-                                <div style="font-size: 12px; opacity: 0.6; margin-top: 3px;">${dateStr}</div>
+                                <div style="font-size: 13px; opacity: 0.6; margin-top: 3px;">${dateStr}</div>
                                 ${userStr}
                                 ${stageJudgesStr}
                             </div>

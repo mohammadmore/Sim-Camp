@@ -182,14 +182,14 @@ function addEditStage(name = '', id = '', unit = 'points', timeOrder = 'asc', mu
     item.innerHTML = `
                 <div class="op-stage-row" style="display: flex; gap: 8px; align-items: center; width: 100%; flex-wrap: wrap;">
                     <input type="text" class="stage-name-input" placeholder="نام مرحله" value="${esc(name)}" style="flex: 2; min-width: 140px;">
-                    <select class="stage-unit-select settings-input" style="flex: 1.5; min-width: 180px; margin: 0; padding: 6px 10px; font-size: 13px;" title="واحد سنجش مرحله">
-                        <option value="points" ${unitVal === 'points' ? 'selected' : ''}>🎯 امتیاز (بیشترین = برتر)</option>
-                        <option value="time_asc" ${unitVal === 'time_asc' ? 'selected' : ''}>⚡ زمان - سرعت عمل (کمترین زمان = برتر)</option>
-                        <option value="time_desc" ${unitVal === 'time_desc' ? 'selected' : ''}>⏳ زمان - استقامت (بیشترین زمان = برتر)</option>
+                    <select class="stage-unit-select settings-input" style="flex: 1.5; min-width: 180px; margin: 0; padding: 6px 10px; font-size: 14px;" title="واحد سنجش مرحله">
+                        <option value="points" ${unitVal === 'points' ? 'selected' : ''}>امتیاز (بیشترین = برتر)</option>
+                        <option value="time_asc" ${unitVal === 'time_asc' ? 'selected' : ''}>زمان - سرعت عمل (کمترین زمان = برتر)</option>
+                        <option value="time_desc" ${unitVal === 'time_desc' ? 'selected' : ''}>زمان - استقامت (بیشترین زمان = برتر)</option>
                     </select>
                     <div style="display: flex; align-items: center; gap: 4px; background: var(--input-bg); padding: 4px 8px; border-radius: 8px; border: 1px solid var(--glass-border);" title="ضریب مرحله (مثلاً ۱ یا ۲ - در مسابقه پلکانی امتیازات مرحله در این ضریب ضرب می‌شوند)">
-                        <span style="font-size: 12px; opacity: 0.85; white-space: nowrap;">ضریب:</span>
-                        <input type="number" step="0.5" min="0.1" class="stage-multiplier-input" placeholder="۱" value="${multVal}" style="width: 55px; margin: 0; padding: 4px; text-align: center; font-size: 13px; font-weight: 800; border-radius: 6px;">
+                        <span style="font-size: 13px; opacity: 0.85; white-space: nowrap;">ضریب:</span>
+                        <input type="number" step="0.5" min="0.1" class="stage-multiplier-input" placeholder="۱" value="${multVal}" style="width: 55px; margin: 0; padding: 4px; text-align: center; font-size: 14px; font-weight: 800; border-radius: 8px;">
                     </div>
                     <div class="op-row-actions" style="display: flex; gap: 4px; align-items: center;">
                         <button type="button" onclick="moveItemUp(this)" class="icon-btn" title="انتقال به بالا">▲</button>
@@ -214,39 +214,39 @@ function addEditTeam(name = '', color = COLORS[Math.floor(Math.random() * COLORS
                     
                     <!-- عکس اصلی تیم ۱۶:۹ -->
                     <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                        <div class="t-img-thumb" style="width: 56px; height: 31px; aspect-ratio: 16/9; border-radius: 6px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--input-bg); display: flex; align-items: center; justify-content: center; position: relative;" title="پیش‌نمایش عکس اصلی ۱۶:۹">
+                        <div class="t-img-thumb" style="width: 56px; height: 31px; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--input-bg); display: flex; align-items: center; justify-content: center; position: relative;" title="پیش‌نمایش عکس اصلی ۱۶:۹">
                             ${image ? `<img src="${esc(safeUrl(image))}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : `<i data-lucide="image" style="width: 14px; height: 14px; opacity: 0.5;"></i>`}
                             
                         </div>
                         <input type="text" class="t-image" placeholder="عکس اصلی ۱۶:۹ (پیش‌فرض)" value="${esc(image)}" style="flex: 1; min-width: 120px; margin: 0;" oninput="updateTeamImgThumb(this)">
-                        <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس از فایل (نسبت ۱۶:۹)" style="padding: 5px 9px; font-size: 12px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 12px; height: 12px;"></i> آپلود</button>
-                        <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 5px 7px; font-size: 12px; display: ${image ? 'inline-flex' : 'none'};">✕</button>
+                        <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس از فایل (نسبت ۱۶:۹)" style="padding: 5px 9px; font-size: 13px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 12px; height: 12px;"></i> آپلود</button>
+                        <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 5px 7px; font-size: 13px; display: ${image ? 'inline-flex' : 'none'};">✕</button>
                         <input type="file" accept="image/*" class="t-photo-file-input" style="display: none;" onchange="handleCustomPhotoSelected(this, '.t-image')">
                     </div>
 
                     <!-- عکس‌های واکنشی اختیاری (خوشحالی و ناراحتی) -->
-                    <div style="background: rgba(0,0,0,0.12); padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--glass-border); display: flex; flex-direction: column; gap: 6px;">
-                        <span style="font-size: 12px; opacity: 0.85; font-weight: bold; color: var(--text-color);">عکس‌های واکنش امتیاز (اختیاری ۱۶:۹ - در صورت خالی بودن، عکس اصلی استفاده می‌شود):</span>
+                    <div style="background: rgba(0,0,0,0.12); padding: 8px 10px; border-radius: 12px; border: 1px dashed var(--glass-border); display: flex; flex-direction: column; gap: 6px;">
+                        <span style="font-size: 13px; opacity: 0.85; font-weight: bold; color: var(--text-color);">عکس‌های واکنش امتیاز (اختیاری ۱۶:۹ - در صورت خالی بودن، عکس اصلی استفاده می‌شود):</span>
                         
                         <!-- عکس خوشحالی (+) -->
                         <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                            <div class="t-img-thumb" style="width: 46px; height: 26px; aspect-ratio: 16/9; border-radius: 5px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--input-bg); display: flex; align-items: center; justify-content: center; position: relative;" title="پیش‌نمایش عکس خوشحالی">
-                                ${happyImage ? `<img src="${esc(safeUrl(happyImage))}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : `<span style="font-size: 12px;">😄</span>`}
+                            <div class="t-img-thumb" style="width: 46px; height: 26px; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--input-bg); display: flex; align-items: center; justify-content: center; position: relative;" title="پیش‌نمایش عکس خوشحالی">
+                                ${happyImage ? `<img src="${esc(safeUrl(happyImage))}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : `<span style="font-size: 13px;"><i data-lucide="smile"></i></span>`}
                             </div>
-                            <input type="text" class="t-happy-image" placeholder="عکس حالت خوشحالی (+)" value="${esc(happyImage)}" style="flex: 1; min-width: 120px; margin: 0; font-size: 12px;" oninput="updateTeamImgThumb(this)">
-                            <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس خوشحالی" style="padding: 4px 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 11px; height: 11px;"></i> آپلود</button>
-                            <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 4px 6px; font-size: 12px; display: ${happyImage ? 'inline-flex' : 'none'};">✕</button>
+                            <input type="text" class="t-happy-image" placeholder="عکس حالت خوشحالی (+)" value="${esc(happyImage)}" style="flex: 1; min-width: 120px; margin: 0; font-size: 13px;" oninput="updateTeamImgThumb(this)">
+                            <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس خوشحالی" style="padding: 4px 8px; font-size: 13px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 11px; height: 11px;"></i> آپلود</button>
+                            <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 4px 6px; font-size: 13px; display: ${happyImage ? 'inline-flex' : 'none'};">✕</button>
                             <input type="file" accept="image/*" class="t-photo-file-input" style="display: none;" onchange="handleCustomPhotoSelected(this, '.t-happy-image')">
                         </div>
 
                         <!-- عکس ناراحتی (-) -->
                         <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                            <div class="t-img-thumb" style="width: 46px; height: 26px; aspect-ratio: 16/9; border-radius: 5px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--input-bg); display: flex; align-items: center; justify-content: center; position: relative;" title="پیش‌نمایش عکس ناراحتی">
-                                ${sadImage ? `<img src="${esc(safeUrl(sadImage))}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : `<span style="font-size: 12px;">😔</span>`}
+                            <div class="t-img-thumb" style="width: 46px; height: 26px; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--input-bg); display: flex; align-items: center; justify-content: center; position: relative;" title="پیش‌نمایش عکس ناراحتی">
+                                ${sadImage ? `<img src="${esc(safeUrl(sadImage))}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : `<span style="font-size: 13px;"><i data-lucide="frown"></i></span>`}
                             </div>
-                            <input type="text" class="t-sad-image" placeholder="عکس حالت ناراحتی (-)" value="${esc(sadImage)}" style="flex: 1; min-width: 120px; margin: 0; font-size: 12px;" oninput="updateTeamImgThumb(this)">
-                            <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس ناراحتی" style="padding: 4px 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 11px; height: 11px;"></i> آپلود</button>
-                            <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 4px 6px; font-size: 12px; display: ${sadImage ? 'inline-flex' : 'none'};">✕</button>
+                            <input type="text" class="t-sad-image" placeholder="عکس حالت ناراحتی (-)" value="${esc(sadImage)}" style="flex: 1; min-width: 120px; margin: 0; font-size: 13px;" oninput="updateTeamImgThumb(this)">
+                            <button type="button" class="icon-btn" onclick="triggerCustomPhotoInput(this)" title="آپلود عکس ناراحتی" style="padding: 4px 8px; font-size: 13px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i data-lucide="upload" style="width: 11px; height: 11px;"></i> آپلود</button>
+                            <button type="button" class="icon-btn remove-btn t-clear-img-btn" onclick="clearCustomPhoto(this)" title="حذف عکس" style="padding: 4px 6px; font-size: 13px; display: ${sadImage ? 'inline-flex' : 'none'};">✕</button>
                             <input type="file" accept="image/*" class="t-photo-file-input" style="display: none;" onchange="handleCustomPhotoSelected(this, '.t-sad-image')">
                         </div>
                     </div>

@@ -77,19 +77,6 @@ function parseColorToRgb(color) {
 
 // Calculates perceived luminance/brightness (0 - 255) using ITU-R BT.601 formula:
 // (0.299*R + 0.587*G + 0.114*B)
-function getPerceivedBrightness(color) {
-    const { r, g, b } = parseColorToRgb(color);
-    return (r * 299 + g * 587 + b * 114) / 1000;
-}
-
-// Determines text color based on average brightness threshold (128):
-// If brightness >= 128 (light/bright color) -> pure black '#000000'
-// If brightness < 128 (dark color) -> pure white '#ffffff'
-function getContrastTextColor(color) {
-    const brightness = getPerceivedBrightness(color);
-    return brightness >= 128 ? '#000000' : '#ffffff';
-}
-
 function refreshIcons() {
     if (window.lucide) {
         lucide.createIcons();

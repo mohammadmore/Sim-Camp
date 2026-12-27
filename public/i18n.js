@@ -86,7 +86,7 @@
             Object.keys(LANGS).forEach(k => {
                 const o = document.createElement('option');
                 o.value = k;
-                o.textContent = '🌐 ' + LANGS[k].name;
+                o.textContent = LANGS[k].name;
                 if (k === lang) o.selected = true;
                 sel.appendChild(o);
             });

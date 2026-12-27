@@ -104,7 +104,7 @@ function renderStagesJudgingView() {
     if (!pillsContainer || !teamsGrid) return;
 
     if (!currentStages || currentStages.length === 0) {
-        pillsContainer.innerHTML = '<span style="font-size: 13px; opacity: 0.7;">هیچ مرحله‌ای برای مسابقه تعریف نشده است.</span>';
+        pillsContainer.innerHTML = '<span style="font-size: 14px; opacity: 0.7;">هیچ مرحله‌ای برای مسابقه تعریف نشده است.</span>';
         teamsGrid.innerHTML = `
                 <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px; color: var(--text-color); opacity: 0.7;">
                     <i data-lucide="alert-circle" style="width: 48px; height: 48px; margin-bottom: 12px; display: block; margin-inline: auto;"></i>
@@ -129,10 +129,10 @@ function renderStagesJudgingView() {
     const criteria = getStageCriteria(currentStage);
 
     if (badgeEl) {
-        const multBadge = criteria.multiplier !== 1 ? `<span style="margin-right: 6px; font-size: 12px; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: var(--tx-indigo); padding: 2px 8px; border-radius: 6px; font-weight: 800;">ضریب: ×${fmtNum(criteria.multiplier, currentNumLang)}</span>` : '';
+        const multBadge = criteria.multiplier !== 1 ? `<span style="margin-right: 6px; font-size: 13px; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: var(--tx-indigo); padding: 2px 8px; border-radius: 8px; font-weight: 800;">ضریب: ×${fmtNum(criteria.multiplier, currentNumLang)}</span>` : '';
         badgeEl.innerHTML = `
                 <span>${esc(currentStage.name)}</span>
-                <span class="stage-unit-chip ${criteria.unit === 'time' ? (criteria.timeOrder === 'asc' ? 'time-speed' : 'time-endurance') : 'points'}" style="margin-right: 6px; font-size: 12px;">
+                <span class="stage-unit-chip ${criteria.unit === 'time' ? (criteria.timeOrder === 'asc' ? 'time-speed' : 'time-endurance') : 'points'}" style="margin-right: 6px; font-size: 13px;">
                     <i data-lucide="${criteria.icon}" style="width: 12px; height: 12px;"></i>
                     <span>${criteria.badgeText}</span>
                 </span>
@@ -144,11 +144,11 @@ function renderStagesJudgingView() {
     pillsContainer.innerHTML = myStages.map(stage => {
         const isActive = stage.id === currentJudgingStageId;
         const stCrit = getStageCriteria(stage);
-        const iconSymbol = stCrit.unit === 'time' ? (stCrit.timeOrder === 'asc' ? '⚡' : '⏳') : '🎯';
-        const multPill = (stage.multiplier && stage.multiplier !== 1) ? `<span style="font-size: 12px; background: rgba(99, 102, 241, 0.35); color: var(--tx-indigo); padding: 1px 5px; border-radius: 4px; margin-right: 4px; font-weight: 800;">×${fmtNum(stage.multiplier, currentNumLang)}</span>` : '';
+        const iconSymbol = stCrit.unit === 'time' ? (stCrit.timeOrder === 'asc' ? '<i data-lucide="zap"></i>' : '<i data-lucide="hourglass"></i>') : '<i data-lucide="target"></i>';
+        const multPill = (stage.multiplier && stage.multiplier !== 1) ? `<span style="font-size: 13px; background: rgba(99, 102, 241, 0.35); color: var(--tx-indigo); padding: 1px 5px; border-radius: 4px; margin-right: 4px; font-weight: 800;">×${fmtNum(stage.multiplier, currentNumLang)}</span>` : '';
         return `
                 <button type="button" class="fj-stage-pill ${isActive ? 'active' : ''}" onclick="selectJudgingStage('${stage.id}')" title="${stCrit.descText}">
-                    <span style="font-size: 12px;">${iconSymbol}</span>
+                    <span style="font-size: 13px;">${iconSymbol}</span>
                     <span>${esc(stage.name)}</span>
                     ${multPill}
                 </button>
@@ -181,10 +181,10 @@ function renderStagesJudgingView() {
             tieredBannerHtml = `
                     <div style="grid-column: 1/-1; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 12px; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;">
                         <div style="display: flex; align-items: center; gap: 8px;">
-                            <span style="background: var(--success-color); color: #fff; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 800;">🔒 بسته شده</span>
-                            <span style="font-weight: 700; color: var(--text-color); font-size: 13px;">این مرحله بسته شده و امتیازات پلکانی با ضریب ${faN(closedMultiplier)} (${effectiveClosedLadder.map(faN).join('، ')}) در جدول ثبت شده‌اند.</span>
+                            <span style="background: var(--success-color); color: #fff; padding: 3px 9px; border-radius: 8px; font-size: 13px; font-weight: 800;"><i data-lucide="lock"></i> بسته شده</span>
+                            <span style="font-weight: 700; color: var(--text-color); font-size: 14px;">این مرحله بسته شده و امتیازات پلکانی با ضریب ${faN(closedMultiplier)} (${effectiveClosedLadder.map(faN).join('، ')}) در جدول ثبت شده‌اند.</span>
                         </div>
-                        ${isOpOrHead ? `<button type="button" onclick="closeTieredStage('${currentJudgingStageId}', true)" class="icon-btn" style="padding: 5px 12px; font-size: 12px; background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.35); border-radius: 8px; cursor: pointer;"><i data-lucide="unlock" style="width: 13px; height: 13px;"></i> بازگشایی مرحله</button>` : ''}
+                        ${isOpOrHead ? `<button type="button" onclick="closeTieredStage('${currentJudgingStageId}', true)" class="icon-btn" style="padding: 5px 12px; font-size: 13px; background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.35); border-radius: 8px; cursor: pointer;"><i data-lucide="unlock" style="width: 13px; height: 13px;"></i> بازگشایی مرحله</button>` : ''}
                     </div>
                 `;
         } else {
@@ -192,17 +192,17 @@ function renderStagesJudgingView() {
                     <div style="grid-column: 1/-1; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 12px; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;">
                         <div>
                             <div style="display: flex; align-items: center; gap: 8px;">
-                                <span style="background: #f59e0b; color: #fff; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 800;">⏳ مسابقه پلکانی</span>
-                                <strong style="font-size: 13px; color: var(--tx-blue);">امتیازات در جدول اصلی اعمال نمی‌شود تا اپراتور مرحله را ببندد</strong>
+                                <span style="background: #f59e0b; color: #fff; padding: 3px 9px; border-radius: 8px; font-size: 13px; font-weight: 800;"><i data-lucide="hourglass"></i> مسابقه پلکانی</span>
+                                <strong style="font-size: 14px; color: var(--tx-blue);">امتیازات در جدول اصلی اعمال نمی‌شود تا اپراتور مرحله را ببندد</strong>
                             </div>
-                            <div style="font-size: 12px; opacity: 0.85; margin-top: 4px;">
-                                ${isTime ? '⚡ قانون ۱: در آیتم‌های زمانی ثبت زمان توسط یکی از داوران کافی است. در صورت عدم اتمام مرحله، دکمه «-» را بزنید (قانون ۳ - امتیاز ۰).' : 'امتیازات تمام داوران پس از تکمیل جمع شده و طبق جدول پلکانی به تیم‌ها تعلق می‌گیرد.'}
+                            <div style="font-size: 13px; opacity: 0.85; margin-top: 4px;">
+                                ${isTime ? '<i data-lucide="zap"></i> قانون ۱: در آیتم‌های زمانی ثبت زمان توسط یکی از داوران کافی است. در صورت عدم اتمام مرحله، دکمه «-» را بزنید (قانون ۳ - امتیاز ۰).' : 'امتیازات تمام داوران پس از تکمیل جمع شده و طبق جدول پلکانی به تیم‌ها تعلق می‌گیرد.'}
                                 <div style="margin-top: 5px; color: var(--tx-blue); font-weight: 700;">
                                     چینش پلکانی: ${ladder.map(faN).join('، ')} امتیاز ${stageMultiplier !== 1 ? `⟵ با احتساب ضریب ${faN(stageMultiplier)}: <span style="color: var(--tx-sky);">${scaledLadder.map(faN).join('، ')} امتیاز</span>` : ''}
                                 </div>
                             </div>
                         </div>
-                        ${isOpOrHead ? `<button type="button" onclick="closeTieredStage('${currentJudgingStageId}', false)" class="icon-btn" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; padding: 8px 16px; border-radius: 8px; font-weight: 800; font-size: 13px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"><i data-lucide="calculator" style="width: 15px; height: 15px;"></i> بستن مرحله و محاسبه امتیازات</button>` : ''}
+                        ${isOpOrHead ? `<button type="button" onclick="closeTieredStage('${currentJudgingStageId}', false)" class="icon-btn" style="background: var(--primary); color: #fff; padding: 8px 16px; border-radius: 8px; font-weight: 800; font-size: 14px; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"><i data-lucide="calculator" style="width: 15px; height: 15px;"></i> بستن مرحله و محاسبه امتیازات</button>` : ''}
                     </div>
                 `;
         }
@@ -244,7 +244,7 @@ function renderStagesJudgingView() {
                 const firstOther = otherEntries[0];
                 const isOtherDnf = firstOther.dnf || firstOther.score === '-';
                 otherJudgesNotice = `
-                        <div style="font-size: 12px; opacity: 0.9; margin-top: 5px; background: rgba(59,130,246,0.12); border-radius: 6px; padding: 4px 8px; display: flex; align-items: center; gap: 4px;">
+                        <div style="font-size: 13px; opacity: 0.9; margin-top: 5px; background: rgba(59,130,246,0.12); border-radius: 8px; padding: 4px 8px; display: flex; align-items: center; gap: 4px;">
                             <i data-lucide="check" style="width: 12px; height: 12px; color: var(--tx-blue);"></i>
                             <span>ثبت‌شده توسط ${esc(firstOther.judgeName || 'داور دیگر')}: <strong>${isOtherDnf ? 'عدم اتمام (-)' : `${esc(faN(firstOther.score))} ${criteria.unitLabel}`}</strong></span>
                         </div>
@@ -304,7 +304,7 @@ function renderStagesJudgingView() {
                     <div class="fj-time-hint">زمان را به ثانیه (مثلاً ۸۳٫۵) یا دقیقه:ثانیه (مثلاً ۱:۲۳٫۵) وارد کنید.</div>` : ''}
 
                     <div class="fj-card-footer">
-                        <span style="font-size: 12px; opacity: 0.7;">سهم ${criteria.unitLabel} شما در این مرحله</span>
+                        <span style="font-size: 13px; opacity: 0.7;">سهم ${criteria.unitLabel} شما در این مرحله</span>
                         <button type="button" class="fj-stage-quick-save-btn" onclick="saveSingleTeamStageScore('${team.id}')">
                             <i data-lucide="check" style="width: 14px; height: 14px;"></i>
                             <span>ثبت برای این تیم</span>
@@ -357,7 +357,7 @@ function renderStopwatch(teamId) {
     const b = document.getElementById('sw_toggle_' + teamId);
     if (t) t.textContent = formatSeconds(stopwatchElapsed(teamId).toFixed(1));
     if (b) {
-        b.textContent = sw && sw.startedAt ? '⏸ توقف' : (sw && sw.acc ? '▶ ادامه' : '▶ شروع کرنومتر');
+        b.textContent = sw && sw.startedAt ? 'توقف' : (sw && sw.acc ? '▶ ادامه' : '▶ شروع کرنومتر');
         b.classList.toggle('running', !!(sw && sw.startedAt));
     }
 }

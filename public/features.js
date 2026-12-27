@@ -144,18 +144,18 @@
             return top;
         };
         const hot = best(recent, 0);
-        if (hot) out[hot.id].push({ icon: '🔥', label: 'داغ‌ترین تیم ۱۰ دقیقه اخیر' });
+        if (hot) out[hot.id].push({ icon: '<i data-lucide="flame"></i>', label: 'داغ‌ترین تیم ۱۰ دقیقه اخیر' });
         const positives = t => F.instantLogs(t).filter(l => num(l.value) > 0).length;
         const fair = best(t => F.instantLogs(t).filter(l => num(l.value) > 0 && l.tag).length, 2);
-        if (fair) out[fair.id].push({ icon: '🤝', label: 'بیشترین برچسب مثبت' });
+        if (fair) out[fair.id].push({ icon: '<i data-lucide="handshake"></i>', label: 'بیشترین برچسب مثبت' });
         const clean = teams.filter(t => positives(t) >= 3 && !F.instantLogs(t).some(l => num(l.value) < 0));
-        clean.forEach(t => out[t.id].push({ icon: '🛡️', label: 'بدون امتیاز منفی' }));
+        clean.forEach(t => out[t.id].push({ icon: '<i data-lucide="shield-check"></i>', label: 'بدون امتیاز منفی' }));
         Object.entries(state.closedStages || {}).forEach(([sid, closed]) => {
             if (!closed) return;
             const res = ((state.stageTieredResults || {})[sid] || {}).results || [];
             const first = res.find(r => r.rank === 1);
             const stage = (state.stages || []).find(s => s.id === sid);
-            if (first && out[first.teamId]) out[first.teamId].push({ icon: '🏅', label: `قهرمان مرحله ${stage ? stage.name : ''}` });
+            if (first && out[first.teamId]) out[first.teamId].push({ icon: '<i data-lucide="medal"></i>', label: `قهرمان مرحله ${stage ? stage.name : ''}` });
         });
         return out;
     };

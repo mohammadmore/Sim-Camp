@@ -17,7 +17,7 @@ function openTrash() {
     fetch('/superadmin/trash').then(jsonOrThrow).then(data => {
         const body = data.camps.length
             ? `<p class="manage-note">مسابقه‌های حذف‌شده ${fmtNum(data.trashDays)} روز اینجا می‌مانند و بعد خودکار پاک می‌شوند.</p>` + data.camps.map(trashRow).join('')
-            : '<div class="empty-state"><span class="empty-icon">🗑️</span>سطل زباله خالی است.</div>';
+            : '<div class="empty-state"><span class="empty-icon"><i data-lucide="trash-2"></i></span>سطل زباله خالی است.</div>';
         Help.show('سطل زباله', body, { ok: false });
         if (typeof refreshIcons === 'function') refreshIcons();
     }).catch(e => window.showToast('دریافت سطل زباله انجام نشد: ' + e.message, 'error'));

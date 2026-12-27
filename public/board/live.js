@@ -18,7 +18,7 @@ function stopLive() {
 function campDeleted() {
     stopLive();
     ConnectionStatus.show(false);
-    showBoardMessage('🗑️', 'این مسابقه حذف شده است.');
+    showBoardMessage('<i data-lucide="trash-2"></i>', 'این مسابقه حذف شده است.');
 }
 
 function applyState(state) {

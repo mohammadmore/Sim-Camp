@@ -10,11 +10,12 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=20">
+    <link rel="stylesheet" href="style.css?v=21">
     <title>پنل اپراتور</title>
     <script src="i18n.js" data-scope="panel"></script>
     <script src="vendor/lucide-1.61.0.min.js"></script>
     <script src="common.js"></script>
+    <script src="icons.js"></script>
     <script src="operator/theme.js"></script>
     <link rel="stylesheet" href="operator/operator.css">
 
@@ -28,7 +29,8 @@
         <img id="topOrgLogo" src="" alt="Org Logo" style="display: none; width: calc(45% + 40px); max-width: 400px; aspect-ratio: 12/5; object-fit: contain; background: transparent; border: none; box-shadow: none;">
     </div>
     <div id="loginSection" role="main" class="glass" style="padding: 30px; width: 60%; max-width: 400px; text-align: center;">
-        <img id="loginLogo" style="display:none; width: 100%; max-height: 150px; object-fit: contain; margin-bottom: 15px; border-radius: 5px;" />
+        <img id="loginLogo" style="display:none; width: 100%; max-height: 150px; object-fit: contain; margin-bottom: 15px; border-radius: 8px;" />
+        <div id="loginMonogram" class="monogram" aria-hidden="true"></div>
         <h1 id="loginOrgName" style="margin: 0 0 5px 0; font-size: 22px;"></h1>
         <h3 id="loginCampTitle" style="margin: 0 0 20px 0; font-size: 16px; opacity: 0.8; font-weight: normal;"></h3>
         <input type="text" id="opUsername" placeholder="نام کاربری" class="settings-input" onkeydown="if(event.key === 'Enter') login()">
@@ -37,55 +39,78 @@
         <p id="errorMsg" style="color: var(--error-color); display: none; margin-top: 15px;"></p>
     </div>
 
-    <div id="operatorSection" role="main" style="display: none; width: 95%; max-width: 1100px;">
-        <div class="op-header-container" style="display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 30px; gap: 20px; width: 100%;">
-            <div id="userInfoContainer" style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;"></div>
-            <div class="op-title-section" style="width: 100%; display: flex; justify-content: center; max-width: 100%;">
-                <h1 id="orgTitle" style="margin: 0; text-align: center; font-size: clamp(20px, 4.5vw, 45px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; width: 100%; text-shadow: 0 2px 5px rgba(0,0,0,0.2);">پنل اپراتور</h1>
+    <div id="operatorSection" role="main" data-pane="score" style="display: none;">
+        <div class="op-top glass">
+            <div id="opLogo" class="op-logo" aria-hidden="true"></div>
+            <div class="op-titles"><h1 id="orgTitle" dir="auto">پنل اپراتور</h1><small id="opOrgName" dir="auto"></small></div>
+            <nav class="op-nav" aria-label="بخش‌ها">
+                <button type="button" onclick="openManageModal()" id="btnManage" title="مرحله جاری، اعلام نتایج، کاربران، تاریخچه تغییرات و بازنشانی">مدیریت مسابقه</button>
+                <button type="button" onclick="OPF.tool('registrations')" class="nav-regs" hidden>ثبت‌نام‌ها <b class="ctl-badge" hidden></b></button>
+                <a class="nav-analysis" href="#" target="_blank" rel="noopener">اتاق آنالیز</a>
+                <button type="button" onclick="openSettings()" id="btnSettings" title="تنظیمات رویداد و امتیازها">تنظیمات</button>
+            </nav>
+            <div class="op-end" id="opEnd">
+                <button type="button" id="btnFieldJudging" onclick="openFieldJudging()" class="op-btn op-desk" style="display: none;" title="داوری سریع میدانی"><i data-lucide="smartphone"></i> داوری میدانی</button>
+                <a id="boardLink" href="#" target="_blank" class="op-btn" title="نمایش اسکوربورد در صفحه جدید"><i data-lucide="monitor"></i> <span>اسکوربورد</span></a>
+                <div id="userInfoContainer"></div>
+                <button type="button" onclick="showOperatorHelp()" class="op-btn op-icon op-desk" title="راهنمای پنل" aria-label="راهنما"><i data-lucide="circle-help"></i></button>
+                <button type="button" onclick="logout()" class="op-btn op-icon op-desk" title="خروج از حساب کاربری" aria-label="خروج"><i data-lucide="log-out"></i></button>
             </div>
-            
-            <div style="display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; justify-content: center;">
-                <a id="boardLink" href="#" target="_blank" class="icon-btn" title="نمایش اسکوربورد در صفحه جدید" style="text-decoration: none; color: inherit; background: var(--blue-bg); border-color: var(--blue-border); border-radius: 8px; font-size: 14px; padding: 0 16px; height: 42px; box-sizing: border-box;">اسکوربورد <i data-lucide="trending-up" style="width: 16px; height: 16px; margin-right: 6px;"></i></a>
-                    
-                <div class="snapshot-btn-group" style="display: flex; align-items: stretch; background: var(--input-bg); border-radius: 8px; border: 1px solid var(--glass-border); height: 42px; box-sizing: border-box;" title="مستندسازی و دانلود اسکرین‌شات">
-                    <button onclick="takeSnapshot()" style="background: transparent; border: none; padding: 0 12px; cursor: pointer; color: inherit; font-size: 14px; font-family: inherit; display: flex; align-items: center; gap: 6px; border-radius: 0; box-shadow: none;" title="ثبت تصویر از وضعیت فعلی جدول"><i data-lucide="camera" style="width: 16px; height: 16px;"></i> ثبت تصویر</button>
-                    <div style="width: 1px; background: var(--glass-border); align-self: stretch; margin: 8px 0;"></div>
-                    <label style="display: flex; align-items: center; padding: 0 12px; cursor: pointer; gap: 6px; font-size: 13px; margin: 0;">
-                        <input type="checkbox" id="autoSnapshotToggle" onchange="toggleAutoSnapshot(true)" style="margin: 0;">
-                        خودکار
-                    </label>
+        </div>
+
+        <div id="lockWarning" style="display: none;">
+            <i data-lucide="lock"></i> <span>این مسابقه به پایان رسیده یا توسط سوپرادمین قفل شده است و امکان تغییر امتیاز یا تنظیمات وجود ندارد. (پایان مسابقه از «تاریخچه تغییرات» و قفل سوپرادمین از پنل او باز می‌شود.)</span>
+        </div>
+
+        <div class="op-grid">
+            <section class="op-main glass op-pane" data-pane="score" aria-label="جدول امتیاز">
+                <div class="op-bar">
+                    <div class="op-stages-wrap">
+                        <span class="op-bar-label">ثبت نمره مرحله</span>
+                        <div id="stagesButtons" class="op-stages"></div>
+                    </div>
+                    <label class="op-find"><i data-lucide="search"></i><input type="search" id="opFind" placeholder="جستجوی تیم" aria-label="جستجوی تیم" oninput="filterOpRows()"></label>
                 </div>
+                <div class="op-row op-head" aria-hidden="true">
+                    <span>رتبه</span><span>تیم</span><span class="op-cell">مراحل</span><span class="op-cell">لحظه‌ای</span><span>امتیاز کل</span><span class="op-head-entry">ثبت امتیاز لحظه‌ای</span><span></span>
+                </div>
+                <div id="boardContainer"></div>
+                <p id="opNoMatch" class="op-empty" hidden>تیمی با این نام پیدا نشد.</p>
+            </section>
 
-                <button id="btnFieldJudging" onclick="openFieldJudging()" class="icon-btn" style="border-radius: 8px; font-size: 14px; padding: 0 16px; height: 42px; box-sizing: border-box; background: var(--purple-bg, #9333ea20); color: var(--purple-color, #c084fc); border-color: var(--purple-color, #c084fc); display: none;" title="داوری سریع میدانی">داوری میدانی <i data-lucide="smartphone" style="width: 16px; height: 16px; margin-right: 6px;"></i></button>
-                <button onclick="openSettings()" id="btnSettings" class="icon-btn" style="border-radius: 8px; font-size: 14px; padding: 0 16px; height: 42px; box-sizing: border-box;" title="تنظیمات رویداد و امتیازها">تنظیمات <i data-lucide="settings" style="width: 16px; height: 16px; margin-right: 6px;"></i></button>
-                <button onclick="openManageModal()" id="btnManage" class="icon-btn" style="border-radius: 8px; font-size: 14px; padding: 0 16px; height: 42px; box-sizing: border-box; display: flex; align-items: center; gap: 6px;" title="مرحله جاری، اعلام نتایج، کاربران، تاریخچه تغییرات و بازنشانی"><i data-lucide="sliders-horizontal"></i> مدیریت مسابقه</button>
-                <button onclick="showOperatorHelp()" class="icon-btn help-btn" title="راهنمای پنل" aria-label="راهنما">؟</button>
-                <button onclick="logout()" class="icon-btn logout-btn" style="background: var(--danger-bg); color: var(--danger-color); border-color: var(--error-color); border-radius: 8px; font-size: 14px; padding: 0 16px; height: 42px; box-sizing: border-box;" title="خروج از حساب کاربری">خروج <i data-lucide="log-out" style="width: 16px; height: 16px; margin-right: 6px;"></i></button>
-            </div>
+            <aside class="op-side">
+                <section id="opControlStrip" class="op-card glass op-pane" data-pane="live" style="display: none;" aria-label="میز کنترل"></section>
+                <section class="op-card glass op-pane" data-pane="log">
+                    <h2>آخرین امتیازها</h2>
+                    <div id="opRecent"></div>
+                </section>
+                <section class="op-card glass op-pane" data-pane="more">
+                    <h2>ابزارهای جدول</h2>
+                    <button type="button" onclick="openJudgesBreakdownModal()" class="ctl-btn" title="مشاهده جدول تفکیک داوران"><i data-lucide="table"></i> <span>جدول تفکیک داوران</span></button>
+                    <div class="op-snap">
+                        <button type="button" onclick="takeSnapshot()" class="ctl-btn" title="ثبت تصویر از وضعیت فعلی جدول"><i data-lucide="camera"></i> <span>ثبت تصویر جدول</span></button>
+                        <label title="مستندسازی و دانلود اسکرین‌شات"><input type="checkbox" id="autoSnapshotToggle" onchange="toggleAutoSnapshot(true)"> خودکار</label>
+                    </div>
+                    <div class="op-phone">
+                        <h2>بخش‌ها</h2>
+                        <button type="button" onclick="openFieldJudging()" class="ctl-btn nav-judging" hidden><i data-lucide="smartphone"></i> <span>داوری میدانی</span></button>
+                        <button type="button" onclick="openManageModal()" class="ctl-btn nav-manager"><i data-lucide="sliders-horizontal"></i> <span>مدیریت مسابقه</span></button>
+                        <button type="button" onclick="openSettings()" class="ctl-btn nav-manager"><i data-lucide="settings"></i> <span>تنظیمات</span></button>
+                        <button type="button" onclick="OPF.tool('registrations')" class="ctl-btn nav-regs" hidden><i data-lucide="notebook-pen"></i> <span>ثبت‌نام‌ها</span> <b class="ctl-badge" hidden></b></button>
+                        <a class="ctl-btn nav-analysis" href="#" target="_blank" rel="noopener"><i data-lucide="chart-column"></i> <span>اتاق آنالیز</span></a>
+                        <button type="button" onclick="showOperatorHelp()" class="ctl-btn"><i data-lucide="circle-help"></i> <span>راهنما</span></button>
+                        <button type="button" onclick="logout()" class="ctl-btn"><i data-lucide="log-out"></i> <span>خروج</span></button>
+                    </div>
+                </section>
+            </aside>
         </div>
 
-        <div id="lockWarning" style="display: none; background: rgba(255, 76, 76, 0.2); border: 1px solid var(--error-color); color: var(--error-color); padding: 15px; border-radius: 10px; text-align: center; margin-bottom: 20px; font-weight: bold;">
-            <i data-lucide="lock"></i> این مسابقه به پایان رسیده یا توسط سوپرادمین قفل شده است و امکان تغییر امتیاز یا تنظیمات وجود ندارد. (پایان مسابقه از «تاریخچه تغییرات» و قفل سوپرادمین از پنل او باز می‌شود.)
-        </div>
-
-        <div id="opControlStrip" class="op-control-strip glass" style="display: none;" aria-label="میز کنترل"></div>
-
-        <div class="glass" style="padding: 20px; margin-bottom: 30px; text-align: center;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
-                <h3 style="margin:0; text-align: right; display: flex; align-items: center; gap: 8px;">
-                    <i data-lucide="layers" style="width: 20px; height: 20px; color: var(--blue-color);"></i>
-                    <span>امتیازدهی گروهی (مراحل)</span>
-                </h3>
-                <button type="button" onclick="openJudgesBreakdownModal()" class="icon-btn" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.25), rgba(79, 70, 229, 0.25)); border: 1px solid rgba(79, 70, 229, 0.45); color: var(--tx-indigo); padding: 8px 16px; border-radius: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-size: 13px;" title="مشاهده جدول تفکیک امتیازات تمام داوران">
-                    <i data-lucide="table" style="width: 16px; height: 16px;"></i>
-                    <span>جدول تفکیک داوران (تمام مراحل)</span>
-                </button>
-            </div>
-            <div id="stagesButtons" style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;"></div>
-        </div>
-
-        <h3 style="text-align: center;">پیش‌نمایش جدول زنده و امتیازدهی لحظه‌ای داوران</h3>
-        <div id="boardContainer" class="board-container" style="max-width: 900px;"></div>
+        <nav class="op-dock" aria-label="بخش‌های پنل">
+            <button type="button" data-pane="score" onclick="setOpPane('score')" class="on"><i data-lucide="list-ordered"></i> <span>امتیازدهی</span></button>
+            <button type="button" data-pane="live" onclick="setOpPane('live')"><i data-lucide="timer"></i> <span>کنترل زنده</span></button>
+            <button type="button" data-pane="log" onclick="setOpPane('log')"><i data-lucide="history"></i> <span>آخرین‌ها</span></button>
+            <button type="button" data-pane="more" onclick="setOpPane('more')"><i data-lucide="ellipsis"></i> <span>بیشتر</span></button>
+        </nav>
     </div>
 
     <!-- Modal Score Entry with Judges Breakdown & Stage Ranking Mode -->
@@ -94,7 +119,7 @@
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
                 <div>
                     <h2 id="scoreStageTitle" style="margin: 0 0 4px 0; font-size: 20px;">ثبت امتیاز گروهی</h2>
-                    <div id="scoreStageSubtitle" style="font-size: 13px; opacity: 0.85;">نمایش سهم ثبت‌شده هر داور به تفکیک نام و مجموع کل امتیاز داوران</div>
+                    <div id="scoreStageSubtitle" style="font-size: 14px; opacity: 0.85;">نمایش سهم ثبت‌شده هر داور به تفکیک نام و مجموع کل امتیاز داوران</div>
                 </div>
                 <button type="button" class="close-btn" style="position: static; font-size: 24px; line-height: 1;" onclick="closeGuardedModal('scoreModal', 'score')">&times;</button>
             </div>
@@ -104,7 +129,7 @@
 
             <!-- View Mode Switcher (ترتیب عادی تیم‌ها در برابر رده‌بندی مرحله) -->
             <div class="stage-view-mode-bar">
-                <span style="font-size: 12px; font-weight: 700; color: var(--text-color); display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 13px; font-weight: 700; color: var(--text-color); display: flex; align-items: center; gap: 6px;">
                     <i data-lucide="sliders" style="width: 14px; height: 14px;"></i> حالت نمایش تیم‌ها:
                 </span>
                 <div class="stage-view-segmented">
@@ -124,7 +149,7 @@
 
             <input type="hidden" id="currentStageId">
             <div id="scoreTeamsList" style="margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; flex-grow: 1; padding: 4px;"></div>
-            <button onclick="saveScores()" style="padding: 14px; width: 100%; background: linear-gradient(135deg, #10b981, #059669); border: 1px solid #059669; border-radius: 10px; color: #fff; text-shadow: none; font-size: 17px; font-weight: bold; cursor: pointer;" title="ثبت امتیازهای وارد شده در جدول">ثبت و بروزرسانی جدول</button>
+            <button onclick="saveScores()" class="btn-primary btn-wide" title="ثبت امتیازهای وارد شده در جدول">ثبت و بروزرسانی جدول</button>
         </div>
     </div>
 
@@ -133,16 +158,16 @@
         <div class="modal-content glass" style="max-width: 1150px; width: 95%; max-height: 90vh; display: flex; flex-direction: column; padding: 24px; border-radius: 16px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--glass-border); padding-bottom: 12px; flex-wrap: wrap; gap: 10px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                    <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(59,130,246,0.2); display: flex; align-items: center; justify-content: center; color: var(--blue-color);">
+                    <div style="width: 38px; height: 38px; border-radius: 12px; background: rgba(59,130,246,0.2); display: flex; align-items: center; justify-content: center; color: var(--blue-color);">
                         <i data-lucide="table" style="width: 20px; height: 20px;"></i>
                     </div>
                     <div>
                         <h3 style="margin: 0; font-size: 18px;">کارنامه و جدول تفکیک داوری مراحل</h3>
-                        <span style="font-size: 12px; opacity: 0.75;">امتیازات جدا از هم به نام هر داور و مجموع همه داوران</span>
+                        <span style="font-size: 13px; opacity: 0.75;">امتیازات جدا از هم به نام هر داور و مجموع همه داوران</span>
                     </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
-                    <button type="button" onclick="exportJudgesBreakdownToCsv()" class="icon-btn" style="padding: 6px 14px; font-size: 13px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;" title="خروجی اکسل CSV"><i data-lucide="download" style="width: 14px; height: 14px;"></i> خروجی اکسل</button>
+                    <button type="button" onclick="exportJudgesBreakdownToCsv()" class="icon-btn" style="padding: 6px 14px; font-size: 14px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;" title="خروجی اکسل CSV"><i data-lucide="download" style="width: 14px; height: 14px;"></i> خروجی اکسل</button>
                     <button type="button" class="close-btn" style="position: static; font-size: 24px; line-height: 1;" onclick="closeJudgesBreakdownModal()">&times;</button>
                 </div>
             </div>
@@ -154,11 +179,11 @@
 
             <!-- View Mode Switcher and Stage Info for Breakdown Modal -->
             <div class="stage-view-mode-bar" style="margin-bottom: 12px;">
-                <div id="breakdownStageInfo" style="font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                <div id="breakdownStageInfo" style="font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px;">
                     <!-- Injected by JS -->
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 12px; opacity: 0.85; font-weight: 600;">نحوه مرتب‌سازی جدول:</span>
+                    <span style="font-size: 13px; opacity: 0.85; font-weight: 600;">نحوه مرتب‌سازی جدول:</span>
                     <div class="stage-view-segmented">
                         <button type="button" class="stage-view-btn active" id="breakdownSortNormalBtn" onclick="setBreakdownSortMode('normal')">
                             <i data-lucide="list" style="width: 13px; height: 13px;"></i>
@@ -173,7 +198,7 @@
             </div>
 
             <!-- Table Container -->
-            <div style="overflow-x: auto; overflow-y: auto; flex-grow: 1; border: 1px solid var(--glass-border); border-radius: 10px; background: rgba(0,0,0,0.15);" id="breakdownTableWrapper">
+            <div style="overflow-x: auto; overflow-y: auto; flex-grow: 1; border: 1px solid var(--glass-border); border-radius: 12px; background: rgba(0,0,0,0.15);" id="breakdownTableWrapper">
                 <!-- Table dynamically injected -->
             </div>
         </div>
@@ -185,7 +210,7 @@
             <button type="button" class="close-btn" onclick="closeGuardedModal('logsModal', 'logs')">&times;</button>
             <h2 id="logsTeamName">تاریخچه امتیازات</h2>
             <div id="logsList" style="max-height: 400px; overflow-y: auto; margin-bottom: 20px; padding-left: 10px; display: flex; flex-direction: column; gap: 10px;"></div>
-            <button onclick="saveLogs()" style="padding: 15px; width: 100%; background: rgba(0, 255, 136, 0.4); font-size: 18px;" title="ذخیره تغییرات تاریخچه امتیازها">ذخیره تغییرات</button>
+            <button onclick="saveLogs()" class="btn-primary btn-wide" title="ذخیره تغییرات تاریخچه امتیازها">ذخیره تغییرات</button>
         </div>
     </div>
 
@@ -194,23 +219,39 @@
         <div class="modal-content glass">
             <button type="button" class="close-btn" onclick="closeSettings()">&times;</button>
             <h2>تنظیمات مسابقه</h2>
+            <nav class="setup-jump" aria-label="بخش‌های فرم"><button type="button" onclick="document.getElementById('setInfo').scrollIntoView({ block: 'start' })">اطلاعات کلی</button><button type="button" onclick="document.getElementById('setStages').scrollIntoView({ block: 'start' })">مراحل</button><button type="button" onclick="document.getElementById('setTeams').scrollIntoView({ block: 'start' })">تیم‌ها</button><button type="button" onclick="document.getElementById('setField').scrollIntoView({ block: 'start' })">داوری میدانی</button></nav>
             
-            <label>نام سازمان:</label>
+            <section class="form-group" id="setInfo"><h3>مشخصات و لوگو</h3>
+        <label>نام سازمان:</label>
             <input type="text" id="editOrgName" class="settings-input">
                         <label>عنوان مسابقه:</label>
             <input type="text" id="editCampTitle" class="settings-input">
+        
+            <label>لوگوی سازمان:</label>
+            <div class="tabs">
+                <button class="tab-btn active" id="tabUrlBtn" onclick="setLogoMode('url')" title="استفاده از آدرس اینترنتی تصویر">لینک عکس</button>
+                <button class="tab-btn" id="tabUploadBtn" onclick="setLogoMode('upload')" title="آپلود تصویر از دستگاه">آپلود از دستگاه</button>
+            </div>
+            <input type="text" id="editLogoUrl" class="settings-input">
+            <input type="file" id="editLogoFile" accept="image/*" style="display: none; width: 100%; padding: 10px; margin-bottom: 15px; box-sizing: border-box; background: var(--input-bg);" onchange="handleFileUpload(event)">
+            <input type="hidden" id="editLogoBase64">
+            <div style="text-align: center;">
+                <img id="editLogoPreview" style="display:none; max-height: 60px; border-radius: 8px; margin-bottom: 15px;">
+            </div>
+        </section>
 
-            <label>نوع مسابقه و شیوه امتیازدهی:</label>
+        <section class="form-group" id="setType"><h3>نوع مسابقه و نمایش</h3>
+        <label>نوع مسابقه و شیوه امتیازدهی:</label>
             <select id="editCampType" class="settings-input" onchange="toggleEditTieredSettings()">
                 <option value="simple">مسابقه ساده (فقط یک اپراتور)</option>
                 <option value="professional">مسابقه حرفه‌ای (امتیازدهی عادی/مستقیم داوران)</option>
                 <option value="tiered">مسابقه پلکانی (محاسبه امتیازات مراحل بر اساس رتبه و بستن مرحله)</option>
             </select>
 
-            <div id="editTieredSection" style="display: none; margin-bottom: 15px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; padding: 12px 14px;">
+            <div id="editTieredSection" style="display: none; margin-bottom: 15px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 12px 14px;">
                 <label style="margin-top: 0; font-weight: 700; color: var(--text-color);">جدول امتیازات پلکانی (از رتبه اول به بعد، جدا شده با کاما):</label>
                 <input type="text" id="editTieredPointsLadder" class="settings-input" placeholder="500, 400, 300, 200, 100" value="500, 400, 300, 200, 100" style="margin-bottom: 6px;">
-                <div style="font-size: 12px; opacity: 0.8; line-height: 1.4;">در حالت مسابقه پلکانی، ثبت امتیاز داوران تغییری در جدول اصلی ایجاد نمی‌کند تا زمانی که اپراتور دکمه بستن مرحله و محاسبه امتیازات را فشار دهد.</div>
+                <div style="font-size: 13px; opacity: 0.8; line-height: 1.4;">در حالت مسابقه پلکانی، ثبت امتیاز داوران تغییری در جدول اصلی ایجاد نمی‌کند تا زمانی که اپراتور دکمه بستن مرحله و محاسبه امتیازات را فشار دهد.</div>
             </div>
             
             <label>زبان اعداد اسکوربورد:</label>
@@ -223,31 +264,20 @@
                 <option value="rtl">راست‌چین (فارسی)</option>
                 <option value="ltr">چپ‌چین (انگلیسی)</option>
             </select>
-            
-            <label>لوگوی سازمان:</label>
-            <div class="tabs">
-                <button class="tab-btn active" id="tabUrlBtn" onclick="setLogoMode('url')" title="استفاده از آدرس اینترنتی تصویر">لینک عکس</button>
-                <button class="tab-btn" id="tabUploadBtn" onclick="setLogoMode('upload')" title="آپلود تصویر از دستگاه">آپلود از دستگاه</button>
-            </div>
-            <input type="text" id="editLogoUrl" class="settings-input">
-            <input type="file" id="editLogoFile" accept="image/*" style="display: none; width: 100%; padding: 10px; margin-bottom: 15px; box-sizing: border-box; background: var(--input-bg);" onchange="handleFileUpload(event)">
-            <input type="hidden" id="editLogoBase64">
-            <div style="text-align: center;">
-                <img id="editLogoPreview" style="display:none; max-height: 60px; border-radius: 5px; margin-bottom: 15px;">
-            </div>
+        </section>
 
-            <label>مراحل مسابقه:</label>
-            <div id="editStagesList" class="dynamic-list"></div>
+        <section class="form-group" id="setStages"><h3>مراحل مسابقه</h3>
+                    <div id="editStagesList" class="dynamic-list"></div>
             <button onclick="addEditStage()" class="icon-btn" style="width: 100%; margin-bottom: 20px;" title="افزودن مرحله جدید">+ افزودن مرحله</button>
+        </section>
 
-            <label>تیم‌ها:</label>
-            <div id="editTeamsList" class="dynamic-list"></div>
+        <section class="form-group" id="setTeams"><h3>تیم‌ها</h3>
+                    <div id="editTeamsList" class="dynamic-list"></div>
             <button onclick="addEditTeam()" class="icon-btn" style="width: 100%; margin-bottom: 20px;" title="افزودن تیم جدید">+ افزودن تیم</button>
+        </section>
 
-            <hr style="border: none; border-top: 1px solid var(--glass-border); margin: 20px 0;">
-            <h3 style="margin: 0 0 10px 0; font-size: 16px;">تنظیمات داوری میدانی و برچسب‌ها</h3>
-
-            <label>حالت داوری میدانی:</label>
+        <section class="form-group" id="setField"><h3>داوری میدانی و برچسب‌ها</h3>
+        <label>حالت داوری میدانی:</label>
             <select id="editFieldJudgingMode" class="settings-input" onchange="toggleEditFjSettings()">
                 <option value="free">حالت آزاد (ضریب ۵ - انتخاب آزادانه از ۵ تا ۱۰۰)</option>
                 <option value="restricted">حالت مقادیر مشخص و محدود</option>
@@ -262,7 +292,7 @@
             <div class="tag-manage-box">
                 <div style="display: flex; gap: 8px;">
                     <input type="text" id="editNewPosTagInput" placeholder="عنوان برچسب جدید (مثل: نظم)" class="settings-input" style="margin: 0;" onkeydown="if(event.key==='Enter'){event.preventDefault();addEditPosTagFromInput();}">
-                    <button type="button" onclick="addEditPosTagFromInput()" class="icon-btn" style="padding: 0 15px; color: var(--success-color);">+ افزودن</button>
+                    <button type="button" onclick="addEditPosTagFromInput()" class="icon-btn" style="padding: 0 15px; white-space: nowrap; font-size: 15px; color: var(--success-color);">+ افزودن</button>
                 </div>
                 <div id="editPosTagsList" class="tags-chips-list"></div>
             </div>
@@ -271,12 +301,13 @@
             <div class="tag-manage-box">
                 <div style="display: flex; gap: 8px;">
                     <input type="text" id="editNewNegTagInput" placeholder="عنوان برچسب جدید (مثل: بی‌نظمی)" class="settings-input" style="margin: 0;" onkeydown="if(event.key==='Enter'){event.preventDefault();addEditNegTagFromInput();}">
-                    <button type="button" onclick="addEditNegTagFromInput()" class="icon-btn" style="padding: 0 15px; color: var(--danger-color);">+ افزودن</button>
+                    <button type="button" onclick="addEditNegTagFromInput()" class="icon-btn" style="padding: 0 15px; white-space: nowrap; font-size: 15px; color: var(--danger-color);">+ افزودن</button>
                 </div>
                 <div id="editNegTagsList" class="tags-chips-list"></div>
             </div>
+        </section>
 
-            <div class="op-sticky-save"><button onclick="saveSettings()" style="padding: 15px; width: 100%; font-size: 18px; background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: 1px solid #059669; text-shadow: none;" title="ذخیره تغییرات تنظیمات">ذخیره تغییرات</button></div>
+        <div class="op-sticky-save"><button onclick="saveSettings()" class="btn-primary btn-wide" title="ذخیره تغییرات تنظیمات">ذخیره تغییرات</button></div>
         </div>
     </div>
 
@@ -299,7 +330,7 @@
                 <button id="fjBackBtn" onclick="backToFjGrid()" class="icon-btn" style="padding: 10px 20px; opacity: 0; pointer-events: none; transition: 0.3s;">بازگشت</button>
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <h2 id="fjMainTitle" style="margin: 0; font-size: 22px; transition: 0.3s; color: var(--text-color);">داوری میدانی</h2>
-                    <button id="fjTagConfigBtn" onclick="openFjTagConfigModal()" class="icon-btn" style="display: none; padding: 6px 12px; font-size: 13px; border-radius: 8px; background: rgba(147, 51, 234, 0.2); border-color: rgba(192, 132, 252, 0.4); color: var(--purple-color, #c084fc); cursor: pointer;" title="تنظیم برچسب‌ها و حالت داوری"><i data-lucide="tag" style="width: 14px; height: 14px; margin-left: 4px;"></i> برچسب‌ها</button>
+                    <button id="fjTagConfigBtn" onclick="openFjTagConfigModal()" class="icon-btn" style="display: none; padding: 6px 12px; font-size: 14px; border-radius: 8px; background: rgba(147, 51, 234, 0.2); border-color: rgba(192, 132, 252, 0.4); color: var(--purple-color, #c084fc); cursor: pointer;" title="تنظیم برچسب‌ها و حالت داوری"><i data-lucide="tag" style="width: 14px; height: 14px; margin-left: 4px;"></i> برچسب‌ها</button>
                 </div>
             </div>
 
@@ -325,12 +356,12 @@
             <div style="display: flex; align-items: center; gap: 8px;">
                 <button onclick="showRefereeHelp()" class="icon-btn help-btn" title="راهنمای داوری" aria-label="راهنما" style="width: 40px; height: 40px;">؟</button>
                 <button onclick="toggleTheme()" class="icon-btn theme-toggle-fj" style="width: 40px; height: 40px; border-radius: 50%; font-size: 18px; display: flex; align-items: center; justify-content: center; padding: 0;" title="تغییر پوسته"><i data-lucide="moon"></i></button>
-                <button id="fjLogoutBtn" onclick="logout()" class="icon-btn" style="display: none; padding: 6px 14px; font-size: 13px; border-radius: 20px; color: var(--tx-red, var(--danger-color)); border: 1px solid rgba(255, 76, 76, 0.4); background: rgba(255, 76, 76, 0.15); align-items: center; gap: 5px; cursor: pointer;" title="خروج از حساب"><i data-lucide="log-out" style="width: 14px; height: 14px;"></i> <span>خروج</span></button>
+                <button id="fjLogoutBtn" onclick="logout()" class="icon-btn" style="display: none; padding: 6px 14px; font-size: 14px; border-radius: 20px; color: var(--tx-red, var(--danger-color)); border: 1px solid rgba(255, 76, 76, 0.4); background: rgba(255, 76, 76, 0.15); align-items: center; gap: 5px; cursor: pointer;" title="خروج از حساب"><i data-lucide="log-out" style="width: 14px; height: 14px;"></i> <span>خروج</span></button>
                 <button id="fjCloseBtn" onclick="closeFieldJudging()" class="icon-btn remove-btn" style="width: 40px; height: 40px; border-radius: 50%; font-size: 20px; display: flex; align-items: center; justify-content: center; padding: 0;" title="بستن">×</button>
             </div>
         </div>
         
-        <div id="fjLockBanner" style="display: none; align-items: center; justify-content: center; gap: 8px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: var(--danger-color); padding: 9px 18px; margin: 12px 20px 0 20px; border-radius: 12px; font-size: 13px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+        <div id="fjLockBanner" style="display: none; align-items: center; justify-content: center; gap: 8px; background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: var(--danger-color); padding: 9px 18px; margin: 12px 20px 0 20px; border-radius: 12px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
             <i data-lucide="lock" style="width: 16px; height: 16px;"></i>
             <span>مسابقه در وضعیت قفل قرار دارد. ثبت یا تغییر امتیاز جدید غیرفعال است (حالت مشاهده).</span>
         </div>
@@ -349,7 +380,7 @@
                     <img id="fjTeamBannerImg" src="" alt="عکس تیم" class="fj-team-banner-img" onerror="this.style.display='none'; { const f = document.getElementById('fjTeamBannerPlaceholder'); if (f) f.style.display = 'flex'; };">
                     <div id="fjTeamBannerPlaceholder" class="fj-team-banner-placeholder" style="display: none;">
                         <i data-lucide="users" style="width: 44px; height: 44px; opacity: 0.65;"></i>
-                        <span style="font-size: 13px; opacity: 0.85; margin-top: 6px; font-weight: 500;">عکس تیم ثبت نشده است</span>
+                        <span style="font-size: 14px; opacity: 0.85; margin-top: 6px; font-weight: 500;">عکس تیم ثبت نشده است</span>
                     </div>
                     <div class="fj-team-banner-gradient-scrim"></div>
                 </div>
@@ -400,10 +431,10 @@
 
                 <!-- Big Submit Button (+ note / photo, same dialog as a long press) -->
                 <div class="fj-submit-row">
-                <button id="fjSubmitBtn" onclick="submitFjScore()" style="width: 100%; max-width: 400px; padding: 18px; box-sizing: border-box; font-size: 22px; border-radius: 15px; border: none; font-weight: bold; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 12px; transition: all 0.2s;">
+                <button id="fjSubmitBtn" onclick="submitFjScore()" style="width: 100%; max-width: 400px; padding: 18px; box-sizing: border-box; font-size: 22px; border-radius: 16px; border: none; font-weight: bold; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 12px; transition: all 0.2s;">
                     ثبت <span id="fjPreviewValue" dir="ltr" style="font-size: 26px;">+5</span>
                 </button>
-                <button type="button" id="fjNoteBtn" class="fj-note-btn" onclick="OPF.openNote()" style="display: none;" title="یادداشت یا عکس برای این امتیاز">📝 یادداشت/عکس</button>
+                <button type="button" id="fjNoteBtn" class="fj-note-btn" onclick="OPF.openNote()" style="display: none;" title="یادداشت یا عکس برای این امتیاز"><i data-lucide="notebook-pen"></i> یادداشت/عکس</button>
                 </div>
             </div>
         </div>
@@ -423,7 +454,7 @@
             <div class="fj-stage-info-banner">
                 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                     <div class="fj-stage-active-badge" id="fjActiveStageBadge">مرحله ۱</div>
-                    <div style="font-size: 13px; font-weight: 600; opacity: 0.9;" id="fjStageJudgedCount">تعداد تیم‌های ارزیابی‌شده: ۰ از ۰</div>
+                    <div style="font-size: 14px; font-weight: 600; opacity: 0.9;" id="fjStageJudgedCount">تعداد تیم‌های ارزیابی‌شده: ۰ از ۰</div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <div class="stage-view-segmented" style="background: rgba(0,0,0,0.25);">
@@ -519,24 +550,24 @@
             </div>
 
             <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">
-                <label style="font-size: 13px; font-weight: 600;">آدرس اینترنتی عکس (لینک مستقیم):</label>
+                <label style="font-size: 14px; font-weight: 600;">آدرس اینترنتی عکس (لینک مستقیم):</label>
                 <input type="text" id="profilePicUrlInput" placeholder="https://example.com/photo.jpg" class="settings-input" style="width: 100%; box-sizing: border-box; margin: 0;" oninput="previewModalProfilePic(this.value)">
 
-                <div style="text-align: center; font-size: 12px; opacity: 0.7; margin: 4px 0;">یا انتخاب فایل عکس از دستگاه:</div>
+                <div style="text-align: center; font-size: 13px; opacity: 0.7; margin: 4px 0;">یا انتخاب فایل عکس از دستگاه:</div>
                 
                 <input type="file" id="profilePicFileInput" accept="image/*" style="display: none;" onchange="handleProfilePicFile(this)">
-                <button type="button" onclick="document.getElementById('profilePicFileInput').click()" class="icon-btn" style="width: 100%; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; cursor: pointer;">
+                <button type="button" onclick="document.getElementById('profilePicFileInput').click()" class="icon-btn" style="width: 100%; padding: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; cursor: pointer;">
                     <i data-lucide="upload" style="width: 16px; height: 16px;"></i>
                     <span>انتخاب عکس از گوشی یا رایانه</span>
                 </button>
             </div>
 
             <div style="display: flex; gap: 10px;">
-                <button type="button" onclick="saveUserProfilePic()" class="icon-btn" style="flex: 2; padding: 12px; background: rgba(0, 255, 136, 0.4); font-weight: 700; border-radius: 10px; justify-content: center; cursor: pointer;">ذخیره عکس</button>
-                <button type="button" onclick="removeUserProfilePic()" class="icon-btn remove-btn" style="flex: 1; padding: 12px; border-radius: 10px; justify-content: center; cursor: pointer;" title="حذف عکس">حذف</button>
-                <button type="button" onclick="closeProfilePicModal()" class="icon-btn" style="flex: 1; padding: 12px; border-radius: 10px; justify-content: center; cursor: pointer;">انصراف</button>
+                <button type="button" onclick="saveUserProfilePic()" class="icon-btn" style="flex: 2; padding: 12px; background: rgba(0, 255, 136, 0.4); font-weight: 700; border-radius: 12px; justify-content: center; cursor: pointer;">ذخیره عکس</button>
+                <button type="button" onclick="removeUserProfilePic()" class="icon-btn remove-btn" style="flex: 1; padding: 12px; border-radius: 12px; justify-content: center; cursor: pointer;" title="حذف عکس">حذف</button>
+                <button type="button" onclick="closeProfilePicModal()" class="icon-btn" style="flex: 1; padding: 12px; border-radius: 12px; justify-content: center; cursor: pointer;">انصراف</button>
             </div>
-            <button type="button" onclick="closeProfilePicModal(); changeMyPassword();" class="icon-btn" style="width: 100%; margin-top: 10px; padding: 12px; border-radius: 10px; justify-content: center; display: flex; gap: 6px; align-items: center;"><i data-lucide="key-round"></i> تغییر رمز عبور من</button>
+            <button type="button" onclick="closeProfilePicModal(); changeMyPassword();" class="icon-btn" style="width: 100%; margin-top: 10px; padding: 12px; border-radius: 12px; justify-content: center; display: flex; gap: 6px; align-items: center;"><i data-lucide="key-round"></i> تغییر رمز عبور من</button>
         </div>
     </div>
 

@@ -3,58 +3,47 @@
 // Row colours depend on the theme.
 new MutationObserver(() => { if (currentUser && currentTeams.length) renderPreviewBoard(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
+// Phones show one part of the panel at a time (bottom bar).
+function setOpPane(name) {
+    document.getElementById('operatorSection').dataset.pane = name;
+    document.querySelectorAll('.op-dock button').forEach(b => b.classList.toggle('on', b.dataset.pane === name));
+    window.scrollTo(0, 0);
+}
+
+function stageHasScore(team, stageId) {
+    const v = team.stageScores && team.stageScores[stageId];
+    if (v !== undefined && v !== null && v !== '') return true;
+    const judges = team.judgeStageScores && team.judgeStageScores[stageId];
+    return !!judges && Object.keys(judges).length > 0;
+}
+
 function renderStagesButtons() {
     const container = document.getElementById('stagesButtons');
-    if (currentUser && currentUser.role === 'referee') {
-        container.parentElement.style.display = 'none';
-        return;
-    }
-    container.innerHTML = '';
-    currentStages.forEach(stage => {
-        const btn = document.createElement('button');
+    const html = currentStages.map(stage => {
         const criteria = getStageCriteria(stage);
-        btn.className = 'icon-btn';
-        
-        let tieredBadge = '';
-        if (currentCampType === 'tiered') {
-            const isClosed = currentClosedStages && currentClosedStages[stage.id];
-            if (isClosed) {
-                tieredBadge = `<span style="font-size: 12px; margin-right: 6px; background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(16, 185, 129, 0.45); color: var(--success-color); padding: 2px 7px; border-radius: 6px;">🔒 محاسبه شده</span>`;
-            } else {
-                tieredBadge = `<span style="font-size: 12px; margin-right: 6px; background: rgba(245, 158, 11, 0.25); border: 1px solid rgba(245, 158, 11, 0.45); color: var(--tx-amber); padding: 2px 7px; border-radius: 6px;">⏳ در حال برگزاری</span>`;
-            }
-        }
-
-        let multBadge = '';
-        if (stage.multiplier && stage.multiplier !== 1) {
-            multBadge = `<span style="font-size: 12px; margin-right: 5px; background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.45); color: var(--tx-indigo); padding: 2px 7px; border-radius: 6px; font-weight: 800;" title="ضریب این مرحله ${fmtNum(stage.multiplier, currentNumLang)} است">ضریب ${fmtNum(stage.multiplier, currentNumLang)}</span>`;
-        }
-
-        btn.innerHTML = `<span style="font-size: 14px; margin-left: 6px;">${criteria.unit === 'time' ? (criteria.timeOrder === 'asc' ? '⚡' : '⏳') : '🎯'}</span> <span>${esc(stage.name)}</span> <span style="font-size: 12px; opacity: 0.85; margin-right: 6px; background: rgba(255,255,255,0.12); padding: 2px 7px; border-radius: 6px;">${criteria.badgeText}</span>${multBadge}${tieredBadge}`;
-        btn.title = `ثبت و رده‌بندی برای ${esc(stage.name)} (${criteria.descText})`;
-        btn.style.padding = '8px 16px';
-        btn.style.display = 'inline-flex';
-        btn.style.alignItems = 'center';
-        if(isLocked) { btn.disabled = true; btn.style.opacity = '0.5'; }
-        btn.onclick = () => openScoreModal(stage.id);
-        container.appendChild(btn);
-    });
+        const done = currentTeams.filter(t => stageHasScore(t, stage.id)).length;
+        const closed = currentCampType === 'tiered' && currentClosedStages && currentClosedStages[stage.id];
+        const icon = closed ? 'lock' : criteria.unit === 'time' ? 'timer' : '';
+        const mult = stage.multiplier && stage.multiplier !== 1 ? `<small title="ضریب">×${fmtNum(stage.multiplier, currentNumLang)}</small>` : '';
+        const cls = `op-stage${stage.id === currentActiveStageId ? ' now' : ''}${closed ? ' closed' : ''}`;
+        return `<button type="button" class="${cls}" onclick="openScoreModal('${stage.id}')" title="${esc(criteria.descText)}"${isLocked ? ' disabled' : ''}>${icon ? `<i data-lucide="${icon}"></i>` : ''}<span>${esc(stage.name)}</span>${mult}<span class="op-count${done && done === currentTeams.length ? ' full' : ''}" dir="ltr">${fmtNum(done, currentNumLang)}/${fmtNum(currentTeams.length, currentNumLang)}</span></button>`;
+    }).join('');
+    if (container.dataset.html !== html) { container.innerHTML = html; container.dataset.html = html; }
+    container.parentElement.hidden = !currentStages.length;
 }
 
 function toggleSign(teamId) {
     if(isLocked) return;
     signs[teamId] = signs[teamId] === '-' ? '+' : '-';
+    showSign(teamId);
+}
+
+function showSign(teamId) {
     const btn = document.getElementById('tgl-' + teamId);
-    const inp = document.getElementById('inp-' + teamId);
-    if (signs[teamId] === '-') {
-        btn.innerText = '-';
-        btn.style.background = 'var(--danger-bg)'; btn.style.color = 'var(--danger-color)';
-        inp.style.color = 'var(--danger-color)';
-    } else {
-        btn.innerText = '+';
-        btn.style.background = 'rgba(0,255,136,0.3)'; btn.style.color = 'var(--success-color)';
-        inp.style.color = 'var(--success-color)';
-    }
+    const minus = signs[teamId] === '-';
+    btn.innerText = minus ? '−' : '+';
+    btn.classList.toggle('neg', minus);
+    document.getElementById('inp-' + teamId).classList.toggle('neg', minus);
 }
 
 function applyInstant(teamId) {
@@ -98,9 +87,9 @@ function handleInstantInputKey(event, teamId) {
         
         if (!instantConfirmState[teamId]) {
             instantConfirmState[teamId] = true;
-            inp.style.background = 'rgba(255, 165, 0, 0.3)';
+            inp.classList.add('confirm');
             btn.innerText = 'تایید؟';
-            btn.style.background = 'rgba(255, 165, 0, 0.3)';
+            btn.classList.add('confirm');
             
             setTimeout(() => {
                 if (instantConfirmState[teamId]) {
@@ -150,13 +139,13 @@ function startUndoTimer(teamId, logId) {
     btn.onclick = () => undoInstant(teamId, logId);
     
     let timeLeft = 8;
-    timerSpan.innerText = timeLeft;
+    timerSpan.innerText = fmtNum(timeLeft, currentNumLang);
     
     if(undoTimers[teamId]) clearInterval(undoTimers[teamId]);
     
     undoTimers[teamId] = setInterval(() => {
         timeLeft--;
-        timerSpan.innerText = timeLeft;
+        timerSpan.innerText = fmtNum(timeLeft, currentNumLang);
         if(timeLeft <= 0) {
             clearInterval(undoTimers[teamId]);
             if(uc) uc.style.display = 'none';
@@ -196,100 +185,103 @@ function exportCSV() {
 
 function resetConfirm(teamId, inp, btn) {
     instantConfirmState[teamId] = false;
-    if (inp) inp.style.background = 'var(--input-bg)';
+    if (inp) inp.classList.remove('confirm');
     if (btn) {
         btn.innerText = 'ثبت';
-        btn.style.background = 'rgba(255,255,255,0.1)';
+        btn.classList.remove('confirm');
     }
+}
+
+// Phones: tapping a team opens its score entry; on a computer it just puts the cursor there.
+function openOpRow(teamId) {
+    const row = document.getElementById('prev-team-' + teamId);
+    const open = !row.classList.contains('open');
+    document.querySelectorAll('.op-board-row.open').forEach(r => r.classList.remove('open'));
+    row.classList.toggle('open', open);
+    const inp = document.getElementById('inp-' + teamId);
+    if (open && !inp.disabled) inp.focus();
+}
+
+function filterOpRows() {
+    const q = document.getElementById('opFind').value.trim().toLowerCase();
+    let shown = 0;
+    currentTeams.forEach(t => {
+        const row = document.getElementById('prev-team-' + t.id);
+        const hit = !q || String(t.name).toLowerCase().includes(q);
+        if (row) row.hidden = !hit;
+        if (hit) shown++;
+    });
+    document.getElementById('opNoMatch').hidden = shown > 0;
+}
+
+// The latest scores, whoever gave them.
+function renderRecentScores() {
+    const el = document.getElementById('opRecent');
+    const items = [];
+    currentTeams.forEach(team => (team.scoreLogs || []).forEach(l => { if (l && l.type === 'instant') items.push({ l, team, at: l.createdAt || l.timestamp || 0 }); }));
+    items.sort((a, b) => b.at - a.at);
+    const html = items.slice(0, 8).map(({ l, team, at }) => {
+        const v = scoreNum(l.value);
+        const time = new Date(at).toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit' });
+        return `<div class="op-log"><i class="op-dot" style="background: ${safeColor(team.color, '#94a3b8')}"></i>
+            <div class="op-log-who"><b>${esc(team.name)}</b><small>${l.user ? esc(displayUserName(l.user)) + (l.tag ? '، ' + esc(l.tag) : '') : esc(l.tag || '')}</small></div>
+            <time>${time}</time><b class="op-delta ${v < 0 ? 'neg' : ''}" dir="ltr">${v < 0 ? '−' : '+'}${fmtNum(Math.abs(v), currentNumLang)}</b></div>`;
+    }).join('') || '<p class="op-empty">هنوز امتیازی ثبت نشده است.</p>';
+    if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
 
 function renderPreviewBoard() {
     const board = document.getElementById('boardContainer');
-    const ROW_HEIGHT = 80; 
-    
-    // FIX: DO NOT SORT visually in the operator panel! This prevents misclicks when updating scores rapidly.
-    const displayTeams = currentTeams; 
-    
-    displayTeams.forEach((team, index) => {
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const num = v => fmtNum(v, currentNumLang);
+
+    // The order never follows the score here: rows that jump around cause misclicks. The rank column shows the standing.
+    currentTeams.forEach(team => {
         let row = document.getElementById('prev-team-' + team.id);
         if (!signs[team.id]) signs[team.id] = '+';
-        const signColor = signs[team.id] === '-' ? 'var(--danger-color)' : 'var(--success-color)';
-        const signBg = signs[team.id] === '-' ? 'var(--danger-bg)' : 'rgba(0,255,136,0.3)';
-        
         if (!row) {
             row = document.createElement('div');
             row.id = 'prev-team-' + team.id;
-            row.className = 'op-board-row';
-            let stageSumForTeam = 0;
-            if (team.stageScores) {
-                for (let s in team.stageScores) stageSumForTeam += scoreNum(team.stageScores[s]);
-            }
+            row.className = 'op-row op-board-row';
             row.innerHTML = `
-                        <div class="team-row" style="border-right: 10px solid ${safeColor(team.color, '#fff')}; padding: 10px 15px; background-color: ${hexToRgba(team.color, 0.3)};">
-                            <div style="display: flex; align-items: center; gap: 12px; width: 30%; min-width: 0;">
-                                <div class="team-color-indicator" style="width: 25px; height: 25px; border-radius: 50%; background: ${safeColor(team.color, '#fff')}; flex-shrink: 0;"></div>
-                                <div style="display: flex; flex-direction: column; min-width: 0;">
-                                    <h3 class="team-name-op" style="margin: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(team.name)}</h3>
-                                    <span class="team-stages-summary" onclick="openJudgesBreakdownModal()" style="font-size: 12px; opacity: 0.85; cursor: pointer; color: var(--blue-color); display: flex; align-items: center; gap: 4px; margin-top: 2px;" title="مشاهده جدول تفکیک داوران"><i data-lucide="layers" style="width: 12px; height: 12px;"></i> مراحل: <strong>${stageSumForTeam}</strong> (مجموع داوران)</span>
-                                </div>
-                            </div>
-                            
-                            <div class="input-actions-container" id="ic-${team.id}" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 40%;">
-                                <input type="number" id="inp-${team.id}" class="stage-input" placeholder="امتیاز" aria-label="امتیاز لحظه‌ای" style="width: 60px; height: 35px; font-size: 18px; color: ${signColor}; padding: 0 5px; text-align: center;" value="" inputmode="numeric" onkeydown="handleInstantInputKey(event, '${team.id}')" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
-                                <button class="instant-btn" id="tgl-${team.id}" title="تغییر بین امتیاز مثبت و منفی" onclick="toggleSign('${team.id}')" style="background: ${signBg}; color: ${signColor}; width: 35px; height: 35px; border-radius: 5px; font-weight: bold; font-size: 20px;">${signs[team.id]}</button>
-                                <button class="instant-btn" onclick="applyInstant('${team.id}')" title="ثبت امتیاز لحظه‌ای برای این تیم" style="background: rgba(255,255,255,0.1); width: 45px; height: 35px; border-radius: 5px; border: 1px solid var(--glass-border);">ثبت</button>
-                            </div>
-                            <div class="undo-container" id="uc-${team.id}" style="display: none; align-items: center; justify-content: center; width: 40%;">
-                                <button onclick="undoInstant('${team.id}', '')" title="لغو آخرین تغییر امتیاز لحظه‌ای" id="undo-btn-${team.id}" style="background: var(--danger-bg); color: var(--danger-color); height: 35px; border-radius: 5px; border: 1px solid var(--danger-color); padding: 0 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                                    <i data-lucide="x-circle" style="width: 18px;"></i>
-                                    لغو (<span id="undo-timer-${team.id}">8</span>)
-                                </button>
-                            </div>
-
-                            <div style="display: flex; align-items: center; justify-content: flex-end; gap: 15px; width: 30%;">
-                                <h3 class="score-val" dir="ltr" style="margin: 0; font-size: 26px;">${fmtNum(team.score, currentNumLang)}</h3>
-                                <button class="icon-btn log-btn" onclick="openLogsModal('${team.id}')" title="تاریخچه امتیازات" style="padding: 5px 10px; font-size: 18px;"><i data-lucide="history"></i></button>
-                            </div>
-                        </div>
-                    `;
+                <span class="op-rank"></span>
+                <button type="button" class="op-team" onclick="openOpRow('${team.id}')"><i class="op-dot team-color-indicator"></i><span class="team-name-op"></span></button>
+                <button type="button" class="op-cell team-stages-summary" onclick="openJudgesBreakdownModal()" title="مشاهده جدول تفکیک داوران"></button>
+                <span class="op-cell op-instant"></span>
+                <b class="score-val" dir="ltr"></b>
+                <div class="op-entry" id="ic-${team.id}">
+                    <button type="button" class="instant-btn op-sign" id="tgl-${team.id}" title="تغییر بین امتیاز مثبت و منفی" onclick="toggleSign('${team.id}')">+</button>
+                    <input type="number" id="inp-${team.id}" class="stage-input" placeholder="امتیاز" aria-label="امتیاز لحظه‌ای" value="" inputmode="numeric" onkeydown="handleInstantInputKey(event, '${team.id}')" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                    <button type="button" class="instant-btn op-save" onclick="applyInstant('${team.id}')" title="ثبت امتیاز لحظه‌ای برای این تیم">ثبت</button>
+                </div>
+                <div class="op-entry op-undo" id="uc-${team.id}" style="display: none;">
+                    <button type="button" id="undo-btn-${team.id}" title="لغو آخرین تغییر امتیاز لحظه‌ای"><i data-lucide="undo-2"></i> <span>لغو (<span id="undo-timer-${team.id}"></span>)</span></button>
+                </div>
+                <button type="button" class="log-btn" onclick="openLogsModal('${team.id}')" title="تاریخچه امتیازات"><i data-lucide="history"></i></button>`;
             board.appendChild(row);
+            showSign(team.id);
         }
-            refreshIcons();
-        
-        row.querySelector('.team-row').style.borderRightColor = team.color;
-        row.querySelector('.team-row').style.backgroundColor = document.documentElement.getAttribute('data-theme') === 'dark' ? hexToRgba(team.color, 0.3) : rowTint(team.color, 'soft');
-        row.querySelector('.team-color-indicator').style.background = team.color;
-        row.querySelector('h3').innerText = team.name;
-        row.querySelector('.score-val').innerText = fmtNum(team.score, currentNumLang);
-        const sSumEl = row.querySelector('.team-stages-summary');
-        if (sSumEl) {
-            let curStageSum = 0;
-            if (team.stageScores) {
-                for (let s in team.stageScores) curStageSum += scoreNum(team.stageScores[s]);
-            }
-            sSumEl.innerHTML = `<i data-lucide="layers" style="width: 12px; height: 12px;"></i> مراحل: <strong>${fmtNum(curStageSum, currentNumLang)}</strong> (مجموع داوران)`;
-        }
-        
-        const btns = row.querySelectorAll('.instant-btn');
-        const inp = row.querySelector('.stage-input');
-        const logBtn = row.querySelector('.log-btn');
-        if(isLocked) {
-            btns.forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
-            inp.disabled = true; inp.style.opacity = '0.5';
-            logBtn.disabled = true; logBtn.style.opacity = '0.5';
-        } else {
-            btns.forEach(b => { b.disabled = false; b.style.opacity = '1'; });
-            inp.disabled = false; inp.style.opacity = '1';
-            logBtn.disabled = false; logBtn.style.opacity = '1';
-        }
-
-        // row.style.top = index * ROW_HEIGHT + 'px';
+        const instant = (team.scoreLogs || []).reduce((sum, l) => sum + (l && l.type === 'instant' ? scoreNum(l.value) : 0), 0);
+        const total = scoreNum(team.score);
+        const set = (sel, text) => { const el = row.querySelector(sel); if (el.textContent !== String(text)) el.textContent = text; };
+        const rank = 1 + currentTeams.filter(t => scoreNum(t.score) > total).length;
+        row.classList.toggle('lead', rank === 1 && total > 0);
+        row.style.setProperty('--team', safeColor(team.color, '#94a3b8'));
+        row.style.backgroundColor = dark ? hexToRgba(team.color, 0.3) : rowTint(team.color, 'soft');
+        set('.op-rank', num(rank));
+        set('.team-name-op', team.name);
+        // What is not an instant score comes from the stages (multipliers and rank points included).
+        set('.team-stages-summary', num(Math.round((total - instant) * 100) / 100));
+        set('.op-instant', num(Math.round(instant * 100) / 100));
+        set('.score-val', num(team.score));
+        row.querySelectorAll('.instant-btn, .stage-input, .log-btn').forEach(el => { el.disabled = !!isLocked; });
     });
 
-    const existingIds = new Set(displayTeams.map(t => 'prev-team-' + t.id));
+    const existingIds = new Set(currentTeams.map(t => 'prev-team-' + t.id));
     Array.from(board.children).forEach(child => {
         if(!existingIds.has(child.id)) child.remove();
     });
-
-    board.style.height = 'auto';
+    filterOpRows();
+    renderRecentScores();
+    renderStagesButtons();
 }

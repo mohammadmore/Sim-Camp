@@ -3,7 +3,7 @@
 #loginSection { width: min(400px, calc(100% - 32px)); box-sizing: border-box; }
 #loginSection .settings-input { margin-bottom: 12px; }
 #loginSection .login-btn { width: 100%; padding: 13px 20px; border-radius: var(--radius-md); font-size: 16px; }
-.org-login-link { background: transparent; border: none; box-shadow: none; font-size: 13px; text-decoration: underline; cursor: pointer; color: var(--text-color); opacity: 0.85; min-height: 40px; margin-top: 6px; padding: 8px 12px; }
+.org-login-link { background: transparent; border: none; box-shadow: none; font-size: 14px; text-decoration: underline; cursor: pointer; color: var(--text-color); opacity: 0.85; min-height: 40px; margin-top: 6px; padding: 8px 12px; }
 
 /* Dashboard toolbar: equal-width buttons, one primary (new) and one danger (log out) */
 .action-buttons-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 30px; }
@@ -15,7 +15,7 @@
 @media (min-width: 651px) and (max-width: 960px) {
     /* Tablets: five equal columns, icon above the label (two even rows for the superadmin) */
     .action-buttons-container { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-    .main-action-btn { flex-direction: column; gap: 4px; padding: 10px 6px; font-size: 13px; }
+    .main-action-btn { flex-direction: column; gap: 4px; padding: 10px 6px; font-size: 14px; }
 }
 @media (max-width: 650px) {
     .action-buttons-container > .main-action-btn:first-child { grid-column: 1 / -1; flex-direction: row; gap: 8px; font-size: 15px; padding: 12px; }
@@ -27,20 +27,25 @@
 .camp-card { border-radius: var(--radius-lg); text-align: right; }
 .camp-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .camp-card-head h3 { margin: 0 0 8px 0; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
-.camp-card-org { font-size: 13px; opacity: 0.8; display: flex; align-items: center; gap: 5px; }
+.camp-card-org { font-size: 14px; opacity: 0.8; display: flex; align-items: center; gap: 5px; }
 .camp-card-org .lucide { width: 14px; height: 14px; flex-shrink: 0; }
 .camp-card .camp-badge { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .camp-card .camp-badge .lucide { width: 14px; height: 14px; }
-.camp-actions { margin-top: 0; }
-.camp-actions button, .camp-actions a { min-height: 40px; font-weight: 600; font-size: 13px; border-radius: var(--radius-sm); box-sizing: border-box; }
-.camp-actions .camp-link { background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(37, 99, 235, 0.3); }
-.camp-more { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; border-top: 1px solid var(--glass-border); }
-.camp-more button {
-    flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px;
-    padding: 6px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-sm); color: var(--text-color);
-    background: transparent; border: 1px solid var(--glass-border); box-shadow: none;
-}
-.camp-more .lucide, .camp-more svg { width: 14px; height: 14px; }
+.camp-card { transition: opacity 0.3s; }
+.camp-card.menu-open { z-index: 20; position: relative; }
+.camp-card-title { min-width: 0; }
+.camp-menu-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; background: transparent; border-color: transparent; box-shadow: none; margin: -6px 0; margin-inline-end: -8px; }
+.camp-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 14px; }
+.camp-stats > span { display: inline-flex; align-items: center; gap: 6px; }
+.camp-stats svg { width: 16px; height: 16px; flex: none; }
+.badge-archived { background: var(--input-bg); border: 1px solid var(--glass-border); }
+.camp-actions { margin-top: auto; }
+.camp-actions a { min-height: 44px; font-weight: 700; font-size: 15px; border-radius: var(--radius-md); box-sizing: border-box; background: var(--input-bg); border: 1px solid var(--glass-border); }
+.camp-actions .camp-main { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.camp-links { display: flex; justify-content: space-between; gap: 4px; border-top: 1px solid var(--glass-border); padding-top: 8px; margin-bottom: -8px; }
+.camp-links button, .camp-links a { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 6px; font-size: 14px; color: var(--text-color); text-decoration: none; background: none; border: 0; border-radius: var(--radius-sm); box-shadow: none; white-space: nowrap; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.camp-links a:hover, .camp-links button:hover { background: var(--input-focus); }
+.camp-links svg { width: 16px; height: 16px; }
 
 /* Camp form */
 #setupModal { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 1200; overflow-y: auto; padding: 25px 12px; box-sizing: border-box; align-items: center; justify-content: center; }
@@ -59,27 +64,23 @@
 .setup-save-top { padding: 10px 22px; min-height: 40px; }
 #saveCampBtn { padding: 15px; width: 100%; font-size: 18px; margin-top: 8px; }
 .setup-jump { margin: 0; }
-.setup-jump a { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 14px; font-size: 13px; box-sizing: border-box; }
-#orgName, #teamsList, #stagesList, #usersList, #safFormExtras { scroll-margin-top: 140px; }
+.setup-jump a { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 14px; font-size: 14px; box-sizing: border-box; }
+#orgName, #grpTeams, #teamsList, #grpStages, #stagesList, #usersList, #safFormExtras { scroll-margin-top: 190px; }
 @media (max-width: 650px) {
     /* Phones: the form fills the screen instead of floating in a narrow card */
     #setupModal { padding: 0; align-items: stretch; }
     #setupSection { --pad: 16px; width: 100%; max-width: none; max-height: none; min-height: 100%; margin: 0; border-radius: 0; border: none; }
     #setupSection .setup-sticky-head { border-radius: 0; padding-top: calc(12px + env(safe-area-inset-top)); }
-    #setupFormTitle { font-size: 19px !important; }
+    #setupFormTitle { font-size: 20px !important; }
 }
 
-/* Logo source: segmented control */
-#setupSection .tabs { gap: 0; padding: 3px; border-radius: var(--radius-md); background: var(--input-bg); border: 1px solid var(--glass-border); }
-#setupSection .tab-btn { border: none; background: transparent; border-radius: calc(var(--radius-md) - 3px); min-height: 38px; font-weight: 600; box-shadow: none; }
-#setupSection .tab-btn.active, [data-theme="dark"] #setupSection .tab-btn.active { background: var(--primary); color: var(--on-primary); }
 #logoFilePick { margin-bottom: 15px; }
 
 /* Custom link and the read-only camp link: the address gets its own left-to-right line */
-.camp-link-url { display: block; margin: 4px 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--input-bg); border: 1px solid var(--glass-border); text-align: left; direction: ltr; word-break: break-all; font-size: 13px; }
+.camp-link-url { display: block; margin: 4px 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--input-bg); border: 1px solid var(--glass-border); text-align: left; direction: ltr; word-break: break-all; font-size: 14px; }
 @media (max-width: 600px) {
     .custom-id-row { flex-direction: column; }
-    .custom-id-prefix { max-width: none; white-space: normal; word-break: break-all; padding: 6px 10px; font-size: 12px; border-bottom: 1px solid var(--glass-border); }
+    .custom-id-prefix { max-width: none; white-space: normal; word-break: break-all; padding: 6px 10px; font-size: 13px; border-bottom: 1px solid var(--glass-border); }
 }
 
 /* Team / stage / user rows */
@@ -95,8 +96,8 @@
 .stage-grid .stage-unit-select { grid-area: unit; margin: 0; padding: 8px 10px; width: 100%; box-sizing: border-box; }
 .stage-grid .stage-mult { grid-area: mult; }
 .stage-grid .item-tools { grid-area: tools; }
-.stage-mult { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: var(--radius-sm); border: 1px solid var(--glass-border); font-size: 13px; white-space: nowrap; }
-.stage-mult input { width: 56px; padding: 5px; text-align: center; font-weight: 800; border-radius: 6px; }
+.stage-mult { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: var(--radius-sm); border: 1px solid var(--glass-border); font-size: 14px; white-space: nowrap; }
+.stage-mult input { width: 56px; padding: 5px; text-align: center; font-weight: 800; border-radius: 8px; }
 @media (max-width: 600px) {
     .stage-grid { grid-template-columns: 1fr auto; grid-template-areas: "name name" "unit unit" "mult tools"; }
     .stage-grid .stage-mult { justify-self: start; }
@@ -122,15 +123,15 @@
 .team-images > summary { min-height: 32px; display: flex; align-items: center; gap: 6px; }
 .img-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .img-row input[type="text"] { flex: 1; min-width: 120px; }
-.img-row .icon-btn { min-height: 36px; padding: 6px 12px; font-size: 13px; font-weight: 600; gap: 5px; white-space: nowrap; border-radius: var(--radius-sm); }
+.img-row .icon-btn { min-height: 36px; padding: 6px 12px; font-size: 14px; font-weight: 600; gap: 5px; white-space: nowrap; border-radius: var(--radius-sm); }
 .img-row .icon-btn .lucide { width: 14px; height: 14px; }
 .img-row .t-clear-img-btn, .img-row .u-clear-pic-btn { width: 36px; padding: 0; }
-.t-img-thumb { width: 64px; height: 36px; border-radius: 6px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--surface-2); display: flex; align-items: center; justify-content: center; position: relative; font-size: 16px; }
+.t-img-thumb { width: 64px; height: 36px; border-radius: 8px; overflow: hidden; border: 1px solid var(--glass-border); flex-shrink: 0; background: var(--surface-2); display: flex; align-items: center; justify-content: center; position: relative; font-size: 16px; }
 .t-img-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .t-img-thumb .lucide { width: 16px; height: 16px; opacity: 0.5; }
-.t-img-badge { position: absolute; bottom: 1px; right: 2px; font-size: 12px; line-height: 1.1; font-weight: 700; background: rgba(0,0,0,0.65); color: #fff; padding: 0 3px; border-radius: 3px; pointer-events: none; direction: ltr; }
+.t-img-badge { position: absolute; bottom: 1px; right: 2px; font-size: 13px; line-height: 1.1; font-weight: 700; background: rgba(0,0,0,0.65); color: #fff; padding: 0 3px; border-radius: 3px; pointer-events: none; direction: ltr; }
 .t-react-box { margin-top: 10px; padding: 10px; border-radius: var(--radius-sm); border: 1px dashed var(--glass-border); }
-.t-react-box > span { font-size: 12px; line-height: 1.7; opacity: 0.9; font-weight: 600; }
+.t-react-box > span { font-size: 13px; line-height: 1.7; opacity: 0.9; font-weight: 600; }
 .t-react-box .img-row { margin-top: 6px; }
 
 /* Tag boxes: the add button never wraps */
@@ -155,8 +156,8 @@
 
 /* Trash / organizers rows */
 .trash-row .manage-row button { min-height: 40px; border-radius: var(--radius-sm); }
-.trash-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; opacity: 0.85; }
-.trash-meta .camp-id-tag { font-family: monospace; font-size: 12px; }
+.trash-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; opacity: 0.85; }
+.trash-meta .camp-id-tag { font-family: monospace; font-size: 13px; }
 .help-body .sa-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 14px; border-radius: var(--radius-md); background: var(--input-bg); border: 1px solid var(--glass-border); }
 .help-body .sa-form h3 { margin: 0; font-size: 16px; }
 .help-body .sa-form .settings-input { margin: 0; }
@@ -173,10 +174,10 @@
 .lg-item .lg-field select, .lg-item .lg-field input, .lg-item .lg-name { min-height: 40px; }
 .lg-item { display: flex; flex-direction: column; gap: 10px; }
 .lg-item .adv-row > * { min-width: 0; }
-.lg-item .lg-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; min-width: 0; font-size: 12px; font-weight: 600; opacity: 0.95; }
+.lg-item .lg-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; min-width: 0; font-size: 13px; font-weight: 600; opacity: 0.95; }
 .lg-item .lg-field select, .lg-item .lg-field input { width: 100%; box-sizing: border-box; }
 .lg-item .lg-fields { display: flex; gap: 10px; flex-wrap: wrap; }
-.lg-camps-label { font-size: 12px; font-weight: 600; opacity: 0.9; }
+.lg-camps-label { font-size: 13px; font-weight: 600; opacity: 0.9; }
 .lg-item .adv-chip:has(input:checked) { background: rgba(37, 99, 235, 0.14); border-color: var(--primary); }
 
 /* Links dialog: every block the same shape (title, note, address, buttons; QR beside it) */
@@ -185,7 +186,7 @@
 .help-body .link-block .link-qr svg { width: 112px; height: 112px; }
 .help-body .link-info b { font-size: 15px; }
 .help-body .link-info .manage-note { margin: 0; }
-.help-body .link-info .manage-row button, .help-body .link-info .manage-link-btn { min-height: 40px; padding: 8px 14px; border-radius: var(--radius-sm); font-size: 13px; box-sizing: border-box; display: inline-flex; align-items: center; }
+.help-body .link-info .manage-row button, .help-body .link-info .manage-link-btn { min-height: 40px; padding: 8px 14px; border-radius: var(--radius-sm); font-size: 14px; box-sizing: border-box; display: inline-flex; align-items: center; }
 @media (max-width: 480px) {
     .help-body .link-block .link-qr svg { width: 84px; height: 84px; }
 }

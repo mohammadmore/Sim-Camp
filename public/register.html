@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=20">
+    <link rel="stylesheet" href="style.css?v=21">
     <title>ثبت‌نام تیم</title>
     <script src="i18n.js" data-scope="public"></script>
     <script src="common.js"></script>
+    <script src="icons.js"></script>
     <script src="features.js"></script>
     <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');</script>
 </head>
@@ -61,7 +62,7 @@
                     contact: document.getElementById('contact').value.trim()
                 })
             }).then(jsonOrThrow).then(r => {
-                document.getElementById('form').innerHTML = `<h2>✅</h2><p>${esc(r.message)}</p>`;
+                document.getElementById('form').innerHTML = `<h2><i data-lucide="circle-check"></i></h2><p>${esc(r.message)}</p>`;
             }).catch(e => { document.getElementById('msg').textContent = e.message; btn.disabled = false; });
         }
     </script>

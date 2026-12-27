@@ -177,10 +177,10 @@
     // ---- Camp cards and links ---------------------------------------------------------------
     S.cardAnalysis = function (camp) {
         const t = encodeURIComponent(Auth.get());
-        return `<a href="analysis.html?id=${encodeURIComponent(camp.id)}#t=${t}" target="_blank" rel="noopener" class="camp-link" title="اتاق آنالیز و کارنامه‌ها"><i data-lucide="bar-chart-3"></i> آنالیز</a>`;
+        return `<a href="analysis.html?id=${encodeURIComponent(camp.id)}#t=${t}" target="_blank" rel="noopener" title="اتاق آنالیز و کارنامه‌ها"><i data-lucide="bar-chart-3"></i> آنالیز</a>`;
     };
-    S.cardExtras = camp => `<button type="button" onclick="SAF.saveAsTemplate(${jsArg(camp.id)}, ${jsArg(camp.title || '')})" title="ذخیره تنظیمات این مسابقه به‌عنوان قالب"><i data-lucide="layout-template"></i> قالب</button>`;
-    S.ownerLabel = camp => (isSuper() && camp.owner ? `<div style="font-size: 12px; opacity: 0.75; margin-top: 4px;">برگزارکننده: ${esc(camp.owner)}</div>` : '');
+    S.cardExtras = camp => `<button type="button" role="menuitem" onclick="SAF.saveAsTemplate(${jsArg(camp.id)}, ${jsArg(camp.title || '')})" title="ذخیره تنظیمات این مسابقه به‌عنوان قالب"><i data-lucide="layout-template"></i> قالب</button>`;
+    S.ownerLabel = camp => (isSuper() && camp.owner ? `<div style="font-size: 13px; opacity: 0.75; margin-top: 4px;">برگزارکننده: ${esc(camp.owner)}</div>` : '');
 
     S.saveAsTemplate = async function (campId, title) {
         const name = await uiPrompt('نام قالب (تیم‌ها، مراحل، برچسب‌ها و تنظیمات امکانات ذخیره می‌شود؛ امتیازها و کاربران نه):', title);
@@ -246,7 +246,7 @@
         box.innerHTML = `
             ${currentCamp ? '' : `<div class="saf-template-row"><label for="safTemplate">شروع از قالب (اختیاری):</label>
                 <div class="manage-row"><select id="safTemplate" class="settings-input" style="margin:0"><option value="">— بدون قالب —</option>${tplOpts}</select>
-                <button type="button" id="safApplyTpl">اعمال</button><button type="button" id="safDelTpl" class="btn-danger" title="حذف قالب ذخیره‌شده">🗑</button></div></div>`}
+                <button type="button" id="safApplyTpl">اعمال</button><button type="button" id="safDelTpl" class="btn-danger" title="حذف قالب ذخیره‌شده"><i data-lucide="trash-2"></i></button></div></div>`}
             ${isSuper() && organizers.length ? `<label>برگزارکننده (مالک مسابقه):</label><select id="safOwner" class="settings-input"><option value="">— سوپرادمین —</option>${organizers.map(o => `<option value="${esc(o.id)}" ${c.ownerId === o.id ? 'selected' : ''}>${esc(o.name || o.username)}</option>`).join('')}</select>` : ''}
             <details class="adv-sec saf-adv" id="safAdvDetails"><summary><span>امکانات پیشرفته، نمایش و برند</span><span class="adv-state off">اختیاری</span></summary>
                 <div class="adv-body"><p class="manage-note">برای مسابقه‌های ساده لازم نیست چیزی را تغییر دهید. اپراتور هم همین تنظیمات را در «مدیریت مسابقه ← تنظیمات پیشرفته» دارد.</p><div id="safAdvEditor"></div></div></details>

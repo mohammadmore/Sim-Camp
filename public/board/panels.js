@@ -18,7 +18,7 @@ function panelHtml(kind, data) {
         const color = id => safeColor(((data.teams || []).find(t => t.id === id) || {}).color, 'transparent');
         const cols = b.rounds.map((r, i) => {
             const final = i === b.rounds.length - 1;
-            const head = final ? '🏆 ' + esc(L('فینال')) : esc(L('دور')) + ' ' + formatNumber(i + 1, lang);
+            const head = final ? '<i data-lucide="trophy"></i> ' + esc(L('فینال')) : esc(L('دور')) + ' ' + formatNumber(i + 1, lang);
             return `<div class="br-col${final ? ' br-final' : ''}"><div class="br-head">${head}</div>` + r.matches.map(m => `
                     <div class="br-match">${['a', 'b'].map(k => m[k]
                 ? `<div class="br-team ${m.winner && m.winner === m[k] ? 'win' : (m.winner ? 'lose' : '')}" style="--team:${color(m[k])}">${name(m[k])}</div>`

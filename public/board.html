@@ -10,12 +10,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=20">
+    <link rel="stylesheet" href="style.css?v=21">
     <link rel="stylesheet" href="board/board.css">
     <title>جدول زنده سیمولیشن کمپ</title>
     <script src="i18n.js" data-scope="public"></script>
     <script src="vendor/lucide-1.61.0.min.js"></script>
     <script src="common.js"></script>
+    <script src="icons.js"></script>
     <script src="board/theme.js"></script>
     <script src="features.js"></script>
     <script src="vendor/canvas-confetti-1.9.4.js"></script>
@@ -80,7 +81,7 @@
     </div>
 
     <div class="asva-spacer" style="flex-grow: 1; flex-shrink: 0; min-height: 20px;"></div>
-    <div id="tickerBar" class="ticker-bar" style="display: none;" aria-live="polite"><span class="ticker-icon">📣</span><div class="ticker-track"><span id="tickerText"></span></div></div>
+    <div id="tickerBar" class="ticker-bar" style="display: none;" aria-live="polite"><span class="ticker-icon"><i data-lucide="megaphone"></i></span><div class="ticker-track"><span id="tickerText"></span></div></div>
     <div id="sponsorLine" class="sponsor-line" style="display: none;"></div>
     <div class="asva-footer"><span class="en-credit">Powered by Asva Studio</span><span class="credit-divider"> | </span><span class="fa-credit">توسعه یافته توسط شرکت داده‌پردازان اسوا</span></div>
     
@@ -94,7 +95,7 @@
     <!-- Chance card -->
     <div id="chanceOverlay" class="chance-overlay" style="display: none;" aria-live="assertive">
         <div class="chance-card"><div class="chance-inner">
-            <div class="chance-back">🎴</div>
+            <div class="chance-back"><i data-lucide="gift"></i></div>
             <div class="chance-front"><div class="chance-kicker"></div><div class="chance-title"></div><div class="chance-text"></div><div class="chance-effect"></div></div>
         </div></div>
     </div>
@@ -108,7 +109,7 @@
     <div id="announceOverlay" class="announce-overlay" style="display: none;" aria-live="assertive">
         <div id="announceCountdown" class="announce-countdown"></div>
         <div id="announcePodium" class="announce-podium" style="display: none;">
-            <div class="announce-title">🏆 <span id="announceTitleText">نتایج نهایی</span></div>
+            <div class="announce-title"><i data-lucide="trophy"></i> <span id="announceTitleText">نتایج نهایی</span></div>
             <div id="announceSteps" class="podium-steps"></div>
         </div>
     </div>

@@ -122,9 +122,9 @@ function updateTeamImgThumb(textInput) {
         const isHappy = textInput.classList.contains('t-happy-image');
         const isSad = textInput.classList.contains('t-sad-image');
         if (isHappy) {
-            thumb.innerHTML = `<span>😄</span>`;
+            thumb.innerHTML = `<span><i data-lucide="smile"></i></span>`;
         } else if (isSad) {
-            thumb.innerHTML = `<span>😔</span>`;
+            thumb.innerHTML = `<span><i data-lucide="frown"></i></span>`;
         } else {
             thumb.innerHTML = `<i data-lucide="image"></i>` + badge;
         }

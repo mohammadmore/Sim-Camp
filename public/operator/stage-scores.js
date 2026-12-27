@@ -169,20 +169,20 @@ function renderScoreModalTeams(stageId) {
                     const scoreText = (r.isDnf || r.rank === '-') 
                         ? '۰ امتیاز (عدم اتمام)' 
                         : (activeMultiplier !== 1 
-                            ? `<span style="opacity: 0.8; font-size: 12px; margin-left: 4px;">(${faN(r.baseScore || Math.round(r.assignedScore / activeMultiplier))} × ${faN(activeMultiplier)})</span> ${faN(r.assignedScore)} امتیاز` 
+                            ? `<span style="opacity: 0.8; font-size: 13px; margin-left: 4px;">(${faN(r.baseScore || Math.round(r.assignedScore / activeMultiplier))} × ${faN(activeMultiplier)})</span> ${faN(r.assignedScore)} امتیاز` 
                             : `${faN(r.assignedScore)} امتیاز`);
                     return `
-                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: rgba(255,255,255,0.06); border-radius: 8px; margin-top: 5px; font-size: 13px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: rgba(255,255,255,0.06); border-radius: 8px; margin-top: 5px; font-size: 14px;">
                                 <div style="display: flex; align-items: center; gap: 8px;">
                                     <span style="font-weight: 800; min-width: 60px; color: ${r.rank === 1 ? 'var(--tx-gold)' : (r.rank === 2 ? 'var(--tx-silver)' : (r.rank === 3 ? 'var(--tx-bronze)' : 'var(--text-color)'))};">
-                                        ${r.isDnf || r.rank === '-' ? '🚫 عدم اتمام (-)' : `رتبه ${faN(r.rank)}`}
+                                        ${r.isDnf || r.rank === '-' ? '<i data-lucide="ban"></i> عدم اتمام (-)' : `رتبه ${faN(r.rank)}`}
                                     </span>
                                     <span style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: ${safeColor(r.teamColor, '#fff')};"></span>
                                     <span style="font-weight: 700;">${esc(r.teamName)}</span>
                                 </div>
                                 <div style="display: flex; align-items: center; gap: 14px;">
-                                    <span style="opacity: 0.8; font-size: 12px;">${r.isDnf ? 'بدون زمان (-)' : `${faN(r.rawValue)} ${criteria.unitLabel}`}</span>
-                                    <span style="background: rgba(16, 185, 129, 0.2); color: var(--success-color); border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 10px; border-radius: 12px; font-weight: 800; font-size: 13px;">${scoreText}</span>
+                                    <span style="opacity: 0.8; font-size: 13px;">${r.isDnf ? 'بدون زمان (-)' : `${faN(r.rawValue)} ${criteria.unitLabel}`}</span>
+                                    <span style="background: rgba(16, 185, 129, 0.2); color: var(--success-color); border: 1px solid rgba(16, 185, 129, 0.4); padding: 2px 10px; border-radius: 12px; font-weight: 800; font-size: 14px;">${scoreText}</span>
                                 </div>
                             </div>
                         `;}).join('');
@@ -192,16 +192,16 @@ function renderScoreModalTeams(stageId) {
                         <div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 12px; padding: 14px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                                 <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span style="background: var(--success-color); color: #fff; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 800;">🔒 بسته شده</span>
+                                    <span style="background: var(--success-color); color: #fff; padding: 3px 9px; border-radius: 8px; font-size: 13px; font-weight: 800;"><i data-lucide="lock"></i> بسته شده</span>
                                     <span style="font-weight: 700; color: var(--text-color);">امتیازات پلکانی محاسبه شده و به جدول اصلی اضافه شده‌اند.</span>
                                 </div>
-                                <button type="button" onclick="closeTieredStage('${stage.id}', true)" class="icon-btn" style="padding: 5px 12px; font-size: 12px; background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.35); border-radius: 8px; cursor: pointer;">
+                                <button type="button" onclick="closeTieredStage('${stage.id}', true)" class="icon-btn" style="padding: 5px 12px; font-size: 13px; background: rgba(239,68,68,0.15); color: #ef4444; border-color: rgba(239,68,68,0.35); border-radius: 8px; cursor: pointer;">
                                     <i data-lucide="unlock" style="width: 13px; height: 13px;"></i> بازگشایی مرحله
                                 </button>
                             </div>
-                            <div style="margin-top: 8px; font-size: 12px; opacity: 0.9; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <div style="margin-top: 8px; font-size: 13px; opacity: 0.9; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                 <span>جدول پایه: ${ladder.map(faN).join('، ')}</span>
-                                <span style="background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--tx-indigo); padding: 2px 8px; border-radius: 6px; font-weight: 800;">ضریب مرحله: ×${faN(activeMultiplier)}</span>
+                                <span style="background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(99, 102, 241, 0.4); color: var(--tx-indigo); padding: 2px 8px; border-radius: 8px; font-weight: 800;">ضریب مرحله: ×${faN(activeMultiplier)}</span>
                                 <span style="color: var(--tx-green); font-weight: 700;">امتیازات اعمال شده: ${effectiveLadder.map(faN).join('، ')} امتیاز</span>
                             </div>
                             ${resRowsHtml ? `<div style="margin-top: 10px; max-height: 190px; overflow-y: auto;">${resRowsHtml}</div>` : ''}
@@ -212,26 +212,26 @@ function renderScoreModalTeams(stageId) {
                         <div style="background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 12px; padding: 14px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
                                 <div style="display: flex; align-items: center; gap: 8px;">
-                                    <span style="background: #f59e0b; color: #fff; padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 800;">⏳ در حال برگزاری</span>
+                                    <span style="background: #f59e0b; color: #fff; padding: 3px 9px; border-radius: 8px; font-size: 13px; font-weight: 800;"><i data-lucide="hourglass"></i> در حال برگزاری</span>
                                     <strong style="color: var(--tx-blue); font-size: 14px;">مسابقه در حالت امتیازات پلکانی است</strong>
                                 </div>
                                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                                    <div style="display: inline-flex; align-items: center; gap: 5px; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.4); padding: 3px 8px; border-radius: 6px;" title="امکان تعریف یا ویرایش ضریب این مرحله">
-                                        <span style="font-size: 12px; color: var(--tx-indigo); font-weight: 700;">ضریب مرحله:</span>
-                                        <input type="number" id="modalStageMultiplierInput" step="0.5" min="0.1" value="${stageMultiplier}" style="width: 55px; margin: 0; padding: 2px 4px; text-align: center; font-size: 13px; font-weight: 800; border-radius: 5px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.35); color: #fff;" oninput="updateModalTieredPreview('${stage.id}')">
+                                    <div style="display: inline-flex; align-items: center; gap: 5px; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.4); padding: 3px 8px; border-radius: 8px;" title="امکان تعریف یا ویرایش ضریب این مرحله">
+                                        <span style="font-size: 13px; color: var(--tx-indigo); font-weight: 700;">ضریب مرحله:</span>
+                                        <input type="number" id="modalStageMultiplierInput" step="0.5" min="0.1" value="${stageMultiplier}" style="width: 55px; margin: 0; padding: 2px 4px; text-align: center; font-size: 14px; font-weight: 800; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.35); color: #fff;" oninput="updateModalTieredPreview('${stage.id}')">
                                     </div>
-                                    <span style="font-size: 12px; opacity: 0.85; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 6px;">جدول پایه: ${ladder.map(faN).join('، ')}</span>
+                                    <span style="font-size: 13px; opacity: 0.85; background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 8px;">جدول پایه: ${ladder.map(faN).join('، ')}</span>
                                 </div>
                             </div>
-                            <div id="modalTieredMultiplierPreview" style="background: rgba(99, 102, 241, 0.12); border: 1px dashed rgba(99, 102, 241, 0.4); padding: 8px 12px; border-radius: 8px; font-size: 12px; color: var(--tx-indigo); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
-                                <span>🎯 امتیازات نهایی پلکانی (با ضریب <b id="previewMultVal">${faN(stageMultiplier)}</b>):</span>
-                                <strong id="previewScaledLadder" style="color: var(--tx-sky); font-size: 13px; letter-spacing: 0.5px;">${scaledLadder.map(faN).join('، ')} امتیاز</strong>
+                            <div id="modalTieredMultiplierPreview" style="background: rgba(99, 102, 241, 0.12); border: 1px dashed rgba(99, 102, 241, 0.4); padding: 8px 12px; border-radius: 8px; font-size: 13px; color: var(--tx-indigo); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
+                                <span><i data-lucide="target"></i> امتیازات نهایی پلکانی (با ضریب <b id="previewMultVal">${faN(stageMultiplier)}</b>):</span>
+                                <strong id="previewScaledLadder" style="color: var(--tx-sky); font-size: 14px; letter-spacing: 0.5px;">${scaledLadder.map(faN).join('، ')} امتیاز</strong>
                             </div>
-                            <div style="font-size: 12px; opacity: 0.85; line-height: 1.5; margin-bottom: 12px;">
+                            <div style="font-size: 13px; opacity: 0.85; line-height: 1.5; margin-bottom: 12px;">
                                 امتیاز دادن داوران در این تب تغییری در جدول اصلی ایجاد نمی‌کند تا زمانی که پس از تکمیل نهایی، دکمه بستن مرحله و محاسبه امتیازات را فشار دهید.
-                                ${isTime ? '<br><span style="color: var(--tx-gold);">⚡ در آیتم‌های زمانی ثبت زمان توسط یکی از داوران کافی است. در صورت عدم اتمام مرحله، دکمه «-» را فعال کنید تا امتیاز آن تیم ۰ محاسبه شود.</span>' : ''}
+                                ${isTime ? '<br><span style="color: var(--tx-gold);"><i data-lucide="zap"></i> در آیتم‌های زمانی ثبت زمان توسط یکی از داوران کافی است. در صورت عدم اتمام مرحله، دکمه «-» را فعال کنید تا امتیاز آن تیم ۰ محاسبه شود.</span>' : ''}
                             </div>
-                            <button type="button" id="btnCloseTieredStage" onclick="closeTieredStage('${stage.id}', false)" style="width: 100%; padding: 12px 18px; background: linear-gradient(135deg, #2563eb, #1d4ed8); border: none; border-radius: 10px; color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(37,99,235,0.35);">
+                            <button type="button" id="btnCloseTieredStage" onclick="closeTieredStage('${stage.id}', false)" style="width: 100%; padding: 12px 18px; background: var(--primary); border: none; border-radius: 12px; color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(37,99,235,0.35);">
                                 <i data-lucide="calculator" style="width: 17px; height: 17px;"></i>
                                 <span>بستن مرحله و محاسبه امتیازات پلکانی</span>
                             </button>
@@ -282,10 +282,10 @@ function renderScoreModalTeams(stageId) {
                 const photoHtml = j.judgePhoto ? `<img src="${esc(safeUrl(j.judgePhoto))}" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1px solid var(--glass-border);">` : '';
                 const roleBadge = j.judgeRole === 'head_referee' ? 'سرداور' : 'داور';
                 judgesListHtml += `
-                            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.08); border: 1px solid var(--glass-border); padding: 4px 10px; border-radius: 12px; font-size: 12px;">
+                            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.08); border: 1px solid var(--glass-border); padding: 4px 10px; border-radius: 12px; font-size: 13px;">
                                 ${photoHtml}
                                 <span>${esc(j.judgeName || 'داور')} (${roleBadge}):</span>
-                                <strong style="color: ${isJDnf ? '#ef4444' : 'var(--blue-color)'}; font-size: 13px;">${isJDnf ? 'عدم اتمام (-)' : `${faN(s)} ${criteria.unitLabel}`}</strong>
+                                <strong style="color: ${isJDnf ? '#ef4444' : 'var(--blue-color)'}; font-size: 14px;">${isJDnf ? 'عدم اتمام (-)' : `${faN(s)} ${criteria.unitLabel}`}</strong>
                                 <button type="button" onclick="deleteJudgeStageScore('${stage.id}', '${team.id}', ${jsArg(j.judgeKey)})" style="background: transparent; border: none; color: var(--danger-color); cursor: pointer; padding: 0 4px; font-size: 14px; font-weight: bold;" title="حذف امتیاز این داور">×</button>
                             </div>
                         `;
@@ -298,20 +298,20 @@ function renderScoreModalTeams(stageId) {
                 const chosenTime = validTimes.length > 0 ? validTimes[0] : (dnf ? '-' : 0);
                 judgesListHtml += `
                             <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(37,99,235,0.12); border: 1px solid rgba(37,99,235,0.3); border-radius: 8px; padding: 6px 12px; margin-top: 4px;">
-                                <span style="font-size: 12px; font-weight: 700; color: var(--text-color);"><i data-lucide="timer" style="width: 14px; height: 14px; vertical-align: middle;"></i> زمان ملاک مرحله (قانون ۱ - اولین داور):</span>
+                                <span style="font-size: 13px; font-weight: 700; color: var(--text-color);"><i data-lucide="timer" style="width: 14px; height: 14px; vertical-align: middle;"></i> زمان ملاک مرحله (قانون ۱ - اولین داور):</span>
                                 <span style="font-size: 15px; font-weight: 800; color: var(--tx-blue);">${faN(chosenTime)} ${criteria.unitLabel}</span>
                             </div>
                         `;
             } else {
                 judgesListHtml += `
                             <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(37,99,235,0.12); border: 1px solid rgba(37,99,235,0.3); border-radius: 8px; padding: 6px 12px; margin-top: 4px;">
-                                <span style="font-size: 12px; font-weight: 700; color: var(--text-color);"><i data-lucide="calculator" style="width: 14px; height: 14px; vertical-align: middle;"></i> مجموع سهم همه داوران:</span>
+                                <span style="font-size: 13px; font-weight: 700; color: var(--text-color);"><i data-lucide="calculator" style="width: 14px; height: 14px; vertical-align: middle;"></i> مجموع سهم همه داوران:</span>
                                 <span style="font-size: 15px; font-weight: 800; color: var(--tx-blue);">${faN(judgesSum)} ${criteria.unitLabel}</span>
                             </div>
                         `;
             }
         } else {
-            judgesListHtml = '<div style="font-size: 12px; opacity: 0.6; margin-top: 6px;">هنوز داوری برای این تیم مقداری ثبت نکرده است.</div>';
+            judgesListHtml = '<div style="font-size: 13px; opacity: 0.6; margin-top: 6px;">هنوز داوری برای این تیم مقداری ثبت نکرده است.</div>';
         }
 
         let finalInputVal = '';
@@ -347,7 +347,7 @@ function renderScoreModalTeams(stageId) {
                             </div>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 ${dnfButtonHtml}
-                                <span style="font-size: 12px; opacity: 0.75;">مقدار (${criteria.unitLabel}):</span>
+                                <span style="font-size: 13px; opacity: 0.75;">مقدار (${criteria.unitLabel}):</span>
                                 <input type="text" id="score_${team.id}" value="${esc(finalInputVal)}" placeholder="—" data-orig="${esc(finalInputVal)}" data-dnf="${finalInputVal === '-' ? 'true' : 'false'}" class="stage-input" style="width: 85px; height: 35px; padding: 4px; text-align: center; font-size: 16px; font-weight: 800; color: ${finalInputVal === '-' ? '#ef4444' : 'inherit'};">
                             </div>
                         </div>

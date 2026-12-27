@@ -29,7 +29,7 @@ function renderLiveBar(data) {
     const parts = [];
     if (data.timer && Feat.shown(data, 'timer')) {
         const ms = Feat.timerRemaining(data.timer);
-        parts.push(`<span class="live-timer ${ms < 60000 ? 'urgent' : ''} ${data.timer.running ? '' : 'paused'}">⏱ ${data.timer.label ? `<small>${esc(data.timer.label)}</small>` : ''}<b>${Feat.fmtClock(ms, lang)}</b>${data.timer.running ? '' : ' ⏸'}</span>`);
+        parts.push(`<span class="live-timer ${ms < 60000 ? 'urgent' : ''} ${data.timer.running ? '' : 'paused'}"><i data-lucide="timer"></i> ${data.timer.label ? `<small>${esc(data.timer.label)}</small>` : ''}<b>${Feat.fmtClock(ms, lang)}</b>${data.timer.running ? '' : ' <i data-lucide="pause"></i>'}</span>`);
     }
     if (Feat.shown(data, 'schedule')) {
         const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
@@ -39,10 +39,10 @@ function renderLiveBar(data) {
         if (next) parts.push(`<span class="live-next">${esc(L('مرحله بعد'))}: <b>${esc(next.st.name)}</b> <span dir="ltr">${formatNumber(next.st.startAt, lang)}</span></span>`);
     }
     // Frozen: the table stays on the scores of that moment; new points are not shown yet.
-    if (data.frozen) parts.push(`<span class="live-frozen">🙈 ${esc(L('امتیازهای جدید فعلاً نمایش داده نمی‌شود'))}</span>`);
+    if (data.frozen) parts.push(`<span class="live-frozen"><i data-lucide="eye-off"></i> ${esc(L('امتیازهای جدید فعلاً نمایش داده نمی‌شود'))}</span>`);
     if (Feat.shown(data, 'varBanner') && (data.varOpen || []).length) {
         const names = data.varOpen.map(a => ((data.teams || []).find(t => t.id === a.teamId) || {}).name).filter(Boolean);
-        parts.push(`<span class="live-var">⚖️ ${esc(L('بررسی اعتراض'))}: <b>${esc([...new Set(names)].join('، '))}</b></span>`);
+        parts.push(`<span class="live-var"><i data-lucide="scale"></i> ${esc(L('بررسی اعتراض'))}: <b>${esc([...new Set(names)].join('، '))}</b></span>`);
     }
     const html = parts.join('');
     if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
@@ -86,13 +86,13 @@ function teamExtrasHtml(team, data, badges, divRanks) {
     }
     if (Feat.on(data, 'roles') && Feat.shown(data, 'roles')) {
         const c = Feat.captain(team);
-        if (c) out.push(`<span class="tx-chip" title="${esc(L('کاپیتان'))}">🎖 ${esc(c.name)}</span>`);
+        if (c) out.push(`<span class="tx-chip" title="${esc(L('کاپیتان'))}"><i data-lucide="medal"></i> ${esc(c.name)}</span>`);
     }
     if (Feat.on(data, 'individual') && Feat.shown(data, 'individual')) {
         const m = Feat.mvp(team);
-        if (m) out.push(`<span class="tx-chip" title="${esc(L('بهترین بازیکن'))}">⭐ ${esc(m.member.name)}</span>`);
+        if (m) out.push(`<span class="tx-chip" title="${esc(L('بهترین بازیکن'))}"><i data-lucide="star"></i> ${esc(m.member.name)}</span>`);
     }
-    if (Feat.on(data, 'budget') && Feat.shown(data, 'budget')) out.push(`<span class="tx-chip tx-budget" title="${esc(L('بودجه'))}">💰 ${formatNumber(team.budget || 0, lang)}</span>`);
+    if (Feat.on(data, 'budget') && Feat.shown(data, 'budget')) out.push(`<span class="tx-chip tx-budget" title="${esc(L('بودجه'))}"><i data-lucide="coins"></i> ${formatNumber(team.budget || 0, lang)}</span>`);
     if (Feat.shown(data, 'badges')) (badges[team.id] || []).forEach(b => out.push(`<span class="tx-badge" title="${esc(b.label)}">${b.icon}</span>`));
     return out.join('');
 }

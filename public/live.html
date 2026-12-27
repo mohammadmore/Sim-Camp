@@ -6,10 +6,11 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=20">
+    <link rel="stylesheet" href="style.css?v=21">
     <title>جدول زنده</title>
     <script src="i18n.js" data-scope="public"></script>
     <script src="common.js"></script>
+    <script src="icons.js"></script>
     <script src="features.js"></script>
     <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');</script>
 </head>
@@ -32,8 +33,8 @@
                 etag = e;
                 return r.json();
             }).then(d => { if (d) { state = d; render(); } })
-              .catch(err => { if (err.message === '404') root.innerHTML = `<div class="empty-state"><span class="empty-icon">🔍</span>${esc(L('مسابقه‌ای با این لینک پیدا نشد.'))}</div>`;
-                    else if (!state) root.innerHTML = `<div class="empty-state"><span class="empty-icon">📡</span>${esc(L('خطا در برقراری ارتباط با سرور'))}</div>`;
+              .catch(err => { if (err.message === '404') root.innerHTML = `<div class="empty-state"><span class="empty-icon"><i data-lucide="search-x"></i></span>${esc(L('مسابقه‌ای با این لینک پیدا نشد.'))}</div>`;
+                    else if (!state) root.innerHTML = `<div class="empty-state"><span class="empty-icon"><i data-lucide="wifi-off"></i></span>${esc(L('خطا در برقراری ارتباط با سرور'))}</div>`;
                     throw err; });
         }
 
@@ -49,21 +50,21 @@
             const active = (s.stages || []).find(x => x.id === s.activeStageId);
             let top = '';
             if (active) top += `<span class="pub-pill">▶ ${esc(active.name)}</span>`;
-            if (s.timer && Feat.shown(s, 'timer')) top += `<span class="pub-pill" id="liveTimer">⏱ <b dir="ltr">${Feat.fmtClock(Feat.timerRemaining(s.timer), s.numLang)}</b></span>`;
-            if (s.frozen) top += `<span class="pub-pill dark">🙈 ${esc(L('جدول مخفی است'))}</span>`;
+            if (s.timer && Feat.shown(s, 'timer')) top += `<span class="pub-pill" id="liveTimer"><i data-lucide="timer"></i> <b dir="ltr">${Feat.fmtClock(Feat.timerRemaining(s.timer), s.numLang)}</b></span>`;
+            if (s.frozen) top += `<span class="pub-pill dark"><i data-lucide="eye-off"></i> ${esc(L('جدول مخفی است'))}</span>`;
             root.innerHTML = `<header class="pub-head">${s.logo ? `<img src="${esc(safeUrl(s.logo))}" alt="">` : ''}<div><div class="pub-kicker">${esc(s.orgName || '')}</div><h1>${esc(s.title || '')}</h1></div></header>
                 ${top ? `<div class="pub-tops">${top}</div>` : ''}
-                ${s.ticker && Feat.shown(s, 'ticker') ? `<div class="pub-ticker">📣 ${esc(s.ticker.text)}</div>` : ''}
+                ${s.ticker && Feat.shown(s, 'ticker') ? `<div class="pub-ticker"><i data-lucide="megaphone"></i> ${esc(s.ticker.text)}</div>` : ''}
                 <ol class="pub-list">${teams.map(t => `<li style="--team:${safeColor(t.color, '#3b82f6')}">
                     <a href="team.html?id=${encodeURIComponent(campId)}&team=${encodeURIComponent(t.id)}">
                     ${showRanks ? `<span class="pub-rank">${started ? N(ranks[t.id]) : '–'}</span>` : ''}
                     <span class="pub-name">${esc(t.name)} ${Feat.shown(s, 'badges') ? (badges[t.id] || []).map(b => `<span title="${esc(b.label)}">${b.icon}</span>`).join('') : ''}
-                        ${Feat.on(s, 'budget') && Feat.shown(s, 'budget') ? `<small>💰 ${N(t.budget || 0)}</small>` : ''}</span>
+                        ${Feat.on(s, 'budget') && Feat.shown(s, 'budget') ? `<small><i data-lucide="coins"></i> ${N(t.budget || 0)}</small>` : ''}</span>
                     <span class="pub-score">${N(t.score)}</span></a></li>`).join('')}</ol>
                 <p class="pub-foot"><a href="board.html?id=${encodeURIComponent(campId)}">تابلوی کامل</a></p>`;
         }
         setInterval(() => { const el = document.getElementById('liveTimer'); if (el && state && state.timer) el.querySelector('b').textContent = Feat.fmtClock(Feat.timerRemaining(state.timer), state.numLang); }, 500);
-        if (!campId) root.innerHTML = '<div class="empty-state"><span class="empty-icon">🔗</span>لینک نامعتبر است.</div>';
+        if (!campId) root.innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="link-2-off"></i></span>لینک نامعتبر است.</div>';
         else pollEvery(load, 5000);
     </script>
 </body>

@@ -10,12 +10,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=20">
+    <link rel="stylesheet" href="style.css?v=21">
     <link rel="stylesheet" href="superadmin-page/superadmin.css">
     <title>پنل سوپرادمین - سیمولیشن کمپ</title>
     <script src="i18n.js" data-scope="panel"></script>
     <script src="vendor/lucide-1.61.0.min.js"></script>
     <script src="common.js"></script>
+    <script src="icons.js"></script>
     <script src="superadmin-page/theme.js"></script>
 
     <script src="vendor/xlsx-0.18.5.full.min.js"></script>
@@ -103,7 +104,7 @@
                 <label for="sysLogoLink">لینک عکس</label>
                 <input type="text" id="sysLogoLink" class="settings-input" placeholder="https://example.com/logo.png" dir="ltr">
                 <label>یا آپلود فایل لوگو:</label>
-                <label class="file-pick"><input type="file" id="sysLogoFile" accept="image/*">📷 انتخاب فایل <span class="file-name"></span></label>
+                <label class="file-pick"><input type="file" id="sysLogoFile" accept="image/*"><i data-lucide="camera"></i> انتخاب فایل <span class="file-name"></span></label>
                 <button type="button" onclick="saveGlobalSettings();" class="sa-save btn-primary" title="ذخیره تنظیمات کلی سیستم">ذخیره لوگو</button>
             </div>
             <div id="safDefaults" class="sa-section"></div>
@@ -126,9 +127,9 @@
             <p>لطفا یک فایل اکسل با <b>دو شیت مجزا</b> ایجاد کنید.</p>
             
             <h4 style="margin-top: 20px; color: var(--blue-color);">شیت اول: اطلاعات مسابقه</h4>
-            <p style="font-size: 13px; opacity: 0.9;">ردیف اول هدر باشد و از ردیف دوم اطلاعات وارد شود.</p>
+            <p style="font-size: 14px; opacity: 0.9;">ردیف اول هدر باشد و از ردیف دوم اطلاعات وارد شود.</p>
             <div style="overflow-x: auto;">
-                <table style="width: 100%; text-align: right; border-collapse: collapse; margin-top: 10px; font-size: 12px;">
+                <table style="width: 100%; text-align: right; border-collapse: collapse; margin-top: 10px; font-size: 13px;">
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.2);">
                         <th style="padding: 10px;">ستون اول</th>
                         <th style="padding: 10px;">ستون دوم</th>
@@ -149,9 +150,9 @@
             </div>
 
             <h4 style="margin-top: 30px; color: var(--success-color);">شیت دوم: کاربران و داوران (اختیاری)</h4>
-            <p style="font-size: 13px; opacity: 0.9;">ردیف اول هدر باشد و از ردیف دوم لیست اکانت‌ها وارد شود.</p>
+            <p style="font-size: 14px; opacity: 0.9;">ردیف اول هدر باشد و از ردیف دوم لیست اکانت‌ها وارد شود.</p>
             <div style="overflow-x: auto;">
-                <table style="width: 100%; text-align: right; border-collapse: collapse; margin-top: 10px; font-size: 12px;">
+                <table style="width: 100%; text-align: right; border-collapse: collapse; margin-top: 10px; font-size: 13px;">
                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.2);">
                         <th style="padding: 10px;">ستون اول</th>
                         <th style="padding: 10px;">ستون دوم</th>
@@ -169,9 +170,9 @@
                 </table>
             </div>
             
-            <p style="font-size: 13px; opacity: 0.8; margin-top: 15px;">* در صورتی که کد رنگی جز رنگهای پیشفرض نیست یا سلول رنگ یک تیم خالی است، به صورت پیشفرض آن تیم سفید می‌شود.</p>
+            <p style="font-size: 14px; opacity: 0.8; margin-top: 15px;">* در صورتی که کد رنگی جز رنگهای پیشفرض نیست یا سلول رنگ یک تیم خالی است، به صورت پیشفرض آن تیم سفید می‌شود.</p>
 
-            <div id="excelErrors" style="display: none; background: rgba(255,50,50,0.1); border: 1px solid var(--danger-color); color: var(--danger-color); padding: 15px; border-radius: 10px; margin-top: 20px; font-size: 13px; text-align: right;"></div>
+            <div id="excelErrors" style="display: none; background: rgba(255,50,50,0.1); border: 1px solid var(--danger-color); color: var(--danger-color); padding: 15px; border-radius: 12px; margin-top: 20px; font-size: 14px; text-align: right;"></div>
             <div style="display: flex; gap: 10px; margin-top: 25px; align-items: center; justify-content: flex-end;">
                 <input type="file" id="excelUpload" accept=".xlsx, .xls" style="display: none;" onchange="handleExcelUpload(event);">
                 <button type="button" onclick="document.getElementById('excelUpload').click()" class="btn-primary" style="flex: 2; padding: 12px; cursor: pointer; border-radius: var(--radius-md);" title="انتخاب فایل اکسل از دستگاه">
@@ -203,6 +204,7 @@
         
         <input type="hidden" id="editCampId">
 
+        <section class="form-group" id="grpInfo"><h3>مشخصات و لوگو</h3>
         <label>نام سازمان برگزارکننده:</label>
         <input type="text" id="orgName" placeholder="مثلا: شرکت ایکس" class="settings-input">
         
@@ -228,13 +230,15 @@
             <button type="button" class="tab-btn" id="tabUploadBtn" role="tab" aria-selected="false" onclick="setLogoMode('upload')" title="آپلود تصویر از دستگاه">آپلود از دستگاه</button>
         </div>
         <input type="text" id="logoUrl" placeholder="https://example.com/logo.png" class="settings-input" dir="ltr">
-        <label class="file-pick" id="logoFilePick" style="display: none;"><input type="file" id="logoFile" accept="image/*" onchange="handleFileUpload(event)">📷 انتخاب فایل <span class="file-name"></span></label>
+        <label class="file-pick" id="logoFilePick" style="display: none;"><input type="file" id="logoFile" accept="image/*" onchange="handleFileUpload(event)"><i data-lucide="camera"></i> انتخاب فایل <span class="file-name"></span></label>
         <input type="hidden" id="logoBase64">
         <!-- Image Preview -->
         <div style="text-align: center;">
-            <img id="logoPreview" style="display:none; max-height: 60px; border-radius: 5px; margin-bottom: 15px;">
+            <img id="logoPreview" style="display:none; max-height: 60px; border-radius: 8px; margin-bottom: 15px;">
         </div>
+        </section>
 
+        <section class="form-group" id="grpType"><h3>نوع مسابقه و ورود</h3>
         <label>رمز عبور اپراتور اصلی (نام کاربری ورود: admin):</label>
         <input type="password" id="opPassword" placeholder="یک رمز برای ورود اپراتور" class="settings-input">
 
@@ -245,10 +249,10 @@
             <option value="tiered">مسابقه پلکانی (محاسبه امتیازات مراحل بر اساس رتبه و بستن مرحله)</option>
         </select>
 
-        <div id="tieredSettingsSection" style="display: none; margin-bottom: 15px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 10px; padding: 12px 14px;">
+        <div id="tieredSettingsSection" style="display: none; margin-bottom: 15px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.25); border-radius: 12px; padding: 12px 14px;">
             <label style="margin-top: 0; font-weight: 700; color: var(--text-color);">جدول امتیازات پلکانی (از رتبه اول به بعد، جدا شده با کاما):</label>
             <input type="text" id="tieredPointsLadder" class="settings-input" placeholder="500, 400, 300, 200, 100" value="500, 400, 300, 200, 100" style="margin-bottom: 6px;">
-            <div style="font-size: 12px; opacity: 0.8; line-height: 1.4;">در حالت پلکانی، امتیاز دادن داوران تغییری در جدول اصلی ایجاد نمی‌کند تا زمانی که اپراتور دکمه بستن مرحله و محاسبه امتیازات را فشار دهد.</div>
+            <div style="font-size: 13px; opacity: 0.8; line-height: 1.4;">در حالت پلکانی، امتیاز دادن داوران تغییری در جدول اصلی ایجاد نمی‌کند تا زمانی که اپراتور دکمه بستن مرحله و محاسبه امتیازات را فشار دهد.</div>
         </div>
 
         <div id="usersSectionWrapper" style="display: none;">
@@ -256,7 +260,9 @@
             <div id="usersList" class="dynamic-list"></div>
             <button onclick="addUser()" class="icon-btn add-dynamic-btn" style="width: 100%; margin-bottom: 20px; color:var(--blue-color);" title="افزودن کاربر جدید">+ افزودن کاربر جدید</button>
         </div>
+        </section>
 
+        <section class="form-group" id="grpField"><h3>داوری میدانی و برچسب‌ها</h3>
         <label>حالت داوری میدانی:</label>
         <select id="fieldJudgingMode" class="settings-input" onchange="toggleFieldJudgingSettings()">
             <option value="free">حالت آزاد (ضریب ۵ - انتخاب آزادانه از ۵ تا ۱۰۰)</option>
@@ -285,14 +291,17 @@
             </div>
             <div id="negTagsList" class="tags-chips-list"></div>
         </div>
+        </section>
 
-        <label>تیم‌ها:</label>
-        <div id="teamsList" class="dynamic-list"></div>
+        <section class="form-group" id="grpTeams"><h3>تیم‌ها</h3>
+                <div id="teamsList" class="dynamic-list"></div>
         <button onclick="addTeam()" class="icon-btn add-dynamic-btn" style="width: 100%; margin-bottom: 20px; color:var(--success-color);" title="افزودن تیم جدید">+ افزودن تیم جدید</button>
-        
-        <label>مراحل مسابقه:</label>
-        <div id="stagesList" class="dynamic-list"></div>
+        </section>
+
+        <section class="form-group" id="grpStages"><h3>مراحل مسابقه</h3>
+                <div id="stagesList" class="dynamic-list"></div>
         <button onclick="addStage()" class="icon-btn add-dynamic-btn" style="width: 100%; margin-bottom: 20px; color:var(--success-color);" title="افزودن مرحله جدید">+ افزودن مرحله جدید</button>
+        </section>
 
         <div id="safFormExtras"></div>
         <button type="button" id="saveCampBtn" class="btn-primary" onclick="createCamp()" title="ذخیره تنظیمات و ایجاد رویداد">ذخیره و ایجاد لینک</button>

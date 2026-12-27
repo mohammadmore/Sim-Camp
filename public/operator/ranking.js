@@ -17,7 +17,7 @@ function relevantJudgeEntries(team, stageId) {
 
 function getStageCriteria(stage) {
     const multiplier = (stage && stage.multiplier !== undefined && !isNaN(parseFloat(stage.multiplier)) && parseFloat(stage.multiplier) > 0) ? parseFloat(stage.multiplier) : 1;
-    if (!stage) return { unit: 'points', timeOrder: 'desc', unitLabel: 'امتیاز', badgeText: '🎯 امتیاز', descText: 'بیشترین امتیاز ارزش بیشتری دارد', icon: 'award', color: '#8b5cf6', multiplier: 1 };
+    if (!stage) return { unit: 'points', timeOrder: 'desc', unitLabel: 'امتیاز', badgeText: 'امتیاز', descText: 'بیشترین امتیاز ارزش بیشتری دارد', icon: 'award', color: '#8b5cf6', multiplier: 1 };
     const unit = stage.unit || 'points';
     const timeOrder = stage.timeOrder || (unit === 'time' ? 'asc' : 'desc');
     if (unit === 'time') {
@@ -26,7 +26,7 @@ function getStageCriteria(stage) {
                 unit: 'time',
                 timeOrder: 'asc',
                 unitLabel: 'ثانیه',
-                badgeText: '⚡ زمان - سرعت عمل',
+                badgeText: 'زمان - سرعت عمل',
                 descText: 'معیار سرعت عمل: زمان کمتر ارزش بیشتری دارد (رده‌بندی از کمترین به بیشترین)',
                 icon: 'zap',
                 color: '#10b981',
@@ -37,7 +37,7 @@ function getStageCriteria(stage) {
                 unit: 'time',
                 timeOrder: 'desc',
                 unitLabel: 'ثانیه',
-                badgeText: '⏳ زمان - استقامت',
+                badgeText: 'زمان - استقامت',
                 descText: 'معیار استقامت: زمان بیشتر ارزش بیشتری دارد (رده‌بندی از بیشترین به کمترین)',
                 icon: 'hourglass',
                 color: '#06b6d4',
@@ -49,7 +49,7 @@ function getStageCriteria(stage) {
         unit: 'points',
         timeOrder: 'desc',
         unitLabel: 'امتیاز',
-        badgeText: '🎯 امتیاز',
+        badgeText: 'امتیاز',
         descText: 'معیار امتیاز: بیشترین امتیاز ارزش بیشتری دارد (رده‌بندی از بیشترین به کمترین)',
         icon: 'award',
         color: '#8b5cf6',
@@ -159,13 +159,13 @@ function getRankedTeamsForStage(teamsList, stage) {
 
 function getRankBadgeHtml(rank, isDnf = false) {
     if (isDnf || rank === '-') {
-        return `<span class="stage-rank-badge rank-dnf" style="background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.4);" title="عدم اتمام مرحله (DNF - امتیاز ۰)"><span class="medal-icon">🚫</span> پایان‌نیافته (-)</span>`;
+        return `<span class="stage-rank-badge rank-dnf" style="background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.4);" title="عدم اتمام مرحله (DNF - امتیاز ۰)"><i data-lucide="ban"></i> پایان‌نیافته (-)</span>`;
     } else if (rank === 1) {
-        return `<span class="stage-rank-badge rank-1" title="مقام اول"><span class="medal-icon">🥇</span> رتبه ۱</span>`;
+        return `<span class="stage-rank-badge rank-1" title="مقام اول"><i data-lucide="medal"></i> رتبه ۱</span>`;
     } else if (rank === 2) {
-        return `<span class="stage-rank-badge rank-2" title="مقام دوم"><span class="medal-icon">🥈</span> رتبه ۲</span>`;
+        return `<span class="stage-rank-badge rank-2" title="مقام دوم"><i data-lucide="medal"></i> رتبه ۲</span>`;
     } else if (rank === 3) {
-        return `<span class="stage-rank-badge rank-3" title="مقام سوم"><span class="medal-icon">🥉</span> رتبه ۳</span>`;
+        return `<span class="stage-rank-badge rank-3" title="مقام سوم"><i data-lucide="medal"></i> رتبه ۳</span>`;
     } else if (typeof rank === 'number') {
         return `<span class="stage-rank-badge rank-other">رتبه ${faN(rank)}</span>`;
     } else {

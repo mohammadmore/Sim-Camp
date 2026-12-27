@@ -8,6 +8,7 @@
     <title>نتایج و تقدیرنامه‌ها</title>
     <script src="i18n.js" data-scope="public"></script>
     <script src="common.js"></script>
+    <script src="icons.js"></script>
     <script src="features.js"></script>
     <style>
         @import url('vendor/vazirmatn/Vazirmatn-font-face.css');
@@ -20,7 +21,7 @@
         }
         .toolbar label { display: flex; align-items: center; gap: 6px; font-size: 14px; }
         .toolbar select, .toolbar button { font-family: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: none; }
-        .toolbar button { background: #facc15; color: #111827; font-weight: 800; cursor: pointer; }
+        .toolbar button { background: #2563eb; color: #fff; font-weight: 800; cursor: pointer; }
         .page { width: 210mm; min-height: 297mm; margin: 16px auto; padding: 18mm 16mm; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,0.12); }
         .report-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--accent); padding-bottom: 10px; margin-bottom: 16px; }
         .report-head img { max-height: 70px; max-width: 140px; object-fit: contain; }
@@ -106,7 +107,7 @@
                 <option value="none">بدون تقدیرنامه</option>
             </select>
         </label>
-        <button type="button" onclick="window.print()">🖨️ چاپ / ذخیره PDF</button>
+        <button type="button" onclick="window.print()"><i data-lucide="printer"></i> چاپ / ذخیره PDF</button>
     </div>
     <main id="root"><div class="empty">در حال بارگذاری نتایج…</div></main>
 

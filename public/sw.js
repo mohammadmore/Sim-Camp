@@ -1,9 +1,9 @@
 // Service worker: keeps the app shell available offline. API calls are never cached.
-const CACHE = 'simcamp-shell-v8';
+const CACHE = 'simcamp-shell-v9';
 const MEDIA_CACHE = 'simcamp-media-v1';
 const SHELL = [
     './', 'operator.html', 'board.html', 'superadmin.html', 'results.html', 'team.html', 'live.html', 'analysis.html',
-    'style.css?v=20', 'i18n.js', 'lang/en.js', 'lang/ar.js', 'common.js', 'features.js', 'advanced.js', 'operator-features.js', 'draw-console.js', 'draw-board.js', 'tooltip.js', 'validateRealTime.js?v=5',
+    'style.css?v=21', 'i18n.js', 'lang/en.js', 'lang/ar.js', 'common.js', 'icons.js', 'features.js', 'advanced.js', 'operator-features.js', 'draw-console.js', 'draw-board.js', 'tooltip.js', 'validateRealTime.js?v=5',
     // operator.html
     'operator/boot.js', 'operator/dashboard.js', 'operator/field-config.js', 'operator/field-score.js', 'operator/field-stages.js',
     'operator/field-teams.js', 'operator/help.js', 'operator/helpers.js', 'operator/judges-table.js', 'operator/manage.js',

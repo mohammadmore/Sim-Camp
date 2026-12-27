@@ -45,7 +45,7 @@ function renderBoard(data) {
     handleChance(data);
 
     if (!data.teams || data.teams.length === 0) {
-        showBoardMessage('⏳', 'هنوز تیمی برای این مسابقه تعریف نشده است.<br><small>به محض ثبت تیم‌ها، جدول اینجا نمایش داده می‌شود.</small>');
+        showBoardMessage('<i data-lucide="hourglass"></i>', 'هنوز تیمی برای این مسابقه تعریف نشده است.<br><small>به محض ثبت تیم‌ها، جدول اینجا نمایش داده می‌شود.</small>');
         return;
     }
     hideBoardMessage();
@@ -103,7 +103,7 @@ function renderBoard(data) {
             row.className = 'board-row';
             row.innerHTML = `
                         <div class="team-row" style="position: relative; border-inline-start: 12px solid ${safeColor(team.color, '#fff')};">
-                            <div class="rank-number" style="position: absolute; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.6);"></div>
+                            <div class="rank-number" style="position: absolute; display: flex; justify-content: center; align-items: center; transition: opacity 0.5s; font-weight: 800; color: #fff; "></div>
                             <div class="name-container" style="display: flex; align-items: center; min-width: 0;">
                                 <div class="team-color-indicator" style="border-radius: 50%; flex-shrink: 0;"></div>
                                 <h2 class="team-name" style="margin: 0; min-width: 0;">${esc(team.name)}</h2>
@@ -128,7 +128,6 @@ function renderBoard(data) {
 
         const indicator = row.querySelector('.team-color-indicator');
         indicator.style.background = safeColor(team.color, '#fff');
-        indicator.style.boxShadow = `0 0 10px ${safeColor(team.color, '#fff')}`;
         
         // Scale indicator
         const indicatorSize = Math.max(10, Math.min(ROW_HEIGHT * 0.25, narrow ? 14 : 999));
@@ -167,6 +166,7 @@ function renderBoard(data) {
 
         // Rank change arrow (shown for a few seconds after a team moves)
         const rank = ranks[teamKey];
+        row.classList.toggle('lead', rank === 1 && team.score > 0 && showRanks);
         const prevRank = previousRanks[teamKey];
         const arrow = row.querySelector('.rank-change');
         if (showRanks && prevRank !== undefined && prevRank !== rank && (hadScores || rank < prevRank)) { // the very first score moves nobody down

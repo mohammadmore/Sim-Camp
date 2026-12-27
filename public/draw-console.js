@@ -343,7 +343,7 @@
         ov.innerHTML = `<div class="modal-content glass dr-console" role="dialog" aria-modal="true" aria-labelledby="drTitle">
             <button type="button" class="close-btn" title="بستن">&times;</button>
             <header class="dr-head">
-                <h2 class="tool-title dr-title" id="drTitle">🎲 قرعه‌کشی</h2>
+                <h2 class="tool-title dr-title" id="drTitle"><i data-lucide="dices"></i> قرعه‌کشی</h2>
                 <div class="dr-head-info"></div>
             </header>
             <div class="dr-body"></div></div>`;
@@ -421,7 +421,7 @@
 
     function renderHead() {
         const d = D.draw, box = ov.querySelector('.dr-head-info');
-        ov.querySelector('.dr-title').textContent = d ? '🎲 ' + (d.title || 'قرعه‌کشی') : '🎲 قرعه‌کشی';
+        ov.querySelector('.dr-title').innerHTML = '<i data-lucide="dices"></i> ' + E((d && d.title) || 'قرعه‌کشی');
         if (!d) { box.innerHTML = ''; return; }
         const n = validPlaced(d, D.teams).length, total = d.people.length;
         const st = d.status === 'done' ? 'پایان‌یافته' : d.status === 'setup' ? 'آماده شروع' : 'در حال اجرا';
@@ -433,7 +433,7 @@
                 <input type="checkbox" data-act="live" ${d.live ? 'checked' : ''}>
                 <span class="sw-track"><span class="sw-knob"></span></span>
                 <span class="sw-label">${d.live ? '<i class="dr-live-dot"></i>' : ''}نمایش روی تابلو</span></label>
-            <a class="dr-chip dr-link" href="${E(boardUrl())}" target="_blank" rel="noopener">📺 باز کردن تابلو</a>`;
+            <a class="dr-chip dr-link" href="${E(boardUrl())}" target="_blank" rel="noopener"><i data-lucide="monitor"></i> باز کردن تابلو</a>`;
     }
     const boardUrl = () => (window.appUrl ? appUrl('board.html?id=' + encodeURIComponent(campId)) : 'board.html?id=' + encodeURIComponent(campId));
 
@@ -443,7 +443,7 @@
         return `<section class="dr-card dr-upload">
             <p class="manage-note">شرکت‌کننده‌ها از یک فایل اکسل خوانده می‌شوند و بین تیم‌های مسابقه تقسیم می‌شوند. هر نفری که در قرعه به تیمی می‌رود، عضو همان تیم می‌شود. گروه‌بندی بر اساس «سید» انجام می‌شود: هر سید یک گلدان است.</p>
             <div class="dr-drop" data-drop>
-                <label class="file-pick dr-file">📄 انتخاب فایل اکسل<input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv" data-act="file"><span class="file-name">${E(D.fileName || '')}</span></label>
+                <label class="file-pick dr-file"><i data-lucide="file-spreadsheet"></i> انتخاب فایل اکسل<input type="file" accept=".xlsx,.xls,.xlsm,.ods,.csv" data-act="file"><span class="file-name">${E(D.fileName || '')}</span></label>
                 <span class="dr-drop-hint">ستون اول: نام — ستون دوم: سید (عدد). سطر عنوان اختیاری است.</span>
             </div>
             ${replacing ? `<div class="manage-row dr-row-end"><button type="button" data-act="back">بازگشت</button></div>` : ''}
@@ -484,9 +484,9 @@
             ${D.teams.length ? `<div class="dr-capline">${fmt(D.teams.length)} تیم · ظرفیت هر تیم: ${fmt(capacityOf(d, D.teams))}</div>` : '<div class="dr-warn">ابتدا تیم‌ها را در تنظیمات مسابقه تعریف کنید</div>'}
             <div class="manage-row dr-row-end">
                 <button type="button" class="btn-primary" data-act="start" ${D.teams.length ? '' : 'disabled'}>▶ شروع قرعه‌کشی</button>
-                <button type="button" data-act="settings">⚙ تنظیمات</button>
-                <button type="button" data-act="upload">📄 فایل دیگر</button>
-                <button type="button" class="btn-danger" data-act="clear">🗑 حذف قرعه‌کشی</button></div>
+                <button type="button" data-act="settings"><i data-lucide="settings"></i> تنظیمات</button>
+                <button type="button" data-act="upload"><i data-lucide="file-spreadsheet"></i> فایل دیگر</button>
+                <button type="button" class="btn-danger" data-act="clear"><i data-lucide="trash-2"></i> حذف قرعه‌کشی</button></div>
         </section>`;
     }
 
@@ -499,7 +499,7 @@
             <div class="manage-row">
                 <button type="button" class="btn-primary" data-act="start">↺ بازگشایی قرعه‌کشی</button>
                 <button type="button" data-act="export">⬇ خروجی اکسل</button>
-                <button type="button" class="btn-danger" data-act="clear">🗑 حذف قرعه‌کشی</button></div>
+                <button type="button" class="btn-danger" data-act="clear"><i data-lucide="trash-2"></i> حذف قرعه‌کشی</button></div>
         </section>
         <div class="dr-board dr-board-ro">${boardHtml(false)}</div>`;
     }
@@ -540,12 +540,12 @@
             </section>
         </div>
         <footer class="dr-foot">
-            <button type="button" data-act="settings">⚙ تنظیمات</button>
+            <button type="button" data-act="settings"><i data-lucide="settings"></i> تنظیمات</button>
             <button type="button" data-act="export">⬇ خروجی اکسل</button>
             <span class="dr-spacer"></span>
             <button type="button" class="btn-primary" data-act="finish">✓ پایان قرعه‌کشی</button>
             <button type="button" class="btn-danger" data-act="reset">↺ شروع دوباره</button>
-            <button type="button" class="btn-danger" data-act="clear">🗑 حذف قرعه‌کشی</button>
+            <button type="button" class="btn-danger" data-act="clear"><i data-lucide="trash-2"></i> حذف قرعه‌کشی</button>
         </footer>`;
     }
 
@@ -574,7 +574,7 @@
             ul.innerHTML = '';
             const pot = potsOf(d, ids).find(p => p.seed === d.curPot);
             const left = d.people.length - ids.size;
-            info.textContent = !left ? 'همه شرکت‌کننده‌ها در تیم‌ها قرار گرفته‌اند 🎉'
+            info.textContent = !left ? 'همه شرکت‌کننده‌ها در تیم‌ها قرار گرفته‌اند'
                 : pot ? `${fmt(pot.remaining)} نفر در ${potName(d, d.curPot)} باقی مانده` : '';
             return;
         }

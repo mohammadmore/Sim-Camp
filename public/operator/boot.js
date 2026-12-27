@@ -10,6 +10,7 @@ if (campId) {
                 img.src = data.logo;
                 img.style.display = 'inline-block';
             }
+            if (!data.logo) document.getElementById('loginMonogram').textContent = monogram(data.orgName || data.title);
             if (data.orgName) {
                 document.getElementById('loginOrgName').innerText = data.orgName;
             }
@@ -75,7 +76,7 @@ setInterval(() => {
     const lockWarn = document.getElementById('lockWarning');
     const btnSet = document.getElementById('btnSettings');
     if (isLocked) {
-        lockWarn.style.display = 'block';
+        lockWarn.style.display = 'flex';
         btnSet.disabled = true; btnSet.style.opacity = '0.5';
     } else {
         lockWarn.style.display = 'none';
