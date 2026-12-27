@@ -6,7 +6,6 @@ let currentLogsTeamId = null;
 let logsModalOriginal = {};
 
 function openLogsModal(teamId) {
-    if(isLocked) return;
     currentLogsTeamId = teamId;
     const team = currentTeams.find(t => t.id === teamId);
     document.getElementById('logsTeamName').innerText = 'تاریخچه امتیازات: ' + team.name;
@@ -48,7 +47,7 @@ function openLogsModal(teamId) {
                 userStr = `
                             <div style="font-size: 13px; color: var(--blue-color); margin-top: 3px; display: flex; align-items: center; gap: 6px;">
                                 ${logPic ? `<img src="${esc(safeUrl(logPic))}" alt="${esc(logName)}" style="width: 20px; height: 20px; border-radius: 50%; object-fit: cover; border: 1px solid var(--glass-border); display: block;" onerror="this.style.display='none'">` : ''}
-                                <span>توسط: ${esc(logName)}</span>
+                                <span>توسط: ${esc(logName)}${log.type === 'cancelled' ? '، لغو شده' : ''}</span>
                             </div>
                         `;
             }
@@ -67,7 +66,7 @@ function openLogsModal(teamId) {
             }
 
             let editUI = '';
-            if (currentUser && currentUser.role !== 'referee') {
+            if (currentUser && currentUser.role !== 'referee' && !isLocked) {
                 editUI = `
                             <div style="display: flex; align-items: center; gap: 10px;">
                                 <input type="number" class="log-val-input" value="${esc(log.value)}" style="width: 70px; height: 35px; font-size: 16px; padding: 0 5px; text-align: center; border-radius: 8px; border: 1px solid var(--glass-border); background: var(--input-bg); color: var(--text-color);">
@@ -93,7 +92,7 @@ function openLogsModal(teamId) {
         if(typeof refreshIcons === 'function') refreshIcons();
     }
     const saveBtn = document.querySelector('#logsModal button[onclick="saveLogs()"]');
-    if (currentUser && currentUser.role === 'referee') {
+    if (isLocked || (currentUser && currentUser.role === 'referee')) {
         saveBtn.style.display = 'none';
     } else {
         saveBtn.style.display = 'block';
@@ -138,6 +137,7 @@ function saveLogs() {
         renderPreviewBoard();
         FormGuard.reset('logs');
         document.getElementById('logsModal').style.display = 'none';
+        showToast('تغییرات ذخیره شد.', 'success');
     })
     .catch(e => window.showToast('ذخیره تغییرات انجام نشد: ' + e.message, 'error'));
 }

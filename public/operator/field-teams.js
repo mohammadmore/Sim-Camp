@@ -167,7 +167,8 @@ function renderFjOrbs() {
     }
 
     fjTeams.forEach(team => {
-        const circle = document.createElement("div");
+        const circle = document.createElement("button");
+        circle.type = "button";
         circle.className = "fj-team-circle";
         circle.dataset.id = team.id;
         applyGlassOrbStyle(circle, team.color);
@@ -215,18 +216,35 @@ if (typeof ResizeObserver !== "undefined") {
     });
 }
 
+// The camp may be locked or opened again while a referee is working.
+function syncFjLock() {
+    document.getElementById("fjLockBanner").style.display = isLocked ? "flex" : "none";
+    const submitBtn = document.getElementById("fjSubmitBtn");
+    submitBtn.disabled = !!isLocked || fjSending;
+    submitBtn.style.opacity = isLocked ? "0.5" : "1";
+    document.getElementById("fjSaveAllStagesBtn").disabled = !!isLocked;
+}
+
+// Teams, stages or scores changed on the server: draw the open list again, never under someone's fingers.
+let fjDrawn = '';
+function refreshFjFromPoll() {
+    const active = document.activeElement;
+    const typing = active && active.closest && active.closest('#fjStageTeamsGrid') && /INPUT|TEXTAREA/.test(active.tagName);
+    const key = currentJudgingTab === 'field'
+        ? JSON.stringify(currentTeams.map(t => [t.id, t.name, t.color]))
+        : JSON.stringify([currentStages, currentClosedStages, currentTeams.map(t => [t.id, t.name, t.color, (t.judgeStageScores || {})[currentJudgingStageId]])]);
+    if (key === fjDrawn || typing) return;
+    fjDrawn = key;
+    if (currentJudgingTab !== 'field') renderStagesJudgingView();
+    else if (!fjSelectedTeamId) renderFjOrbs();
+}
+
 function openFieldJudging() {
     document.getElementById("fieldJudgingModal").style.display = "flex";
     updateFjRefereeHeader();
     updateThemeIcon();
 
-    const lockBanner = document.getElementById("fjLockBanner");
-    if (lockBanner) lockBanner.style.display = isLocked ? "flex" : "none";
-    const submitBtn = document.getElementById("fjSubmitBtn");
-    if (submitBtn) {
-        submitBtn.disabled = !!isLocked;
-        submitBtn.style.opacity = isLocked ? "0.5" : "1";
-    }
+    syncFjLock();
     
     // Update scoreboard link in bottom bar
     const sbBtn = document.getElementById("fjScoreboardBtn");

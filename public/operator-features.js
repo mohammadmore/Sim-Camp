@@ -207,9 +207,10 @@
             m.className = 'modal-overlay';
             m.style.zIndex = '10400';
             m.innerHTML = `<div class="modal-content glass manage-content"><button type="button" class="close-btn" title="بستن" onclick="document.getElementById('opToolModal').style.display='none'">&times;</button><h2 class="tool-title" style="margin-top:0"></h2><div class="tool-body"></div></div>`;
-            m.addEventListener('click', e => { if (e.target === m) m.style.display = 'none'; });
+            closeOnBackdrop(m);
             document.body.appendChild(m);
         }
+        m.dataset.typed = '';
         m.querySelector('.tool-title').textContent = title;
         m.querySelector('.tool-body').innerHTML = html;
         m.style.display = 'flex';

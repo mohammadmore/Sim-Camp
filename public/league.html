@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=22">
     <title>جدول لیگ</title>
     <script src="i18n.js" data-scope="public"></script>
     <script src="common.js"></script>
@@ -17,6 +17,7 @@
     <script>
         const id = new URLSearchParams(location.search).get('id');
         const root = document.getElementById('root');
+        let shown = false; // a failed refresh keeps the last table
         function load() {
             fetch(`/api/league?id=${encodeURIComponent(id || '')}`).then(jsonOrThrow).then(d => {
                 const N = v => fmtNum(v, 'fa');
@@ -29,7 +30,11 @@
                     <tbody>${d.rows.map((r, i) => `<tr><td>${medals[i] || N(i + 1)}</td><td style="border-inline-start: 4px solid ${safeColor(r.color, '#94a3b8')}"><b>${esc(r.name)}</b></td>
                         <td><b class="lg-total">${N(r.total)}</b></td><td>${N(r.played)}</td>
                         ${d.camps.map(c => { const v = r.perCamp[c.id]; return `<td>${v ? `${N(v.value)}<small style="display:block;font-size:13px">رتبه ${N(v.rank)}</small>` : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></section>`;
-            }).catch(() => { root.innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="search-x"></i></span>لیگی با این لینک پیدا نشد.</div>'; });
+                shown = true;
+            }).catch(e => {
+                if (e.status === 404 || e.status === 400) root.innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="search-x"></i></span>لیگی با این لینک پیدا نشد.</div>';
+                else if (!shown) root.innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="wifi-off"></i></span>خطا در برقراری ارتباط با سرور</div>';
+            });
         }
         load();
         setInterval(() => { if (!document.hidden) load(); }, 30000);

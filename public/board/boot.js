@@ -7,7 +7,7 @@ if (!campId || !/^[A-Za-z0-9_-]{1,64}$/.test(campId)) {
     showBoardMessage('<i data-lucide="link-2-off"></i>', 'لینک تابلو نامعتبر است.<br><small>لینک صحیح را از اپراتور مسابقه دریافت کنید.</small>');
 } else {
     fetch('/api?action=info&id=' + campId).then(r => r.json()).then(d => {
-        if (!d.success) {
+        if (!d.success && !d.error) { // with an error: the server is busy or starting, and the board keeps trying
             stopLive();
             ConnectionStatus.show(false);
             showBoardMessage('<i data-lucide="search-x"></i>', 'مسابقه‌ای با این لینک پیدا نشد.<br><small>ممکن است حذف شده باشد یا لینک اشتباه باشد.</small>');

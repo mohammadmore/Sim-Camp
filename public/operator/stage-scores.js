@@ -15,7 +15,6 @@ function setScoreModalViewMode(mode) {
 }
 
 function openScoreModal(stageId) {
-    if(isLocked) return uiAlert("مسابقه قفل است.");
     const stage = currentStages.find(s => s.id === stageId);
     if(!stage) return;
     currentScoreModalStageId = stageId;
@@ -39,6 +38,8 @@ function openScoreModal(stageId) {
     }
 
     renderScoreModalTeams(stageId);
+    // A locked camp or a closed stage can still be read.
+    document.querySelector('#scoreModal .btn-wide').style.display = isLocked ? 'none' : '';
     document.getElementById('scoreModal').style.display = 'flex';
     FormGuard.reset('score');
 }
@@ -50,8 +51,10 @@ function toggleModalTeamDnf(teamId) {
     FormGuard.touch('score');
     const isCurrentlyDnf = input.value === '-' || input.dataset.dnf === 'true';
     if (isCurrentlyDnf) {
-        input.value = '0';
+        // Empty, not zero: a time of 0 would be the best time of a speed stage.
+        input.value = '';
         input.dataset.dnf = 'false';
+        input.focus();
         if (btn) btn.classList.remove('dnf-active');
     } else {
         input.value = '-';
@@ -98,7 +101,7 @@ async function closeTieredStage(stageId, reopen = false) {
             customMultiplier: customMult
         })
     })
-    .then(r => r.json())
+    .then(jsonOrThrow)
     .then(res => {
         if (res.success) {
             if (res.teams) {
@@ -150,6 +153,12 @@ function renderScoreModalTeams(stageId) {
     const isClosed = !!(currentClosedStages && currentClosedStages[stageId]);
     const list = document.getElementById('scoreTeamsList');
     const tieredCard = document.getElementById('scoreStageTieredCard');
+    // Values typed but not saved yet stay when the list is drawn again (other view, a judge's score removed).
+    const typed = {};
+    if (list.dataset.stage === stageId && document.getElementById('scoreModal').style.display === 'flex') list.querySelectorAll('.stage-input').forEach(i => {
+        if (i.value !== i.dataset.orig) typed[i.id] = { value: i.value, dnf: i.dataset.dnf };
+    });
+    list.dataset.stage = stageId;
     list.innerHTML = '';
 
     // Handle Tiered Competition Status & Actions
@@ -229,7 +238,7 @@ function renderScoreModalTeams(stageId) {
                             </div>
                             <div style="font-size: 13px; opacity: 0.85; line-height: 1.5; margin-bottom: 12px;">
                                 امتیاز دادن داوران در این تب تغییری در جدول اصلی ایجاد نمی‌کند تا زمانی که پس از تکمیل نهایی، دکمه بستن مرحله و محاسبه امتیازات را فشار دهید.
-                                ${isTime ? '<br><span style="color: var(--tx-gold);"><i data-lucide="zap"></i> در آیتم‌های زمانی ثبت زمان توسط یکی از داوران کافی است. در صورت عدم اتمام مرحله، دکمه «-» را فعال کنید تا امتیاز آن تیم ۰ محاسبه شود.</span>' : ''}
+                                ${isTime ? '<br><span style="color: var(--tx-gold);"><i data-lucide="zap"></i> در آیتم‌های زمانی ثبت زمان توسط یکی از داوران کافی است. در صورت عدم اتمام مرحله، دکمه «عدم اتمام» را فعال کنید تا امتیاز آن تیم ۰ محاسبه شود.</span>' : ''}
                             </div>
                             <button type="button" id="btnCloseTieredStage" onclick="closeTieredStage('${stage.id}', false)" style="width: 100%; padding: 12px 18px; background: var(--primary); border: none; border-radius: 12px; color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(37,99,235,0.35);">
                                 <i data-lucide="calculator" style="width: 17px; height: 17px;"></i>
@@ -355,6 +364,11 @@ function renderScoreModalTeams(stageId) {
                     </div>
                 `;
     });
+    if (isLocked) document.querySelectorAll('#scoreTeamsList input, #scoreTeamsList button, #scoreStageTieredCard input, #scoreStageTieredCard button').forEach(el => { el.disabled = true; });
+    Object.entries(typed).forEach(([id, v]) => {
+        const input = document.getElementById(id);
+        if (input) { input.value = v.value; input.dataset.dnf = v.dnf; }
+    });
     if (typeof refreshIcons === 'function') refreshIcons();
 }
 
@@ -378,7 +392,8 @@ async function deleteJudgeStageScore(stageId, teamId, judgeKey) {
             currentTeams = res.teams;
             ensureLogsFormat(currentTeams);
         }
-        openScoreModal(stageId);
+        renderScoreModalTeams(stageId);
+        renderPreviewBoard();
     })
     .catch(e => window.showToast('حذف امتیاز انجام نشد: ' + e.message, 'error'));
 }
@@ -421,6 +436,7 @@ function saveScores() {
         renderPreviewBoard();
         FormGuard.reset('score');
         document.getElementById('scoreModal').style.display = 'none';
+        showToast('نمرات ذخیره شد.', 'success');
     })
     .catch(e => window.showToast('ذخیره نمرات انجام نشد: ' + e.message, 'error'));
 }

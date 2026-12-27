@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=22">
     <link rel="stylesheet" href="superadmin-page/superadmin.css">
     <title>پنل سوپرادمین - سیمولیشن کمپ</title>
     <script src="i18n.js" data-scope="panel"></script>
@@ -32,11 +32,11 @@
     <!-- Superadmin Login -->
     <div id="loginSection" role="main" class="glass" style="padding: 30px; text-align: center;">
         <h1 style="font-size: 24px;">ورود سوپرادمین</h1>
-        <div id="saUserRow" style="display: none;"><input type="text" id="saUsername" placeholder="نام کاربری برگزارکننده" class="settings-input" dir="ltr" autocomplete="username"></div>
-        <input type="password" id="saPassword" placeholder="رمز عبور" class="settings-input" onkeydown="if(event.key === 'Enter') superadminLogin()">
+        <div id="saUserRow" style="display: none;"><input type="text" id="saUsername" placeholder="نام کاربری برگزارکننده" class="settings-input" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+        <div class="pass-field"><input type="password" id="saPassword" placeholder="رمز عبور" class="settings-input" autocomplete="current-password" onkeydown="if(event.key === 'Enter') superadminLogin()"><button type="button" class="pass-eye" onclick="togglePassword(this)" title="نمایش رمز" aria-label="نمایش رمز"><i data-lucide="eye"></i></button></div>
         <div id="saCodeRow" style="display: none;"><input type="text" id="saCode" placeholder="کد ۶ رقمی برنامه احراز هویت" class="settings-input" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" onkeydown="if(event.key === 'Enter') superadminLogin()"></div>
         <button type="button" onclick="superadminLogin()" class="login-btn btn-primary" title="ورود به پنل مدیریت">ورود</button>
-        <p id="saErrorMsg" style="color: var(--error-color); display: none;"></p>
+        <p id="saErrorMsg" role="alert" style="color: var(--error-color); display: none;"></p>
         <button type="button" onclick="SAF.toggleOrgLogin()" class="org-login-link">ورود به‌عنوان برگزارکننده</button>
     </div>
 

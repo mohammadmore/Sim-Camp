@@ -13,7 +13,7 @@ function addTeam(name = '', color = COLORS[Math.floor(Math.random() * COLORS.len
     item.innerHTML = `
                 <div class="item-main">
                     <div class="item-line">
-                        <div class="color-btn" style="background-color: ${safeColor(color)};" data-value="${esc(color)}" onclick="openColorPicker(this)" title="انتخاب رنگ تیم"></div>
+                        <div class="color-btn" role="button" tabindex="0" style="background-color: ${safeColor(color)};" data-value="${esc(color)}" onclick="openColorPicker(this)" title="انتخاب رنگ تیم"></div>
                         <input type="text" class="t-name" placeholder="نام تیم" value="${esc(name)}">
                         <div class="item-tools">
                             <button type="button" onclick="moveItemUp(this)" class="icon-btn" title="انتقال به بالا">▲</button>
@@ -86,6 +86,7 @@ function addStage(name = '', id = '', unit = 'points', timeOrder = 'asc', multip
                 </div>
             `;
     list.appendChild(item);
+    noteTimeStages('stagesList', 'campType');
 }
 
 function addUser(firstName = '', lastName = '', username = '', password = '', role = 'operator', profilePic = '', id = '', hasPassword = false) {

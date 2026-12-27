@@ -6,13 +6,21 @@ window.onAuthExpired = function () {
     uiAlert('نشست سوپرادمین منقضی شده است. لطفاً دوباره وارد شوید.');
 };
 
+let loginBusy = false;
+
 function superadminLogin() {
+    if (loginBusy) return;
+    loginBusy = true;
+    const btn = document.querySelector('#loginSection .login-btn');
+    btn.disabled = true;
+    btn.textContent = 'در حال ورود…';
     const pass = document.getElementById('saPassword').value;
     fetch('/superadmin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign(SAF.loginBody(pass), { code: toEnDigits(document.getElementById('saCode').value).trim() || undefined }))
     })
+    .finally(() => { loginBusy = false; btn.disabled = false; btn.textContent = 'ورود'; })
     .then(res => res.json())
     .then(data => {
         if (data.success) {

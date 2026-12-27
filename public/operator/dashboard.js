@@ -8,6 +8,7 @@ function setOpPane(name) {
     document.getElementById('operatorSection').dataset.pane = name;
     document.querySelectorAll('.op-dock button').forEach(b => b.classList.toggle('on', b.dataset.pane === name));
     window.scrollTo(0, 0);
+    if (name !== 'score') BackNav.arm();
 }
 
 function stageHasScore(team, stageId) {
@@ -26,7 +27,7 @@ function renderStagesButtons() {
         const icon = closed ? 'lock' : criteria.unit === 'time' ? 'timer' : '';
         const mult = stage.multiplier && stage.multiplier !== 1 ? `<small title="ضریب">×${fmtNum(stage.multiplier, currentNumLang)}</small>` : '';
         const cls = `op-stage${stage.id === currentActiveStageId ? ' now' : ''}${closed ? ' closed' : ''}`;
-        return `<button type="button" class="${cls}" onclick="openScoreModal('${stage.id}')" title="${esc(criteria.descText)}"${isLocked ? ' disabled' : ''}>${icon ? `<i data-lucide="${icon}"></i>` : ''}<span>${esc(stage.name)}</span>${mult}<span class="op-count${done && done === currentTeams.length ? ' full' : ''}" dir="ltr">${fmtNum(done, currentNumLang)}/${fmtNum(currentTeams.length, currentNumLang)}</span></button>`;
+        return `<button type="button" class="${cls}" onclick="openScoreModal('${stage.id}')" title="${esc(criteria.descText)}">${icon ? `<i data-lucide="${icon}"></i>` : ''}<span>${esc(stage.name)}</span>${mult}<span class="op-count${done && done === currentTeams.length ? ' full' : ''}" dir="ltr">${fmtNum(done, currentNumLang)}/${fmtNum(currentTeams.length, currentNumLang)}</span></button>`;
     }).join('');
     if (container.dataset.html !== html) { container.innerHTML = html; container.dataset.html = html; }
     container.parentElement.hidden = !currentStages.length;
@@ -49,8 +50,8 @@ function showSign(teamId) {
 function applyInstant(teamId) {
     if(isLocked) return;
     const inp = document.getElementById('inp-' + teamId);
-    const val = parseInt(inp.value);
-    if(isNaN(val) || val === 0) return;
+    const val = Math.round(parseFloat(toEnDigits(inp.value)) * 100) / 100;
+    if (!val) { inp.focus(); return; }
     
     const delta = signs[teamId] === '-' ? -val : val;
     const typed = inp.value;
@@ -59,6 +60,7 @@ function applyInstant(teamId) {
     const team = currentTeams.find(t => t.id === teamId);
     
     OfflineQueue.send(`/api/instant?id=${campId}`, { teamId, delta, clientLogId }, `${fmtNum(delta, currentNumLang)} برای ${team ? team.name : ''}`).then(res => {
+        if (team && !res.duplicate) addLocalScore(team, delta, clientLogId);
         startUndoTimer(teamId, clientLogId);
         if (res.queued) window.showToast('اینترنت قطع است؛ امتیاز در صف ارسال قرار گرفت و خودکار ارسال می‌شود.', 'error');
     }).catch(e => {
@@ -67,50 +69,42 @@ function applyInstant(teamId) {
     });
 }
 
-let instantConfirmState = {};
+// Shows a new score at once; the next poll brings the server's copy.
+function addLocalScore(team, delta, logId) {
+    const t = currentTeams.find(x => x.id === team.id);
+    if (!t || t.scoreLogs.some(l => l.id === logId)) return;
+    t.scoreLogs.push({ id: logId, type: 'instant', value: delta, createdAt: Date.now(), user: currentUser });
+    t.score = Math.round((scoreNum(t.score) + delta) * 100) / 100;
+    renderPreviewBoard();
+}
+
+function removeLocalScore(logId) {
+    currentTeams.forEach(t => {
+        const l = t.scoreLogs.find(x => x.id === logId && x.type === 'instant');
+        if (!l) return;
+        l.type = 'cancelled';
+        t.score = Math.round((scoreNum(t.score) - scoreNum(l.value)) * 100) / 100;
+    });
+    renderPreviewBoard();
+}
 
 function handleInstantInputKey(event, teamId) {
     const inp = document.getElementById('inp-' + teamId);
-    const btn = inp.parentElement.querySelector('button:last-child');
     if (event.key === '-' || event.key === 'Subtract') {
         event.preventDefault();
         if (signs[teamId] !== '-') toggleSign(teamId);
-        resetConfirm(teamId, inp, btn);
     } else if (event.key === '+' || event.key === 'Add') {
         event.preventDefault();
         if (signs[teamId] !== '+') toggleSign(teamId);
-        resetConfirm(teamId, inp, btn);
     } else if (event.key === 'Enter') {
         event.preventDefault();
-        const val = parseInt(inp.value);
-        if(isNaN(val) || val === 0) return;
-        
-        if (!instantConfirmState[teamId]) {
-            instantConfirmState[teamId] = true;
-            inp.classList.add('confirm');
-            btn.innerText = 'تایید؟';
-            btn.classList.add('confirm');
-            
-            setTimeout(() => {
-                if (instantConfirmState[teamId]) {
-                    resetConfirm(teamId, inp, btn);
-                }
-            }, 4000);
-        } else {
-            resetConfirm(teamId, inp, btn);
-            applyInstant(teamId);
-        }
+        applyInstant(teamId); // a mistake is taken back with «لغو»
     } else if (event.key === 'ArrowDown') {
         event.preventDefault();
         focusNextInput(inp, 1);
     } else if (event.key === 'ArrowUp') {
         event.preventDefault();
         focusNextInput(inp, -1);
-    } else {
-        // If they type numbers, just reset the confirm state
-        if(instantConfirmState[teamId] && (event.key >= '0' && event.key <= '9' || event.key === 'Backspace')) {
-            resetConfirm(teamId, inp, btn);
-        }
     }
 }
 
@@ -127,46 +121,37 @@ function focusNextInput(currentInput, direction) {
 
 let undoTimers = {};
 
+// For 8 seconds the history button of the row becomes «لغو»; the entry stays free for the next score.
 function startUndoTimer(teamId, logId) {
-    const ic = document.getElementById('ic-' + teamId);
-    const uc = document.getElementById('uc-' + teamId);
     const btn = document.getElementById('undo-btn-' + teamId);
-    const timerSpan = document.getElementById('undo-timer-' + teamId);
-    
-    if(ic) ic.style.display = 'none';
-    if(uc) uc.style.display = 'flex';
-    
-    btn.onclick = () => undoInstant(teamId, logId);
-    
+    if (!btn) return;
+    const row = btn.closest('.op-board-row'), left = document.getElementById('undo-timer-' + teamId);
     let timeLeft = 8;
-    timerSpan.innerText = fmtNum(timeLeft, currentNumLang);
-    
-    if(undoTimers[teamId]) clearInterval(undoTimers[teamId]);
-    
+    left.innerText = fmtNum(timeLeft, currentNumLang);
+    row.classList.add('can-undo');
+    btn.onclick = () => undoInstant(teamId, logId);
+    clearInterval(undoTimers[teamId]);
     undoTimers[teamId] = setInterval(() => {
-        timeLeft--;
-        timerSpan.innerText = fmtNum(timeLeft, currentNumLang);
-        if(timeLeft <= 0) {
-            clearInterval(undoTimers[teamId]);
-            if(uc) uc.style.display = 'none';
-            if(ic) ic.style.display = 'flex';
-        }
+        left.innerText = fmtNum(--timeLeft, currentNumLang);
+        if (timeLeft <= 0) hideUndo(teamId);
     }, 1000);
 }
 
+function hideUndo(teamId) {
+    clearInterval(undoTimers[teamId]);
+    const row = document.getElementById('prev-team-' + teamId);
+    if (row) row.classList.remove('can-undo');
+}
+
 function undoInstant(teamId, logId) {
-    if(undoTimers[teamId]) clearInterval(undoTimers[teamId]);
-    const ic = document.getElementById('ic-' + teamId);
-    const uc = document.getElementById('uc-' + teamId);
-    if(uc) uc.style.display = 'none';
-    if(ic) ic.style.display = 'flex';
-    
-    if (OfflineQueue.cancel(logId)) { window.showToast('امتیاز از صف ارسال حذف شد.', 'success'); return; }
+    hideUndo(teamId);
+    if (OfflineQueue.cancel(logId)) { removeLocalScore(logId); window.showToast('امتیاز از صف ارسال حذف شد.', 'success'); return; }
     fetch(`/api/undo_instant?id=${campId}`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({logId})
-    }).then(jsonOrThrow).catch(e => window.showToast('لغو امتیاز انجام نشد: ' + e.message, 'error'));
+    }).then(jsonOrThrow).then(() => { removeLocalScore(logId); window.showToast('امتیاز لغو شد.', 'success'); })
+      .catch(e => window.showToast('لغو امتیاز انجام نشد: ' + e.message, 'error'));
 }
 
 function exportCSV() {
@@ -181,15 +166,6 @@ function exportCSV() {
     link.href = URL.createObjectURL(blob);
     link.download = `scores_${new Date().toISOString().split('T')[0]}.csv`;
     link.click();
-}
-
-function resetConfirm(teamId, inp, btn) {
-    instantConfirmState[teamId] = false;
-    if (inp) inp.classList.remove('confirm');
-    if (btn) {
-        btn.innerText = 'ثبت';
-        btn.classList.remove('confirm');
-    }
 }
 
 // Phones: tapping a team opens its score entry; on a computer it just puts the cursor there.
@@ -251,13 +227,11 @@ function renderPreviewBoard() {
                 <b class="score-val" dir="ltr"></b>
                 <div class="op-entry" id="ic-${team.id}">
                     <button type="button" class="instant-btn op-sign" id="tgl-${team.id}" title="تغییر بین امتیاز مثبت و منفی" onclick="toggleSign('${team.id}')">+</button>
-                    <input type="number" id="inp-${team.id}" class="stage-input" placeholder="امتیاز" aria-label="امتیاز لحظه‌ای" value="" inputmode="numeric" onkeydown="handleInstantInputKey(event, '${team.id}')" oninput="this.value = this.value.replace(/[^0-9]/g, '')">
+                    <input type="number" id="inp-${team.id}" class="stage-input" placeholder="امتیاز" aria-label="امتیاز لحظه‌ای" value="" step="0.5" onkeydown="handleInstantInputKey(event, '${team.id}')" oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\\..*)\\./g, '$1')">
                     <button type="button" class="instant-btn op-save" onclick="applyInstant('${team.id}')" title="ثبت امتیاز لحظه‌ای برای این تیم">ثبت</button>
                 </div>
-                <div class="op-entry op-undo" id="uc-${team.id}" style="display: none;">
-                    <button type="button" id="undo-btn-${team.id}" title="لغو آخرین تغییر امتیاز لحظه‌ای"><i data-lucide="undo-2"></i> <span>لغو (<span id="undo-timer-${team.id}"></span>)</span></button>
-                </div>
-                <button type="button" class="log-btn" onclick="openLogsModal('${team.id}')" title="تاریخچه امتیازات"><i data-lucide="history"></i></button>`;
+                <button type="button" class="log-btn" onclick="openLogsModal('${team.id}')" title="تاریخچه امتیازات"><i data-lucide="history"></i></button>
+                <button type="button" class="op-undo" id="undo-btn-${team.id}" title="لغو آخرین امتیاز این تیم" aria-label="لغو"><i data-lucide="undo-2"></i> <span id="undo-timer-${team.id}"></span></button>`;
             board.appendChild(row);
             showSign(team.id);
         }
@@ -274,7 +248,7 @@ function renderPreviewBoard() {
         set('.team-stages-summary', num(Math.round((total - instant) * 100) / 100));
         set('.op-instant', num(Math.round(instant * 100) / 100));
         set('.score-val', num(team.score));
-        row.querySelectorAll('.instant-btn, .stage-input, .log-btn').forEach(el => { el.disabled = !!isLocked; });
+        row.querySelectorAll('.instant-btn, .stage-input').forEach(el => { el.disabled = !!isLocked; });
     });
 
     const existingIds = new Set(currentTeams.map(t => 'prev-team-' + t.id));

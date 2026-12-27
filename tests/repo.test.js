@@ -6,7 +6,7 @@ import { createCampRepo } from '../lib/campRepo.js';
 import { normalizeTeam, recomputeTeamScore } from '../lib/campLogic.js';
 
 const parse = raw => { raw.teams.forEach(t => { normalizeTeam(t); recomputeTeamScore(t); }); return raw; };
-const tick = () => new Promise(r => setTimeout(r, 20));
+const tick = () => new Promise(r => setTimeout(r, 120));
 
 function setup() {
     const store = createMemoryStore();

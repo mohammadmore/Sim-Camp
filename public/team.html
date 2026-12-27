@@ -6,7 +6,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=22">
     <title>صفحه تیم</title>
     <script src="i18n.js" data-scope="public"></script>
     <script>window.AUTH_STORAGE_KEY = 'team_page';</script>
@@ -29,9 +29,10 @@
         const N = v => fmtNum(v, state ? state.numLang : 'fa');
 
         function load() {
-            fetch(`/api?action=poll&id=${encodeURIComponent(campId)}`, { headers: etag ? { 'If-None-Match': etag } : {} })
+            return fetch(`/api?action=poll&id=${encodeURIComponent(campId)}`, { headers: etag ? { 'If-None-Match': etag } : {} })
                 .then(r => {
                     if (r.status === 404) throw new Error('404');
+                    if (!r.ok && r.status !== 304) throw new Error('HTTP ' + r.status);
                     const e = r.headers.get('ETag');
                     if (r.status === 304 || (e && e === etag && state)) return null;
                     etag = e;
@@ -39,7 +40,8 @@
                 })
                 .then(d => { if (d) { state = d; render(); } })
                 .catch(err => { if (err.message === '404') root.innerHTML = `<div class="empty-state"><span class="empty-icon"><i data-lucide="search-x"></i></span>${esc(L('مسابقه‌ای با این لینک پیدا نشد.'))}</div>`;
-                    else if (!state) root.innerHTML = `<div class="empty-state"><span class="empty-icon"><i data-lucide="wifi-off"></i></span>${esc(L('خطا در برقراری ارتباط با سرور'))}</div>`; });
+                    else if (!state) root.innerHTML = `<div class="empty-state"><span class="empty-icon"><i data-lucide="wifi-off"></i></span>${esc(L('خطا در برقراری ارتباط با سرور'))}</div>`;
+                    throw err; });
         }
 
         // Do not redraw under the user's fingers while they type the code or fill in the vote.

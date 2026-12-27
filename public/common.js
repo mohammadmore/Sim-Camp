@@ -55,9 +55,17 @@ function monogram(name) { return [...String(name || '').trim()][0] || ''; }
     // ---- Session token (sent as X-Auth-Token on same-origin requests) ----
     const storageKey = () => window.AUTH_STORAGE_KEY || 'auth_token';
     window.Auth = {
-        get() { try { return sessionStorage.getItem(storageKey()) || ''; } catch (e) { return ''; } },
-        set(token) { try { sessionStorage.setItem(storageKey(), token); } catch (e) { /* ignore */ } },
-        clear() { try { sessionStorage.removeItem(storageKey()); } catch (e) { /* ignore */ } }
+        get() { try { return sessionStorage.getItem(storageKey()) || localStorage.getItem(storageKey()) || ''; } catch (e) { return ''; } },
+        // remember: true keeps the sign-in after the tab is closed, false only for this tab; left out: as it was.
+        set(token, remember) {
+            try {
+                const kept = localStorage.getItem(storageKey()), tab = sessionStorage.getItem(storageKey());
+                const keep = remember === undefined ? !!kept && (!tab || tab === kept) : remember;
+                if (keep) localStorage.setItem(storageKey(), token); else if (remember === false) localStorage.removeItem(storageKey());
+                sessionStorage.setItem(storageKey(), token);
+            } catch (e) { /* ignore */ }
+        },
+        clear() { try { sessionStorage.removeItem(storageKey()); localStorage.removeItem(storageKey()); } catch (e) { /* ignore */ } }
     };
 
     // The app may live in a sub-folder (example.com/camp): "/api/..." and "/media/..." are written as if
@@ -281,6 +289,7 @@ window.fmtNum = function (n, lang) {
         now.forEach(d => {
             if (wasOpen.has(d)) return;
             lastOpener.set(d, document.activeElement);
+            if (d.id !== 'fieldJudgingModal') BackNav.arm();
             setTimeout(() => {
                 if (!isShown(d) || d.contains(document.activeElement)) return;
                 // Touch screens: focus the dialog itself, so the keyboard does not pop up on every dialog.
@@ -590,6 +599,80 @@ window.undoToast = function (text, onUndo, seconds) {
     return { close };
 };
 
+// A short message at the top of the page. Errors stay longer, but nothing covers the page for good.
+window.showToast = function (msg, type = 'error') {
+    const old = document.getElementById('floatingErrorToast');
+    if (old) old.remove();
+    const toast = document.createElement('div');
+    toast.id = 'floatingErrorToast';
+    toast.className = `floating-toast ${type}`;
+    toast.setAttribute('role', type === 'success' ? 'status' : 'alert');
+    toast.innerHTML = `<div class="toast-content">${esc(msg).replace(/\n/g, '<br>')}</div><button type="button" class="toast-close" aria-label="بستن">×</button>`;
+    toast.querySelector('button').onclick = () => toast.remove();
+    document.body.appendChild(toast);
+    let timer = null;
+    const start = () => { timer = setTimeout(() => toast.remove(), type === 'success' ? 4000 : 6000 + String(msg).length * 60); };
+    toast.addEventListener('mouseenter', () => clearTimeout(timer));
+    toast.addEventListener('mouseleave', start);
+    start();
+};
+
+// Shows / hides what is typed in the password box next to the button.
+window.togglePassword = function (btn) {
+    const input = btn.parentElement.querySelector('input');
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.innerHTML = `<i data-lucide="${show ? 'eye-off' : 'eye'}"></i>`;
+    btn.title = show ? 'پنهان کردن رمز' : 'نمایش رمز';
+    btn.setAttribute('aria-label', btn.title);
+};
+
+// Elements that act as buttons (colours, profile picture) also work with the keyboard.
+document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][tabindex]:not(button)')) { e.preventDefault(); e.target.click(); }
+});
+
+// Except in a "tiered" camp, the seconds of a time stage are added to the total as they are: the slower team gets
+// more. The settings forms say so under their list of stages.
+window.noteTimeStages = function (listId, typeId) {
+    const list = document.getElementById(listId), type = document.getElementById(typeId);
+    let note = list.parentElement.querySelector('.time-points-note');
+    if (!note) {
+        note = document.createElement('p');
+        note.className = 'time-points-note';
+        note.textContent = 'توجه: در این نوع مسابقه، ثانیه‌های مرحله زمانی همان‌طور که هست به امتیاز کل اضافه می‌شود (زمان بیشتر = امتیاز بیشتر). برای امتیاز بر اساس رتبه، نوع «مسابقه پلکانی» را انتخاب کنید.';
+        list.after(note);
+        const update = () => window.noteTimeStages(listId, typeId);
+        type.addEventListener('change', update);
+        list.addEventListener('change', update);
+    }
+    note.hidden = type.value === 'tiered' || ![...list.querySelectorAll('.stage-unit-select')].some(s => s.value.startsWith('time'));
+};
+
+// Clicking beside a dialog closes it, unless something was typed in it.
+window.closeOnBackdrop = function (m) {
+    m.addEventListener('input', () => { m.dataset.typed = '1'; });
+    m.addEventListener('click', e => { if (e.target === m && !m.dataset.typed) m.style.display = 'none'; });
+};
+
+// The "back" button of phones closes what is open on the page instead of leaving it.
+// One extra history entry is kept while something is open; a page adds its own steps with BackNav.handler
+// (returns true when it went one step back) and calls BackNav.arm() when it opens one.
+window.BackNav = {
+    handler: null,
+    arm() { if (!(history.state && history.state.step)) history.pushState({ step: 1 }, ''); }
+};
+window.addEventListener('popstate', () => {
+    const dlg = topDialog();
+    let handled = false;
+    if (dlg && dlg.id !== 'fieldJudgingModal') {
+        const closer = dlg.querySelector('.close-btn, [id$="CloseBtn"], .ui-dialog-ok, button[onclick^="close"]');
+        if (closer) { closer.click(); handled = true; }
+    } else if (BackNav.handler) handled = BackNav.handler();
+    // More may be open underneath (or a question about unsaved changes): the next "back" is for that.
+    if (handled) setTimeout(() => { const d = topDialog(); if (d && d.id !== 'fieldJudgingModal') BackNav.arm(); }, 80);
+});
+
 window.newClientLogId = function () {
     const r = (window.crypto && crypto.getRandomValues) ? Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('') : Math.random().toString(36).slice(2) + Date.now().toString(36);
     return 'log_c' + r;
@@ -625,9 +708,10 @@ window.Help = {
                 <button type="button" class="close-btn" title="بستن" onclick="document.getElementById('helpModal').style.display='none'">&times;</button>
                 <h2 class="help-title"></h2><div class="help-body"></div>
                 <button type="button" class="help-ok" onclick="document.getElementById('helpModal').style.display='none'">متوجه شدم</button></div>`;
-            m.addEventListener('click', e => { if (e.target === m) m.style.display = 'none'; });
+            closeOnBackdrop(m);
             document.body.appendChild(m);
         }
+        m.dataset.typed = '';
         m.querySelector('.help-title').textContent = title;
         m.querySelector('.help-body').innerHTML = html; // trusted, static help text
         const ok = m.querySelector('.help-ok');

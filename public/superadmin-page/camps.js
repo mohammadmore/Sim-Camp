@@ -194,10 +194,9 @@ function toggleLock(id, lockStatus) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ locked: lockStatus })
     })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) loadCamps();
-    });
+    .then(jsonOrThrow)
+    .then(() => { window.showToast(lockStatus ? 'مسابقه قفل شد.' : 'قفل مسابقه باز شد.', 'success'); loadCamps(); })
+    .catch(e => window.showToast('تغییر قفل انجام نشد: ' + e.message, 'error'));
 }
 
 function openCampLinks(id) {

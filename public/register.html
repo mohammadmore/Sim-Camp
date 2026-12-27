@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=22">
     <title>ثبت‌نام تیم</title>
     <script src="i18n.js" data-scope="public"></script>
     <script src="common.js"></script>
@@ -33,7 +33,7 @@
     <script>
         const campId = new URLSearchParams(location.search).get('id');
         let lang = 'fa';
-        fetch(`/api?action=poll&id=${encodeURIComponent(campId || '')}`).then(r => r.ok ? r.json() : Promise.reject()).then(s => {
+        fetch(`/api?action=poll&id=${encodeURIComponent(campId || '')}`).then(jsonOrThrow).then(s => {
             lang = s.uiLang || 'fa';
             I18N.campLang(s.uiLang, s);
             document.documentElement.dir = I18N.pageDir(s.dir);
@@ -49,7 +49,7 @@
             if (!s.features || !s.features.registration || !s.registration || !s.registration.open) {
                 document.getElementById('form').innerHTML = '<p class="pub-muted">ثبت‌نام این مسابقه در حال حاضر باز نیست.</p>';
             }
-        }).catch(() => { document.getElementById('form').innerHTML = `<p class="pub-muted">${esc(Feat.t('مسابقه‌ای با این لینک پیدا نشد.', lang))}</p>`; });
+        }).catch(e => { document.getElementById('form').innerHTML = `<p class="pub-muted">${esc(Feat.t(e.status === 404 || e.status === 400 ? 'مسابقه‌ای با این لینک پیدا نشد.' : 'خطا در برقراری ارتباط با سرور', lang))}</p>`; });
 
         function send() {
             const btn = document.getElementById('send');

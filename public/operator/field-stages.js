@@ -80,6 +80,60 @@ function switchJudgingTab(tab) {
     if (typeof refreshIcons === 'function') refreshIcons();
 }
 
+// What was typed but not saved, per stage and team: it stays when another stage, view or tab is opened.
+const fjDrafts = {};
+const draftKey = teamId => currentJudgingStageId + '|' + teamId;
+
+function noteDraft(teamId) {
+    const input = document.getElementById('judge_score_' + teamId);
+    if (!input) return;
+    const card = document.getElementById('fj_card_' + teamId);
+    const crit = {};
+    card.querySelectorAll('.fj-crit-input').forEach(i => { crit[i.dataset.crit] = i.value; });
+    if (input.value === input.dataset.saved && !card.querySelector('.fj-crit-input')) delete fjDrafts[draftKey(teamId)];
+    else fjDrafts[draftKey(teamId)] = { value: input.value, dnf: input.dataset.dnf, crit };
+    markDrafts();
+}
+
+function restoreDrafts() {
+    currentTeams.forEach(t => {
+        const d = fjDrafts[draftKey(t.id)], input = document.getElementById('judge_score_' + t.id);
+        if (!d || !input) return;
+        input.value = d.value;
+        input.dataset.dnf = d.dnf;
+        input.style.color = d.dnf === 'true' ? '#ef4444' : 'inherit';
+        document.querySelectorAll(`#fj_card_${CSS.escape(t.id)} .fj-crit-input`).forEach(i => { if (d.crit[i.dataset.crit] !== undefined) i.value = d.crit[i.dataset.crit]; });
+    });
+    markDrafts();
+}
+
+// The cards with unsaved values, and their number beside the save button.
+function markDrafts() {
+    let n = 0;
+    currentTeams.forEach(t => {
+        const card = document.getElementById('fj_card_' + t.id);
+        const d = fjDrafts[draftKey(t.id)];
+        if (d && !d.queued) n++;
+        if (card) card.classList.toggle('unsaved', !!d && !d.queued);
+    });
+    document.getElementById('fjUnsaved').textContent = n ? `${fmtNum(n, currentNumLang)} تیم ثبت‌نشده` : '';
+    if (Object.values(fjDrafts).some(d => !d.queued)) FormGuard.touch('judge'); else FormGuard.reset('judge');
+}
+
+// Saved: the draft goes away. Waiting for the connection: it stays on the card, marked as queued.
+function settleDraft(teamId, queued) {
+    const key = draftKey(teamId), input = document.getElementById('judge_score_' + teamId);
+    if (!queued) delete fjDrafts[key];
+    else if (input) fjDrafts[key] = { value: input.value, dnf: input.dataset.dnf, crit: (fjDrafts[key] || {}).crit || {}, queued: true };
+}
+
+document.getElementById('fjStageTeamsGrid').addEventListener('input', e => {
+    const card = e.target.closest('.fj-stage-team-card');
+    if (!card) return;
+    if (e.target.matches('.fj-stage-num-input')) { e.target.dataset.dnf = String(e.target.value.trim() === '-'); e.target.style.color = ''; }
+    noteDraft(card.id.slice('fj_card_'.length));
+});
+
 function selectJudgingStage(stageId) {
     currentJudgingStageId = stageId;
     renderStagesJudgingView();
@@ -196,7 +250,7 @@ function renderStagesJudgingView() {
                                 <strong style="font-size: 14px; color: var(--tx-blue);">امتیازات در جدول اصلی اعمال نمی‌شود تا اپراتور مرحله را ببندد</strong>
                             </div>
                             <div style="font-size: 13px; opacity: 0.85; margin-top: 4px;">
-                                ${isTime ? '<i data-lucide="zap"></i> قانون ۱: در آیتم‌های زمانی ثبت زمان توسط یکی از داوران کافی است. در صورت عدم اتمام مرحله، دکمه «-» را بزنید (قانون ۳ - امتیاز ۰).' : 'امتیازات تمام داوران پس از تکمیل جمع شده و طبق جدول پلکانی به تیم‌ها تعلق می‌گیرد.'}
+                                ${isTime ? '<i data-lucide="zap"></i> قانون ۱: در آیتم‌های زمانی ثبت زمان توسط یکی از داوران کافی است. در صورت عدم اتمام مرحله، دکمه «عدم اتمام» را بزنید (قانون ۳ - امتیاز ۰).' : 'امتیازات تمام داوران پس از تکمیل جمع شده و طبق جدول پلکانی به تیم‌ها تعلق می‌گیرد.'}
                                 <div style="margin-top: 5px; color: var(--tx-blue); font-weight: 700;">
                                     چینش پلکانی: ${ladder.map(faN).join('، ')} امتیاز ${stageMultiplier !== 1 ? `⟵ با احتساب ضریب ${faN(stageMultiplier)}: <span style="color: var(--tx-sky);">${scaledLadder.map(faN).join('، ')} امتیاز</span>` : ''}
                                 </div>
@@ -235,6 +289,8 @@ function renderStagesJudgingView() {
         const isEntryDnf = judgeEntry ? (judgeEntry.dnf || judgeEntry.score === '-' || judgeEntry.score === 'dnf') : false;
         const currentScore = judgeEntry ? (isEntryDnf ? '-' : (parseFloat(judgeEntry.score) || 0)) : ''; // empty = not scored yet
         const isScored = !!judgeEntry;
+        const waiting = (fjDrafts[draftKey(team.id)] || {}).queued;
+        if (waiting && judgeEntry && String(currentScore) === fjDrafts[draftKey(team.id)].value) delete fjDrafts[draftKey(team.id)];
 
         // قانون ۱: برای مراحل زمانی، نمایش ثبت اولین داور
         let otherJudgesNotice = '';
@@ -253,21 +309,23 @@ function renderStagesJudgingView() {
         }
 
         let badgeHtml = '';
-        if (isScored) {
+        if (fjDrafts[draftKey(team.id)] && waiting) {
+            badgeHtml = `<span class="fj-stage-badge pending" id="stage_badge_${team.id}"><i data-lucide="hourglass" style="width: 13px; height: 13px;"></i> در صف ارسال</span>`;
+        } else if (isScored) {
             if (isEntryDnf) {
                 badgeHtml = `<span class="fj-stage-badge dnf" id="stage_badge_${team.id}" style="background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.4);"><i data-lucide="x-circle" style="width: 13px; height: 13px;"></i> پایان‌نیافته (-)</span>`;
             } else {
-                badgeHtml = `<span class="fj-stage-badge scored" id="stage_badge_${team.id}"><i data-lucide="check-circle" style="width: 13px; height: 13px;"></i> سهم شما: ${esc(faN(currentScore))} ${criteria.unitLabel}</span>`;
+                badgeHtml = `<span class="fj-stage-badge scored" id="stage_badge_${team.id}"><i data-lucide="check-circle" style="width: 13px; height: 13px;"></i> ثبت شد: ${esc(faN(currentScore))} ${criteria.unitLabel}</span>`;
             }
         } else {
-            badgeHtml = `<span class="fj-stage-badge pending" id="stage_badge_${team.id}"><i data-lucide="clock" style="width: 13px; height: 13px;"></i> در انتظار ثبت سهم (${criteria.unitLabel})</span>`;
+            badgeHtml = `<span class="fj-stage-badge pending" id="stage_badge_${team.id}"><i data-lucide="clock" style="width: 13px; height: 13px;"></i> ثبت نشده</span>`;
         }
 
         const rankBadgeHtml = (fjStageViewMode === 'ranked') ? getRankBadgeHtml(item.rank, item.isDnf) : '';
 
         // قانون ۳: دکمه - در کنترل‌های زمان
         const dnfButtonHtml = isTime ? `
-                <button type="button" class="fj-stepper-btn dnf-minus-btn ${isEntryDnf ? 'dnf-active' : ''}" onclick="toggleJudgeDnf('${team.id}')" title="تیم مرحله را به پایان نرسانده (DNF - امتیاز ۰)">-</button>
+                <button type="button" class="fj-stepper-btn dnf-minus-btn ${isEntryDnf ? 'dnf-active' : ''}" onclick="toggleJudgeDnf('${team.id}')" title="تیم مرحله را به پایان نرسانده (امتیاز ۰)">عدم اتمام</button>
             ` : '';
 
         return `
@@ -286,25 +344,18 @@ function renderStagesJudgingView() {
 
                     <div class="fj-stage-score-controls" style="margin-top: 10px;">
                         ${dnfButtonHtml}
-                        <button type="button" class="fj-stepper-btn minus" onclick="adjustJudgeStageScore('${team.id}', -10)">-۱۰</button>
-                        <button type="button" class="fj-stepper-btn minus" onclick="adjustJudgeStageScore('${team.id}', -5)">-۵</button>
-                        <button type="button" class="fj-stepper-btn minus" onclick="adjustJudgeStageScore('${team.id}', -1)">-۱</button>
-                        <input type="text" id="judge_score_${team.id}" ${window.OPF && OPF.criteriaFor(currentStage) ? 'readonly title="جمع وزنی معیارها"' : ''} class="fj-stage-num-input" value="${isEntryDnf ? '-' : esc(currentScore)}" data-dnf="${isEntryDnf ? 'true' : 'false'}" style="color: ${isEntryDnf ? '#ef4444' : 'inherit'};" placeholder="—" inputmode="${isTime ? 'text' : 'decimal'}" aria-label="${esc(team.name)} (${criteria.unitLabel})">
-                        <button type="button" class="fj-stepper-btn plus" onclick="adjustJudgeStageScore('${team.id}', 1)">+۱</button>
-                        <button type="button" class="fj-stepper-btn plus" onclick="adjustJudgeStageScore('${team.id}', 5)">+۵</button>
-                        <button type="button" class="fj-stepper-btn plus" onclick="adjustJudgeStageScore('${team.id}', 10)">+۱۰</button>
+                        ${isTime ? '' : [-10, -5, -1].map(n => `<button type="button" class="fj-stepper-btn minus" onclick="adjustJudgeStageScore('${team.id}', ${n})">−${fmtNum(-n, currentNumLang)}</button>`).join('')}
+                        <input type="text" id="judge_score_${team.id}" ${window.OPF && OPF.criteriaFor(currentStage) ? 'readonly title="جمع وزنی معیارها"' : ''} class="fj-stage-num-input" value="${isEntryDnf ? '-' : esc(currentScore)}" data-saved="${isEntryDnf ? '-' : esc(currentScore)}" data-dnf="${isEntryDnf ? 'true' : 'false'}" style="color: ${isEntryDnf ? '#ef4444' : 'inherit'};" placeholder="—" inputmode="${isTime ? 'text' : 'decimal'}" aria-label="${esc(team.name)} (${criteria.unitLabel})">
+                        ${isTime ? '' : [1, 5, 10].map(n => `<button type="button" class="fj-stepper-btn plus" onclick="adjustJudgeStageScore('${team.id}', ${n})">+${fmtNum(n, currentNumLang)}</button>`).join('')}
                     </div>
                     ${isTime ? `
                     <div class="fj-stopwatch" id="sw_box_${team.id}">
-                        <button type="button" class="fj-sw-btn" id="sw_toggle_${team.id}" onclick="toggleStopwatch('${team.id}')">▶ شروع کرنومتر</button>
+                        <button type="button" class="fj-sw-btn" id="sw_toggle_${team.id}" onclick="toggleStopwatch('${team.id}')"><i data-lucide="play"></i> شروع کرنومتر</button>
                         <span class="fj-sw-time" id="sw_time_${team.id}" dir="ltr">${formatSeconds(stopwatchElapsed(team.id))}</span>
-                        <button type="button" class="fj-sw-btn" onclick="resetStopwatch('${team.id}')" title="صفر کردن کرنومتر">↺</button>
-                        <button type="button" class="fj-sw-btn fj-sw-use" onclick="useStopwatch('${team.id}')">قرار دادن زمان</button>
-                    </div>
-                    <div class="fj-time-hint">زمان را به ثانیه (مثلاً ۸۳٫۵) یا دقیقه:ثانیه (مثلاً ۱:۲۳٫۵) وارد کنید.</div>` : ''}
+                        <button type="button" class="fj-sw-btn" onclick="resetStopwatch('${team.id}')" title="صفر کردن کرنومتر"><i data-lucide="rotate-ccw"></i></button>
+                    </div>` : ''}
 
                     <div class="fj-card-footer">
-                        <span style="font-size: 13px; opacity: 0.7;">سهم ${criteria.unitLabel} شما در این مرحله</span>
                         <button type="button" class="fj-stage-quick-save-btn" onclick="saveSingleTeamStageScore('${team.id}')">
                             <i data-lucide="check" style="width: 14px; height: 14px;"></i>
                             <span>ثبت برای این تیم</span>
@@ -314,7 +365,10 @@ function renderStagesJudgingView() {
             `;
     }).join('');
 
-    teamsGrid.innerHTML = tieredBannerHtml + cardsHtml;
+    teamsGrid.innerHTML = tieredBannerHtml + (isTime ? '<p class="fj-time-hint">زمان را به ثانیه (مثلاً ۸۳٫۵) یا دقیقه:ثانیه (مثلاً ۱:۲۳٫۵) بنویسید؛ یا با کرنومتر بگیرید: با زدن «توقف»، زمان در کادر همان تیم نوشته می‌شود.</p>' : '') + cardsHtml;
+    document.getElementById('fjSaveBar').hidden = isClosed;
+    if (isClosed) teamsGrid.querySelectorAll('.fj-stage-team-card input, .fj-stage-team-card button').forEach(el => { el.disabled = true; });
+    restoreDrafts();
 
     if (typeof refreshIcons === 'function') refreshIcons();
 }
@@ -332,6 +386,7 @@ function toggleJudgeDnf(teamId) {
         input.value = '';
         input.dataset.dnf = 'false';
         input.style.color = 'inherit';
+        noteDraft(teamId);
         input.focus();
         return;
     } else {
@@ -342,38 +397,53 @@ function toggleJudgeDnf(teamId) {
     saveSingleTeamStageScore(teamId);
 }
 
-// Per-team stopwatch for time stages (keeps running while the list re-renders).
+// One stopwatch per stage and team (keeps running while another stage or team is open).
 const stopwatches = {};
 
 function stopwatchElapsed(teamId) {
-    const sw = stopwatches[teamId];
+    const sw = stopwatches[draftKey(teamId)];
     if (!sw) return 0;
     return (sw.acc + (sw.startedAt ? Date.now() - sw.startedAt : 0)) / 1000;
 }
 
 function renderStopwatch(teamId) {
-    const sw = stopwatches[teamId];
+    const sw = stopwatches[draftKey(teamId)];
     const t = document.getElementById('sw_time_' + teamId);
     const b = document.getElementById('sw_toggle_' + teamId);
     if (t) t.textContent = formatSeconds(stopwatchElapsed(teamId).toFixed(1));
     if (b) {
-        b.textContent = sw && sw.startedAt ? 'توقف' : (sw && sw.acc ? '▶ ادامه' : '▶ شروع کرنومتر');
+        const label = sw && sw.startedAt ? 'توقف' : (sw && sw.acc ? 'ادامه' : 'شروع کرنومتر');
+        if (b.dataset.label !== label) { b.dataset.label = label; b.innerHTML = `<i data-lucide="${label === 'توقف' ? 'pause' : 'play'}"></i> ${label}`; refreshIcons(); }
         b.classList.toggle('running', !!(sw && sw.startedAt));
     }
 }
 
-setInterval(() => { Object.keys(stopwatches).forEach(id => { if (stopwatches[id].startedAt) renderStopwatch(id); }); }, 100);
+setInterval(() => { currentTeams.forEach(t => { const sw = stopwatches[draftKey(t.id)]; if (sw && sw.startedAt) renderStopwatch(t.id); }); }, 100);
+
+// The phone must not go to sleep while a time is being taken.
+let judgeWakeLock = null;
+function keepAwake() {
+    const running = Object.values(stopwatches).some(s => s.startedAt);
+    if (running && !judgeWakeLock && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { judgeWakeLock = l; l.addEventListener('release', () => { judgeWakeLock = null; }); }, () => {});
+    else if (!running && judgeWakeLock) judgeWakeLock.release();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) keepAwake(); });
 
 function toggleStopwatch(teamId) {
-    const sw = stopwatches[teamId] || (stopwatches[teamId] = { acc: 0, startedAt: null });
+    const key = draftKey(teamId);
+    const sw = stopwatches[key] || (stopwatches[key] = { acc: 0, startedAt: null });
     if (sw.startedAt) { sw.acc += Date.now() - sw.startedAt; sw.startedAt = null; useStopwatch(teamId, true); }
     else sw.startedAt = Date.now();
     renderStopwatch(teamId);
+    keepAwake();
 }
 
-function resetStopwatch(teamId) {
-    stopwatches[teamId] = { acc: 0, startedAt: null };
+async function resetStopwatch(teamId) {
+    const sw = stopwatches[draftKey(teamId)];
+    if (sw && sw.startedAt && !await uiConfirm('کرنومتر در حال کار است. صفر شود؟', { ok: 'صفر کردن', danger: true })) return;
+    stopwatches[draftKey(teamId)] = { acc: 0, startedAt: null };
     renderStopwatch(teamId);
+    keepAwake();
 }
 
 function useStopwatch(teamId, silent) {
@@ -384,7 +454,7 @@ function useStopwatch(teamId, silent) {
     input.value = formatSeconds(secs);
     input.dataset.dnf = 'false';
     input.style.color = 'inherit';
-    if (!silent && window.showToast) showToast('زمان کرنومتر در کادر قرار گرفت؛ برای ثبت، «ثبت برای این تیم» را بزنید.', 'success');
+    noteDraft(teamId);
 }
 
 function adjustJudgeStageScore(teamId, delta) {
@@ -397,6 +467,7 @@ function adjustJudgeStageScore(teamId, delta) {
     }
     let cur = parseScoreInput(input.value) || 0;
     input.value = Math.max(0, Math.round((cur + delta) * 100) / 100);
+    noteDraft(teamId);
     input.style.borderColor = delta > 0 ? 'var(--success-color)' : 'var(--danger-color)';
     setTimeout(() => { input.style.borderColor = ''; }, 300);
 }
@@ -406,6 +477,12 @@ function warnOverridden(res) {
     if (!res.overridden || !res.overridden.length) return false;
     showFloatingError(`نمره شما ذخیره شد ولی در نتیجه اثر ندارد، چون سرداور یا اپراتور نمره این تیم‌ها را دستی اصلاح کرده است: ${res.overridden.join('، ')}`);
     return true;
+}
+
+// The list again from the server's answer (or, without a connection, with the queued values marked).
+function afterStageSave(res) {
+    if (res.teams) { currentTeams = res.teams; ensureLogsFormat(currentTeams); }
+    renderStagesJudgingView();
 }
 
 function saveSingleTeamStageScore(teamId) {
@@ -433,23 +510,8 @@ function saveSingleTeamStageScore(teamId) {
         if (res.success) {
             if (warnOverridden(res)) { /* told */ }
             else if (window.showToast) window.showToast(res.queued ? "اینترنت قطع است؛ نمره در صف ارسال قرار گرفت." : (isDnf ? "ثبت عدم اتمام مرحله (-)" : "امتیاز با موفقیت ثبت شد"), res.queued ? "error" : "success");
-            const badge = document.getElementById('stage_badge_' + teamId);
-            if (badge) {
-                if (isDnf) {
-                    badge.className = 'fj-stage-badge dnf';
-                    badge.style.background = 'rgba(239, 68, 68, 0.2)';
-                    badge.style.color = '#ef4444';
-                    badge.style.border = '1px solid rgba(239, 68, 68, 0.4)';
-                    badge.innerHTML = `<i data-lucide="x-circle" style="width: 13px; height: 13px;"></i> پایان‌نیافته (-)`;
-                } else {
-                    badge.className = 'fj-stage-badge scored';
-                    badge.style.background = '';
-                    badge.style.color = '';
-                    badge.style.border = '';
-                    badge.innerHTML = `<i data-lucide="check-circle" style="width: 13px; height: 13px;"></i> ثبت شده: ${esc(faN(val))}`;
-                }
-                if (typeof refreshIcons === 'function') refreshIcons();
-            }
+            settleDraft(teamId, res.queued);
+            afterStageSave(res);
         }
     })
     .catch(e => showFloatingError("خطا در ثبت امتیاز: " + e.message));
@@ -463,17 +525,19 @@ function saveAllStagesScores() {
     const scores = {};
     const breakdown = {};
     let invalid = null, filled = 0;
+    const sent = [];
     currentTeams.forEach(t => {
         const inp = document.getElementById('judge_score_' + t.id);
         if (inp) {
             const rawVal = inp.value.trim();
             const isDnf = rawVal === '-' || rawVal.toLowerCase() === 'dnf' || inp.dataset.dnf === 'true';
             const bd = window.OPF ? OPF.breakdownFor(t.id) : null;
-            if (bd && !isDnf) { breakdown[t.id] = bd; filled++; return; }
+            if (bd && !isDnf) { breakdown[t.id] = bd; filled++; sent.push(t.id); return; }
             if (!isDnf && rawVal === '') return; // not scored: left out, never sent as a zero
             const val = isDnf ? '-' : parseScoreInput(rawVal);
             if (!isDnf && isNaN(val)) { invalid = invalid || inp; return; }
             scores[t.id] = val;
+            sent.push(t.id);
             filled++;
         }
     });
@@ -497,18 +561,19 @@ function saveAllStagesScores() {
     .then(res => {
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i data-lucide="check-check" style="width: 16px; height: 16px;"></i><span>ثبت نهایی امتیازات این مرحله</span>';
+            btn.innerHTML = '<i data-lucide="check-check" style="width: 16px; height: 16px;"></i><span>ثبت همه تیم‌ها</span>';
         }
         if (res.success) {
             if (warnOverridden(res)) { /* told */ }
             else if (window.showToast) window.showToast(res.queued ? "اینترنت قطع است؛ نمرات در صف ارسال قرار گرفتند." : "تمام امتیازات مرحله با موفقیت ثبت شدند", res.queued ? "error" : "success");
-            if (!res.queued) renderStagesJudgingView();
+            sent.forEach(id => settleDraft(id, res.queued));
+            afterStageSave(res);
         }
     })
     .catch(e => {
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i data-lucide="check-check" style="width: 16px; height: 16px;"></i><span>ثبت نهایی امتیازات این مرحله</span>';
+            btn.innerHTML = '<i data-lucide="check-check" style="width: 16px; height: 16px;"></i><span>ثبت همه تیم‌ها</span>';
         }
         showFloatingError("خطا در ثبت امتیازات: " + e.message);
     });

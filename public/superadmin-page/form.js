@@ -21,8 +21,11 @@ function openSetupMode(campId) {
         document.getElementById('saveCampBtn').innerText = 'ذخیره تغییرات';
         showCampLinkMode(campId);
         
+        // Until the camp has arrived nothing can be saved: the form still holds the previous one.
+        document.getElementById('editCampId').value = '';
+        document.getElementById('saveCampBtn').disabled = true;
         fetch(`/superadmin/camps/${campId}`)
-        .then(res => res.json())
+        .then(jsonOrThrow)
         .then(data => {
             if (data.success) {
                 const c = data.camp;
@@ -64,10 +67,16 @@ function openSetupMode(campId) {
                 SAF.onCampLoaded(c);
                 takeSetupBase();
                 FormGuard.reset('setup');
+                document.getElementById('saveCampBtn').disabled = false;
             }
+        })
+        .catch(e => {
+            backToDashboard(true);
+            if (e.status !== 401) showFloatingError('مسابقه باز نشد: ' + e.message);
         });
     } else {
         document.getElementById('setupFormTitle').innerText = 'مسابقه جدید';
+        document.getElementById('saveCampBtn').disabled = false;
         showCampLinkMode(null);
         document.getElementById('saveCampBtn').innerText = 'ایجاد لینک اختصاصی';
         document.getElementById('editCampId').value = '';
@@ -124,6 +133,7 @@ function toggleUsersSection() {
     const tieredSec = document.getElementById('tieredSettingsSection');
     const withUsers = campType === 'professional' || campType === 'tiered';
     usersSection.style.display = withUsers ? 'block' : 'none';
+    noteTimeStages('stagesList', 'campType');
     // The "users" jump link only makes sense when the users section is shown.
     const jump = document.getElementById('jumpUsers');
     if (jump) jump.style.display = withUsers ? '' : 'none';
@@ -299,13 +309,32 @@ function takeSetupBase() {
     setupBase = { base, notify: JSON.stringify(notify), ownerId };
 }
 
+let saveBusy = false; // a double click must not create the camp twice
+
 function createCamp() {
     const campData = collectSetup();
     const { campId, teams, stages, users } = campData;
-    if(!campData.orgName || (!campData.password && !campId)) return uiAlert("نام سازمان و رمز عبور الزامی است.");
-    if(!campData.title) return uiAlert("عنوان مسابقه الزامی است.");
-    if(teams.length < 2) return uiAlert("حداقل ۲ تیم وارد کنید.");
-    if(stages.length < 1) return uiAlert("حداقل ۱ مرحله وارد کنید.");
+    if (saveBusy) return;
+    // The first thing missing is named and shown.
+    const missing = (text, el) => {
+        showFloatingError(text);
+        if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }
+    };
+    if (!campData.orgName.trim()) return missing('نام سازمان را بنویسید.', document.getElementById('orgName'));
+    if (!campData.title.trim()) return missing('عنوان مسابقه را بنویسید.', document.getElementById('campTitle'));
+    if (!campData.password && !campId) return missing('رمز عبور اپراتور را بنویسید.', document.getElementById('opPassword'));
+    const known = new Set(setupBase && campId ? [...setupBase.base.teams, ...setupBase.base.stages].map(x => x.id) : []);
+    const nameless = [...document.querySelectorAll('#teamsList .dynamic-item, #stagesList .dynamic-item')]
+        .find(el => known.has(el.dataset.id) && !el.querySelector('.t-name, .stage-name-input').value.trim());
+    if (nameless) return missing('نام یک تیم یا مرحله خالی است. نام را بنویسید یا آن را با دکمه حذف بردارید.', nameless.querySelector('.t-name, .stage-name-input'));
+    if (teams.length < 2) return missing('حداقل ۲ تیم وارد کنید.', [...document.querySelectorAll('#teamsList .t-name')].find(i => !i.value.trim()) || document.getElementById('grpTeams'));
+    if (stages.length < 1) return missing('حداقل ۱ مرحله وارد کنید.', document.querySelector('#stagesList .stage-name-input') || document.getElementById('grpStages'));
+    if (campData.campType !== 'simple') for (const el of document.querySelectorAll('#usersList .dynamic-item')) {
+        const name = el.querySelector('.u-user'), pass = el.querySelector('.u-pass');
+        const filled = ['.u-first', '.u-last', '.u-user', '.u-pass'].some(q => el.querySelector(q).value.trim());
+        if (filled && !name.value.trim()) return missing('نام کاربری یکی از داورها خالی است.', name);
+        if (filled && !pass.value.trim() && el.dataset.hasPassword !== '1') return missing(`برای «${name.value.trim()}» رمز عبور بنویسید.`, pass);
+    }
 
     const validationError = validateData(teams, stages, users);
     if (validationError) {
@@ -330,11 +359,15 @@ function createCamp() {
         if (campData.ownerId === setupBase.ownerId) delete campData.ownerId;
     }
 
+    const btn = document.getElementById('saveCampBtn');
+    saveBusy = true;
+    btn.disabled = true;
     fetch('/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(campData)
     })
+    .finally(() => { saveBusy = false; btn.disabled = false; })
     .then(res => res.json())
     .then(data => {
         if(!data.success) {
@@ -352,6 +385,7 @@ function createCamp() {
                 document.getElementById('editCampId').value = data.campId;
                 takeSetupBase();
                 document.getElementById('setupFormTitle').innerText = 'ویرایش مسابقه';
+                document.getElementById('saveCampBtn').innerText = 'ذخیره تغییرات';
                 showCampLinkMode(data.campId);
                 const link = `operator.html?id=${data.campId}`;
                 document.getElementById('result').style.display = 'block';
@@ -360,5 +394,6 @@ function createCamp() {
                 window.showToast("مسابقه ساخته شد. لینک‌ها را از «لینک‌ها و QR» در داشبورد هم می‌توانید بگیرید.", 'success');
             }
         }
-    });
+    })
+    .catch(() => showFloatingError('ذخیره انجام نشد: ارتباط با سرور برقرار نیست. دوباره تلاش کنید.'));
 }

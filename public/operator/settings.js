@@ -159,6 +159,7 @@ function toggleEditTieredSettings() {
     const type = document.getElementById('editCampType') ? document.getElementById('editCampType').value : 'simple';
     const sec = document.getElementById('editTieredSection');
     if (sec) sec.style.display = (type === 'tiered') ? 'block' : 'none';
+    noteTimeStages('editStagesList', 'editCampType');
 }
 
 async function closeSettings(force) {
@@ -199,6 +200,7 @@ function addEditStage(name = '', id = '', unit = 'points', timeOrder = 'asc', mu
                 </div>
             `;
     list.appendChild(item);
+    noteTimeStages('editStagesList', 'editCampType');
 }
 
 function addEditTeam(name = '', color = COLORS[Math.floor(Math.random() * COLORS.length)], id = '', score = 0, scoreLogs = [], stageScores = {}, image = '', happyImage = '', sadImage = '', judgeStageScores = {}) {
@@ -209,7 +211,7 @@ function addEditTeam(name = '', color = COLORS[Math.floor(Math.random() * COLORS
                 <div style="display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 4px;">
                     <div style="display: flex; gap: 8px; align-items: center;">
                         <input type="text" class="t-name" placeholder="نام تیم" value="${esc(name)}" style="flex: 2; min-width: 100px;">
-                        <div class="color-btn" style="background-color: ${safeColor(color)};" data-value="${esc(color)}" onclick="openColorPicker(this)" title="انتخاب رنگ تیم"></div>
+                        <div class="color-btn" role="button" tabindex="0" style="background-color: ${safeColor(color)};" data-value="${esc(color)}" onclick="openColorPicker(this)" title="انتخاب رنگ تیم"></div>
                     </div>
                     
                     <!-- عکس اصلی تیم ۱۶:۹ -->
@@ -334,7 +336,22 @@ function validateData(teams, stages = [], users = []) {
     return null;
 }
 
+// A saved row whose name was cleared: it must be named again or removed with its × button, never dropped silently.
+function namelessRow() {
+    const known = new Set([...currentTeams, ...currentStages].map(x => x.id));
+    return [...document.querySelectorAll('#editTeamsList .dynamic-item, #editStagesList .dynamic-item')]
+        .map(el => ({ el, input: el.querySelector('.t-name, .stage-name-input') }))
+        .find(({ el, input }) => known.has(el.dataset.id) && !input.value.trim());
+}
+
 function saveSettings() {
+    const nameless = namelessRow();
+    if (nameless) {
+        showFloatingError('نام یک تیم یا مرحله خالی است. نام را بنویسید یا آن را با دکمه حذف بردارید.');
+        nameless.input.scrollIntoView({ block: 'center' });
+        nameless.input.focus({ preventScroll: true });
+        return;
+    }
 
     const newTeams = Array.from(document.querySelectorAll('#editTeamsList .dynamic-item')).map(el => {
         const nameInput = el.querySelector('.t-name') || el.querySelector('input');
@@ -397,7 +414,9 @@ function saveSettings() {
         tieredPointsLadder: ladder.length > 0 ? ladder : [500, 400, 300, 200, 100]
     };
 
-    syncData(body, settingsBase).then(() => {
+    const btn = document.querySelector('.op-sticky-save button');
+    btn.disabled = true;
+    syncData(body, settingsBase).finally(() => { btn.disabled = false; }).then(() => {
         updateHeaderUI();
         closeSettings(true);
         renderPreviewBoard();

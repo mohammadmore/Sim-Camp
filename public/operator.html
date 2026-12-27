@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=22">
     <title>پنل اپراتور</title>
     <script src="i18n.js" data-scope="panel"></script>
     <script src="vendor/lucide-1.61.0.min.js"></script>
@@ -33,10 +33,13 @@
         <div id="loginMonogram" class="monogram" aria-hidden="true"></div>
         <h1 id="loginOrgName" style="margin: 0 0 5px 0; font-size: 22px;"></h1>
         <h3 id="loginCampTitle" style="margin: 0 0 20px 0; font-size: 16px; opacity: 0.8; font-weight: normal;"></h3>
-        <input type="text" id="opUsername" placeholder="نام کاربری" class="settings-input" onkeydown="if(event.key === 'Enter') login()">
-        <input type="password" id="opPassword" placeholder="رمز عبور" class="settings-input" onkeydown="if(event.key === 'Enter') login()">
-        <button onclick="login()" class="btn-primary" style="padding: 12px 20px; width: 100%; font-size: 16px;" title="ورود به پنل اپراتور">ورود</button>
-        <p id="errorMsg" style="color: var(--error-color); display: none; margin-top: 15px;"></p>
+        <form id="loginForm" onsubmit="event.preventDefault(); login();">
+        <input type="text" id="opUsername" placeholder="نام کاربری" class="settings-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
+        <div class="pass-field"><input type="password" id="opPassword" placeholder="رمز عبور" class="settings-input" autocomplete="current-password" enterkeyhint="go"><button type="button" class="pass-eye" onclick="togglePassword(this)" title="نمایش رمز" aria-label="نمایش رمز"><i data-lucide="eye"></i></button></div>
+        <label class="login-keep"><input type="checkbox" id="opKeep"> روی این دستگاه وارد بمانم</label>
+        <button type="submit" id="loginBtn" class="btn-primary" style="padding: 12px 20px; width: 100%; font-size: 16px;" title="ورود به پنل اپراتور">ورود</button>
+        </form>
+        <p id="errorMsg" role="alert" style="color: var(--error-color); display: none; margin-top: 15px;"></p>
     </div>
 
     <div id="operatorSection" role="main" data-pane="score" style="display: none;">
@@ -467,16 +470,19 @@
                             <span>رده‌بندی مرحله</span>
                         </button>
                     </div>
-                    <button type="button" onclick="saveAllStagesScores()" class="fj-save-all-btn" id="fjSaveAllStagesBtn">
-                        <i data-lucide="check-check" style="width: 16px; height: 16px;"></i>
-                        <span>ثبت نهایی همه تیم‌ها</span>
-                    </button>
                 </div>
             </div>
 
             <!-- Teams Stage Judging Cards Grid -->
             <div id="fjStageTeamsGrid" class="fj-stage-teams-grid">
                 <!-- Dynamically rendered by JS -->
+            </div>
+
+            <div class="fj-save-bar" id="fjSaveBar"><span id="fjUnsaved" aria-live="polite"></span>
+                    <button type="button" onclick="saveAllStagesScores()" class="fj-save-all-btn" id="fjSaveAllStagesBtn">
+                        <i data-lucide="check-check" style="width: 16px; height: 16px;"></i>
+                        <span>ثبت همه تیم‌ها</span>
+                    </button>
             </div>
         </div>
 

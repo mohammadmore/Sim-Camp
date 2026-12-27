@@ -3,6 +3,7 @@
 let fjCurrentSign = '+';
 let fjCurrentValue = 5;
 let fjSelectedTag = null;
+let fjSending = false; // a second tap while the first one is on its way must not score twice
 
 function renderFjValueWheel() {
     const valWheel = document.getElementById('fjValueWheel');
@@ -15,7 +16,7 @@ function renderFjValueWheel() {
         for (let i = 5; i <= 100; i += 5) vals.push(i);
     }
     vals.forEach(i => {
-        valHtml += `<div class="wheel-item" data-val="${i}" onclick="selectPresetValue(${i})" style="cursor: pointer;">${formatNumber(i, typeof currentNumLang !== 'undefined' ? currentNumLang : 'fa')}</div>`;
+        valHtml += `<div class="wheel-item" data-val="${i}" role="button" tabindex="0" onclick="selectPresetValue(${i})" style="cursor: pointer;">${formatNumber(i, typeof currentNumLang !== 'undefined' ? currentNumLang : 'fa')}</div>`;
     });
     valHtml += '<div style="height: 70px;"></div>';
     valWheel.innerHTML = valHtml;
@@ -33,7 +34,8 @@ function renderFjPresetChips(vals) {
         container.style.display = 'flex';
         container.innerHTML = '';
         vals.forEach(val => {
-            const chip = document.createElement('div');
+            const chip = document.createElement('button');
+            chip.type = 'button';
             chip.className = 'fj-preset-chip' + (typeof fjCurrentValue !== 'undefined' && val === fjCurrentValue ? ' active' : '');
             chip.innerText = formatNumber(val, typeof currentNumLang !== 'undefined' ? currentNumLang : 'fa');
             chip.onclick = () => selectPresetValue(val);
@@ -126,6 +128,7 @@ function selectFjTeam(circleEl, team) {
     }
 
     selectFjSign('+');
+    BackNav.arm();
     if (window.OPF) OPF.onTeamSelected(team);
     if (typeof refreshIcons === 'function') refreshIcons();
 }
@@ -320,9 +323,11 @@ function renderFjTags(sign) {
     }
 
     tagsList.forEach(tag => {
-        const pill = document.createElement('div');
         const isPos = sign === '+';
         const isActive = fjSelectedTag === tag;
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.setAttribute('aria-pressed', String(isActive));
         pill.className = `fj-tag-pill ${isPos ? 'positive' : 'negative'} ${isActive ? 'active' : ''}`;
         pill.innerHTML = `<span>${esc(tag)}</span>${isActive ? '<span style="font-size: 13px;">✓</span>' : ''}`;
         pill.onclick = () => toggleFjTag(tag);
@@ -414,6 +419,12 @@ function submitFjScore() {
         showFloatingError("مسابقه قفل است.");
         return;
     }
+    if (fjSending || !fjSelectedTeamId) return;
+    fjSending = true;
+    const btn = document.getElementById('fjSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = 'در حال ثبت…';
+    const free = () => { fjSending = false; syncFjLock(); updateFjPreview(); };
     const delta = parseInt(fjCurrentSign + fjCurrentValue);
     const targetTeam = currentTeams.find(t => t.id === fjSelectedTeamId);
     const teamName = targetTeam ? targetTeam.name : 'نامشخص';
@@ -434,19 +445,16 @@ function submitFjScore() {
                 updateFjSelectedTeamBanner(targetTeam);
             }
             offerScoreUndo(clientLogId, targetTeam, delta, res.queued);
-            const btn = document.getElementById('fjSubmitBtn');
-            const oldHtml = btn.innerHTML;
-            const oldBg = btn.style.background;
-            btn.innerHTML = res.queued ? '<i data-lucide="hourglass"></i> در صف ارسال' : '✔ ثبت شد';
+            btn.innerHTML = res.queued ? '<i data-lucide="hourglass"></i> در صف ارسال' : '<i data-lucide="check"></i> ثبت شد';
             btn.style.background = '#3b82f6';
+            refreshIcons();
             setTimeout(() => {
-                btn.innerHTML = oldHtml;
-                btn.style.background = oldBg;
                 fjSelectedTag = null;
-                backToFjGrid();
+                free();
+                if (fjSelectedTeamId === payload.teamId) backToFjGrid();
             }, 700);
         }
-    }).catch(e => showFloatingError("امتیاز ثبت نشد: " + e.message));
+    }).catch(e => { free(); showFloatingError("امتیاز ثبت نشد: " + e.message); });
 }
 
 // Undo for a just-recorded instant score (also works while it is still waiting offline).

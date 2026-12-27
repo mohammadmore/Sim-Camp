@@ -9,16 +9,36 @@ window.onAuthExpired = function () {
     uiAlert('نشست شما منقضی شده یا دسترسی شما تغییر کرده است. لطفاً دوباره وارد شوید.\nاگر امتیازی در صف ارسال باشد، بعد از ورود خودکار فرستاده می‌شود.').then(() => window.location.reload());
 };
 
+let loginBusy = false;
+
+function showLoginError(text) {
+    const err = document.getElementById('errorMsg');
+    err.innerText = text;
+    err.style.display = 'block';
+}
+
+function setLoginBusy(on, restore) {
+    loginBusy = on;
+    const btn = document.getElementById('loginBtn');
+    btn.disabled = on;
+    btn.textContent = on ? 'در حال ورود…' : 'ورود';
+    document.getElementById('loginForm').classList.toggle('restoring', on && !!restore);
+}
+
 function login(opts) {
     const restore = !!(opts && opts.restore);
     const username = document.getElementById('opUsername').value.trim();
     const password = document.getElementById('opPassword').value;
     const err = document.getElementById('errorMsg');
     
-    if (!restore && !username) {
-        if (err) { err.innerText = "لطفا نام کاربری را وارد کنید"; err.style.display = 'block'; }
+    if (loginBusy) return;
+    if (!restore && !(username && password)) {
+        showLoginError(username ? 'رمز عبور را وارد کنید.' : 'نام کاربری را وارد کنید.');
+        document.getElementById(username ? 'opPassword' : 'opUsername').focus();
         return;
     }
+    err.style.display = 'none';
+    setLoginBusy(true, restore);
     
     fetch('/login', {
         method: 'POST',
@@ -27,9 +47,10 @@ function login(opts) {
     })
     .then(res => res.json())
     .then(data => {
+        setLoginBusy(false);
         if (data.success) {
             try {
-                if (data.token) Auth.set(data.token);
+                if (data.token) Auth.set(data.token, restore ? undefined : document.getElementById('opKeep').checked);
                 if (!window._connMounted) {
                     window._connMounted = true;
                     ConnectionStatus.mount();
@@ -90,6 +111,8 @@ function login(opts) {
                 document.getElementById('loginSection').style.display = 'block';
             }
         } else {
+            // The server is starting or busy: the session may still be good.
+            if (restore && data.error) return retryRestore();
             if (restore) Auth.clear();
             if (err) {
                 err.innerText = data.message || "نام کاربری یا رمز عبور اشتباه است یا مسابقه یافت نشد!";
@@ -98,12 +121,23 @@ function login(opts) {
         }
     })
     .catch(errFetch => {
+        setLoginBusy(false);
+        if (restore) return retryRestore();
         console.error("Login fetch error:", errFetch);
-        if (err) { err.innerText = "خطا در برقراری ارتباط با سرور"; err.style.display = 'block'; }
+        showLoginError('خطا در برقراری ارتباط با سرور. اینترنت را بررسی کنید و دوباره «ورود» را بزنید.');
     });
 }
 
-function logout() {
+// The page was reloaded without a connection: keep trying with the saved session instead of asking for the password.
+function retryRestore() {
+    setLoginBusy(true, true);
+    showLoginError('اتصال به سرور برقرار نیست. به محض وصل شدن، خودکار وارد می‌شوید…');
+    setTimeout(() => { loginBusy = false; login({ restore: true }); }, 3000);
+}
+
+async function logout() {
+    const waiting = OfflineQueue.size();
+    if (!await uiConfirm(waiting ? `${fmtNum(waiting)} امتیاز هنوز ارسال نشده است و تا ورود بعدی شما روی همین دستگاه می‌ماند. خارج می‌شوید؟` : 'از حساب خود خارج می‌شوید؟', { ok: 'خروج', danger: true })) return;
     Auth.clear();
     window.location.reload();
 }
@@ -175,7 +209,7 @@ function getUserAvatarHtml(user, size = 38) {
     
     if (photo) {
         return `
-                    <div class="user-avatar-badge" onclick="openProfilePicModal()" title="عکس پروفایل ${esc(name)} (کلیک برای ویرایش)" style="position: relative; width: ${size}px; height: ${size}px; border-radius: 50%; cursor: pointer; flex-shrink: 0;">
+                    <div class="user-avatar-badge" role="button" tabindex="0" onclick="openProfilePicModal()" title="عکس پروفایل ${esc(name)} (کلیک برای ویرایش)" style="position: relative; width: ${size}px; height: ${size}px; border-radius: 50%; cursor: pointer; flex-shrink: 0;">
                         <img src="${esc(safeUrl(photo))}" alt="${esc(name)}" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid var(--glass-border); display: block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                         <div style="display: none; width: 100%; height: 100%; border-radius: 50%; background: ${gradient}; border: 2px solid var(--glass-border); align-items: center; justify-content: center; color: #fff;">
                             <i data-lucide="user" style="width: ${Math.round(size * 0.52)}px; height: ${Math.round(size * 0.52)}px;"></i>
@@ -184,7 +218,7 @@ function getUserAvatarHtml(user, size = 38) {
                 `;
     } else {
         return `
-                    <div class="user-avatar-badge" onclick="openProfilePicModal()" title="عکس پروفایل ${esc(name)} (کلیک برای ثبت عکس)" style="width: ${size}px; height: ${size}px; border-radius: 50%; background: ${gradient}; border: 2px solid var(--glass-border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #fff; cursor: pointer;">
+                    <div class="user-avatar-badge" role="button" tabindex="0" onclick="openProfilePicModal()" title="عکس پروفایل ${esc(name)} (کلیک برای ثبت عکس)" style="width: ${size}px; height: ${size}px; border-radius: 50%; background: ${gradient}; border: 2px solid var(--glass-border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #fff; cursor: pointer;">
                         <i data-lucide="user" style="width: ${Math.round(size * 0.52)}px; height: ${Math.round(size * 0.52)}px;"></i>
                     </div>
                 `;

@@ -133,7 +133,8 @@ button {
     cursor: pointer;
 }
 
-button:hover {
+/* :where(): a coloured button keeps its own background under the pointer (white text stays readable) */
+:where(button):hover {
     background: var(--input-focus);
 }
 
@@ -938,8 +939,10 @@ input[type=number] {
     display: flex;
     align-items: center;
     gap: 16px;
-    min-width: 320px;
-    max-width: 90vw;
+    width: max-content;
+    min-width: min(320px, calc(100% - 24px));
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
     opacity: 0;
     animation: toastSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1409,7 +1412,7 @@ input[type=number] {
     width: 100%;
     flex-grow: 1;
     overflow-y: auto;
-    padding: 16px 20px 40px;
+    padding: 16px 20px 0;
     box-sizing: border-box;
     gap: 16px;
     max-width: 1400px;
@@ -2083,9 +2086,9 @@ body.ui-idle .conn-status.conn-ok { opacity: 0; pointer-events: none; }
 }
 
 .undo-toast {
-    position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+    position: fixed; bottom: calc(84px + env(safe-area-inset-bottom)); left: 50%; box-sizing: border-box; transform: translateX(-50%);
     z-index: 21000; display: flex; align-items: center; justify-content: space-between; gap: 14px;
-    padding: 12px 16px; border-radius: 12px; width: min(94vw, 520px);
+    padding: 12px 16px; border-radius: 12px; width: min(calc(100% - 24px), 520px);
     background: #0f172a; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.35);
     font-weight: 600; animation: toastIn 0.25s ease-out; transition: opacity 0.3s;
 }
@@ -3033,3 +3036,22 @@ input[type="radio"], input[type="range"] { accent-color: var(--primary); }
 .form-group .tabs { gap: 0; padding: 3px; border-radius: var(--radius-md); background: var(--input-bg); border: 1px solid var(--glass-border); }
 .form-group .tab-btn { border: none; background: transparent; border-radius: calc(var(--radius-md) - 3px); min-height: 38px; font-weight: 600; box-shadow: none; }
 .form-group .tab-btn.active, [data-theme="dark"] .form-group .tab-btn.active { background: var(--primary); color: var(--on-primary); }
+
+/* Sign-in: password with a "show" button, "stay signed in" */
+.pass-field { position: relative; }
+.pass-field .settings-input { padding-inline-end: 48px; }
+.pass-eye { position: absolute; inset-inline-end: 2px; top: 0; height: calc(100% - 15px); width: 44px; padding: 0; display: grid; place-items: center; background: none; border: 0; box-shadow: none; color: inherit; }
+.pass-eye svg { width: 18px; height: 18px; }
+.login-keep { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: var(--fs-base); cursor: pointer; min-height: 32px; }
+#loginForm.restoring input, #loginForm.restoring .pass-eye, #loginForm.restoring .login-keep { display: none; }
+
+/* Below the list of stages: seconds are not points in every type of camp */
+.time-points-note { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid #f59e0b; font-size: var(--fs-sm); line-height: 1.8; text-align: start; }
+
+/* Referee stage list: save bar that stays in sight, unsaved cards */
+.fj-save-bar { position: sticky; bottom: 0; margin-top: auto; flex-shrink: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--sticky-bg); border: 1px solid var(--glass-border); border-radius: 12px 12px 0 0; font-size: var(--fs-base); font-weight: 700; }
+.fj-save-bar[hidden] { display: none; }
+.fj-save-bar .fj-save-all-btn { min-height: 44px; margin-inline-start: auto; box-shadow: none; }
+.fj-stage-team-card.unsaved { outline: 2px solid #f59e0b; }
+.fj-stage-teams-grid > .fj-time-hint { grid-column: 1 / -1; margin: 0; }
+.fj-team-circle, .fj-tag-pill, .fj-preset-chip { font-family: inherit; }

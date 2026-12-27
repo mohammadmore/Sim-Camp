@@ -85,34 +85,6 @@ function refreshIcons() {
 
 document.addEventListener("DOMContentLoaded", refreshIcons);
 
-window.showToast = function(msg, type = 'error') {
-    let existing = document.getElementById('floatingErrorToast');
-    if (existing) existing.remove();
-
-    const toast = document.createElement('div');
-    toast.id = 'floatingErrorToast';
-    toast.className = `floating-toast ${type}`;
-    
-    const content = document.createElement('div');
-    content.className = 'toast-content';
-    content.innerHTML = esc(msg).replace(/\n/g, '<br>');
-    
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'toast-close';
-    closeBtn.innerHTML = '×';
-    closeBtn.onclick = () => toast.remove();
-    
-    toast.appendChild(content);
-    toast.appendChild(closeBtn);
-    
-    document.body.appendChild(toast);
-
-    if (type === 'success') {
-        setTimeout(() => {
-            if(document.body.contains(toast)) toast.remove();
-        }, 4000);
-    }
-}
 
 function showFloatingError(msg) {
     // Strip out the old inline span close button if it exists
