@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>نصب سیمولیشن کمپ</title>
+<style>
+@font-face { font-family: V; src: url(Vazirmatn-Regular.woff2); font-weight: 400; }
+@font-face { font-family: V; src: url(Vazirmatn-Bold.woff2); font-weight: 700; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: #05080f; color: #f4f6ff; font: 17px/1.9 V, Tahoma, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 28px 20px 60px; }
+img { display: block; width: 260px; margin: 0 auto 8px; }
+h1 { font-size: 30px; text-align: center; margin: 0 0 6px; }
+main > p { text-align: center; color: #c3c9de; margin: 0 0 24px; }
+fieldset { border: 1px solid #3c4a75; border-radius: 14px; background: #0d1530; margin: 0 0 18px; padding: 8px 22px 22px; }
+legend { font-weight: 700; font-size: 20px; padding: 0 10px; }
+label { display: block; font-weight: 700; margin-top: 14px; }
+small { display: block; color: #c3c9de; font-size: 15px; line-height: 1.8; }
+input:not([type=radio]) { width: 100%; min-height: 50px; margin-top: 6px; padding: 0 14px; border: 2px solid #7384b4; border-radius: 10px; background: #070c1a; color: #fff; font: 17px V, Tahoma, sans-serif; direction: ltr; text-align: left; }
+input::placeholder { color: #98a3c4; }
+input[aria-invalid=true] { border-color: #fb7185; }
+.pick { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; cursor: pointer; }
+.pick input { width: 22px; height: 22px; margin: 6px 0 0; flex: none; accent-color: #ec4899; }
+button { width: 100%; min-height: 58px; border: 0; border-radius: 12px; background: #d6246e; color: #fff; font: 700 19px V, Tahoma, sans-serif; cursor: pointer; }
+button:disabled { background: #5b2743; cursor: wait; }
+.eye { width: auto; min-height: 44px; margin-top: 8px; padding: 0 16px; background: #1b3560; font-size: 15px; }
+:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+#msg:not(:empty) { margin: 0 0 18px; padding: 12px 18px; border-radius: 12px; background: #7f1d1d; }
+#http, #done { padding: 14px 18px; border-radius: 12px; background: #713f12; margin-bottom: 18px; }
+#done { background: #0f4a38; text-align: center; font-size: 19px; }
+#done a { display: block; margin-top: 12px; padding: 12px; border-radius: 12px; background: #fff; color: #0b3d2e; font-weight: 700; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body data-sqlite="">
+<main>
+    <img src="logo.webp" alt="Simulation Camp" width="1200" height="500" style="height:auto">
+    <h1>نصب، قدم آخر</h1>
+    <p>آدرس برنامه: <bdi dir="ltr" id="where"></bdi></p>
+    <div id="http" hidden>این صفحه با https باز نشده و رمزها بدون رمزنگاری فرستاده می‌شوند. اول SSL را در سی‌پنل فعال کنید و بعد <a id="https">از این‌جا ادامه دهید</a>.</div>
+    <form id="f" novalidate>
+        <fieldset>
+            <legend>کد نصب</legend>
+            <label for="code">عدد داخل فایل setup-code.txt</label>
+            <small>در File Manager وارد پوشه برنامه شوید، روی setup-code.txt راست‌کلیک کنید و View را بزنید.</small>
+            <input id="code" inputmode="numeric" autocomplete="off">
+        </fieldset>
+        <fieldset>
+            <legend>رمز مدیر اصلی</legend>
+            <label for="pass">رمزی که با آن وارد پنل مدیریت می‌شوید</label>
+            <small>حداقل ۸ کاراکتر. همین حالا جایی امن یادداشتش کنید.</small>
+            <input id="pass" type="password" autocomplete="new-password">
+            <label for="pass2">تکرار رمز</label>
+            <input id="pass2" type="password" autocomplete="new-password">
+        </fieldset>
+        <fieldset>
+            <legend>محل ذخیره اطلاعات</legend>
+            <label class="pick"><input type="radio" name="db" value="mysql" checked><span><b>دیتابیس MySQL (پیشنهادی)</b><small>همان که در MySQL Databases ساختید.</small></span></label>
+            <label class="pick" id="lite"><input type="radio" name="db" value="sqlite"><span><b>بدون دیتابیس</b><small>برای آزمایش و مسابقه‌های کوچک. اطلاعات در پوشه data برنامه ذخیره می‌شود.</small></span></label>
+            <div id="my">
+                <label for="name">نام دیتابیس</label>
+                <small>کامل و با پیشوند، مثل asva_simcamp</small>
+                <input id="name" autocomplete="off" autocapitalize="none" spellcheck="false">
+                <label for="user">نام کاربر دیتابیس</label>
+                <small>کامل و با پیشوند، مثل asva_simcamp</small>
+                <input id="user" autocomplete="off" autocapitalize="none" spellcheck="false">
+                <label for="dbpass">رمز کاربر دیتابیس</label>
+                <input id="dbpass" type="password" autocomplete="off">
+                <label for="host">آدرس سرور دیتابیس</label>
+                <small>اگر هاست چیز دیگری نگفته، دست نزنید.</small>
+                <input id="host" value="localhost" autocomplete="off" autocapitalize="none" spellcheck="false">
+            </div>
+        </fieldset>
+        <button type="button" class="eye" id="eye">نمایش رمزها</button>
+        <div style="height:18px"></div>
+        <div id="msg" role="alert"></div>
+        <button id="go">بررسی و نصب</button>
+    </form>
+    <div id="done" role="status" hidden></div>
+</main>
+<script>
+{
+    const $ = id => document.getElementById(id);
+    // The folder of this address: /simcamp, /simcamp/ and /simcamp/operator.html all mean /simcamp.
+    const base = location.pathname.replace(/\/[^/]*\.html$/, '').replace(/\/+$/, '');
+    $('where').textContent = location.host + base;
+    if (location.protocol === 'http:' && !/^(localhost|127\.)/.test(location.hostname)) { $('http').hidden = false; $('https').href = location.href.replace('http:', 'https:'); }
+    if (document.body.dataset.sqlite !== '1') $('lite').hidden = true;
+    const kind = () => document.querySelector('[name=db]:checked').value;
+    document.querySelectorAll('[name=db]').forEach(r => { r.onchange = () => { $('my').hidden = kind() !== 'mysql'; }; });
+    $('eye').onclick = () => {
+        const show = $('pass').type === 'password';
+        ['pass', 'pass2', 'dbpass'].forEach(i => { $(i).type = show ? 'text' : 'password'; });
+        $('eye').textContent = show ? 'پنهان کردن رمزها' : 'نمایش رمزها';
+    };
+    const fail = (field, text) => {
+        document.querySelectorAll('[aria-invalid]').forEach(e => e.removeAttribute('aria-invalid'));
+        $('msg').textContent = text;
+        if (field && $(field)) { $(field).setAttribute('aria-invalid', 'true'); $(field).focus(); }
+    };
+    $('f').onsubmit = async e => {
+        e.preventDefault();
+        fail('', '');
+        if (!$('code').value.trim()) return fail('code', 'کد نصب را بنویسید.');
+        if ($('pass').value.length < 8) return fail('pass', 'رمز مدیر باید حداقل ۸ کاراکتر باشد.');
+        if ($('pass').value !== $('pass2').value) return fail('pass2', 'رمز مدیر و تکرارش یکی نیستند.');
+        const body = { base, db: kind() };
+        ['code', 'pass', 'name', 'user', 'dbpass', 'host'].forEach(i => { body[i] = $(i).value; });
+        $('go').disabled = true;
+        $('go').textContent = 'در حال بررسی…';
+        let out;
+        try {
+            const r = await fetch(location.pathname + '?setup=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            out = await r.json();
+        } catch (err) { out = { error: 'پاسخی از هاست نرسید. اینترنت را بررسی کنید و دوباره بزنید.' }; }
+        if (!out.ok) {
+            $('go').disabled = false;
+            $('go').textContent = 'بررسی و نصب';
+            return fail(out.field, out.error || 'هاست هنوز آماده نیست. چند ثانیه بعد صفحه را تازه کنید.');
+        }
+        $('f').hidden = true;
+        $('done').hidden = false;
+        $('done').textContent = 'اطلاعات درست بود و ذخیره شد. برنامه در حال راه‌اندازی است…';
+        const until = Date.now() + 60000;
+        for (;;) {
+            await new Promise(r => setTimeout(r, 1500));
+            const ok = await fetch(base + '/health', { cache: 'no-store' }).then(r => r.json()).then(j => j.status === 'ok', () => false);
+            if (ok) break;
+            if (Date.now() > until) { $('done').textContent = 'اطلاعات ذخیره شد، ولی برنامه هنوز بالا نیامده. در سی‌پنل، Setup Node.js App، دکمه Restart را بزنید و بعد همین آدرس را دوباره باز کنید.'; return; }
+        }
+        $('done').textContent = out.kept ? 'نصب تمام شد. این دیتابیس از قبل اطلاعات دارد و رمز مدیر همان رمز قبلی است.' : 'نصب تمام شد. با رمز مدیری که گذاشتید وارد شوید.';
+        const a = document.createElement('a');
+        a.href = base + '/superadmin.html';
+        a.textContent = 'ورود به پنل مدیریت';
+        $('done').append(a);
+    };
+}
+</script>
+</body>
+</html>

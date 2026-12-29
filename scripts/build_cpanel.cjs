@@ -1,13 +1,15 @@
 // Packs the Node.js app for cPanel ("Setup Node.js App") into dist/sim-camp-node.zip:
 //   npm run build:cpanel
 // The archive holds only what the server needs. It never holds .env, data/, backups/ or node_modules
-// (dependencies are installed on the host), so extracting it over an existing install keeps the data.
+// so extracting it over an existing install keeps the data. The dependencies (pure JavaScript) are bundled into
+// vendor/deps.cjs, so "Run NPM Install" is not needed on the host.
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const esbuild = require('esbuild');
 
 const ROOT = path.join(__dirname, '..');
-const INCLUDE = ['app.cjs', 'server.js', 'package.json', 'package-lock.json', '.env.example', 'README.md', 'DEPLOY.md', 'lib', 'db', 'routes', 'public', 'scripts/backup.mjs'];
+const INCLUDE = ['app.cjs', 'server.js', '.env.example', 'README.md', 'DEPLOY.md', 'lib', 'db', 'routes', 'setup', 'public', 'scripts/backup.mjs'];
 const SKIP = /(^|\/)(\.DS_Store|.*\.zip|.*\.log|.*\.sqlite.*|\.env)$/;
 
 function list(rel) {
@@ -48,6 +50,35 @@ function crc32(buf) {
 }
 
 const files = INCLUDE.flatMap(list).map(name => ({ name, data: fs.readFileSync(path.join(ROOT, name)) }));
+
+// ---- dependencies in one file ----
+const bundle = esbuild.buildSync({
+    stdin: { contents: "module.exports = { express: require('express'), compression: require('compression'), mysql: require('mysql2/promise') };", resolveDir: ROOT },
+    bundle: true, platform: 'node', target: 'node20', format: 'cjs', write: false, metafile: true, legalComments: 'none'
+});
+files.push({ name: 'vendor/deps.cjs', data: Buffer.from(bundle.outputFiles[0].contents) });
+const used = [...new Set(Object.keys(bundle.metafile.inputs).map(f => (/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(f) || [])[1]).filter(Boolean))].sort();
+files.push({ name: 'vendor/LICENSES.txt', data: Buffer.from(used.map(dir => {
+    const abs = path.join(ROOT, dir), pkg = JSON.parse(fs.readFileSync(path.join(abs, 'package.json'), 'utf8'));
+    const file = fs.readdirSync(abs).find(f => /^licen[cs]e/i.test(f));
+    return `${pkg.name} ${pkg.version} (${pkg.license})\n\n${file ? fs.readFileSync(path.join(abs, file), 'utf8').trim() : ''}`;
+}).join('\n\n' + '-'.repeat(80) + '\n\n') + '\n') });
+function replaceIn(name, pairs) {
+    const f = files.find(x => x.name === name);
+    let text = f.data.toString('utf8');
+    for (const [from, to] of pairs) {
+        if (text.split(from).length !== 2) throw new Error(`${name}: "${from}" must be there exactly once`);
+        text = text.replace(from, () => to);
+    }
+    f.data = Buffer.from(text);
+}
+replaceIn('server.js', [["import express from 'express';", "import deps from './vendor/deps.cjs';"], ["import compression from 'compression';", 'const { express, compression } = deps;']]);
+replaceIn('db/mysql.js', [["(await import('mysql2/promise')).default", "(await import('../vendor/deps.cjs')).default.mysql"]]);
+for (const f of files) if (/^(server|lib|db|routes|setup|scripts)\b.*\.m?js$/.test(f.name) && /(from|import\()\s*'(?![./]|node:)(?!(fs|path|crypto|zlib|util|url|http|https|net|dns|os|events|stream|child_process|dns\/promises)')/.test(f.data)) throw new Error(`${f.name} imports a package that is not in the bundle`);
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+files.push({ name: 'INSTALL.html', data: fs.readFileSync(path.join(ROOT, 'docs/install-guide.html')) });
+files.push({ name: 'package.json', data: Buffer.from(JSON.stringify({ name: pkg.name, version: pkg.version, description: pkg.description, main: pkg.main, type: pkg.type, private: true, engines: pkg.engines }, null, 2) + '\n') });
+
 const out = path.join(ROOT, 'dist', 'sim-camp-node.zip');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, zip(files));

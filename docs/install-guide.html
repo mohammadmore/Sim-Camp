@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>چک‌لیست نصب سیمولیشن کمپ</title>
+<meta name="claude:search" content="چک‌لیست قدم به قدم نصب برنامه سیمولیشن کمپ روی هاست سی‌پنل برای کسی که برنامه‌نویسی بلد نیست. هر قدم تیک دارد، مقدارها دکمه کپی دارند و رفع خطا و ارتقا هم آمده است. Installation checklist, cPanel deployment guide.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
+<style>
+:root { --ink: #14172b; --night: #0a0f22; --pink: #c21d61; --line: #c9cede; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body { margin: 0; color-scheme: light; background: #fff; color: var(--ink); font: 17px/1.95 Vazirmatn, Tahoma, sans-serif; overflow-x: clip; }
+.w { max-width: 860px; margin: 0 auto; padding-inline: 20px; }
+header { background: var(--night); color: #fff; padding-block: 44px 36px; }
+h1 { font-size: clamp(30px, 6vw, 46px); font-weight: 800; line-height: 1.35; margin: 0 0 10px; }
+header p { margin: 0 0 22px; max-width: 40em; }
+.bar { height: 14px; border-radius: 9px; background: #2b3357; overflow: hidden; direction: rtl; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ec4899, #8b5cf6, #3b82f6, #22d3ee, #4ade80); transition: width .3s; }
+#count { font-weight: 600; margin: 8px 0 0; }
+section { padding-block: 34px; border-bottom: 1px solid var(--line); }
+h2 { font-size: 27px; font-weight: 800; line-height: 1.5; margin: 0 0 4px; }
+h2 + p { margin: 0 0 14px; }
+.c { display: grid; grid-template-columns: 30px 1fr; gap: 14px; padding: 11px 0; cursor: pointer; }
+.c input { width: 28px; height: 28px; margin: 4px 0 0; accent-color: var(--pink); }
+.c:has(:checked) > span { color: #5a6079; }
+b { font-weight: 800; }
+bdi, code { font-family: Vazirmatn, Tahoma, sans-serif; font-weight: 600; background: #eceffa; border-radius: 6px; padding: 1px 8px; overflow-wrap: anywhere; }
+.see { margin: 14px 0 0; padding: 14px 18px; background: #e4f6ec; border-radius: 12px; }
+.stop { margin: 14px 0 0; padding: 14px 18px; background: #fdeaf1; border-radius: 12px; }
+.form { margin: 14px 0; border-radius: 14px; background: var(--night); color: #fff; padding: 10px 20px; }
+.form div { display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid #2b3357; }
+.form div:last-child { border: 0; }
+.form span { direction: ltr; text-align: right; }
+.form output { direction: ltr; text-align: left; background: #fff; color: var(--ink); border-radius: 8px; padding: 5px 12px; font-weight: 600; overflow-wrap: anywhere; }
+button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 9px; background: var(--pink); color: #fff; font: 600 15px Vazirmatn, Tahoma, sans-serif; cursor: pointer; }
+button:hover { background: #9d134c; }
+:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.who { display: grid; gap: 6px; margin: 16px 0 6px; }
+.who input { min-height: 48px; max-width: 340px; padding: 0 14px; border: 2px solid #6d7596; border-radius: 9px; font: 17px Vazirmatn, Tahoma, sans-serif; direction: ltr; }
+details { border-top: 1px solid var(--line); }
+summary { padding: 14px 0; font-weight: 600; cursor: pointer; min-height: 44px; }
+details p, details ol { margin: 0 0 16px; }
+.msg { white-space: pre-line; background: #eceffa; border-radius: 12px; padding: 14px 18px; margin: 0 0 12px; }
+footer { padding-block: 28px 50px; }
+@media (max-width: 560px) { .form div { grid-template-columns: 1fr auto; } .form span { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+@media print { header, .form { background: #fff; color: #000; } button, .bar { display: none; } }
+</style>
+</head>
+<body>
+<header><div class="w">
+    <h1>نصب سیمولیشن کمپ روی هاست</h1>
+    <p>همه کارها داخل سی‌پنل و با کلیک انجام می‌شود؛ هیچ کدی نمی‌نویسید. قدم‌ها را به ترتیب بروید و هر کدام که تمام شد تیک بزنید. تیک‌ها در همین مرورگر می‌مانند.</p>
+    <div class="bar"><i id="fill"></i></div>
+    <p id="count" role="status"></p>
+</div></header>
+<main class="w">
+
+<section>
+    <h2>آماده کردن وسایل</h2>
+    <label class="c"><input type="checkbox"><span>آدرس، نام کاربری و رمز ورود به <b>سی‌پنل</b> هاست را دم دست بگذارید.</span></label>
+    <label class="c"><input type="checkbox"><span>فایل <bdi>sim-camp-node.zip</bdi> را روی کامپیوتر ذخیره کنید. <b>بازش نکنید.</b></span></label>
+    <label class="c"><input type="checkbox"><span>دو رمز قوی و متفاوت روی کاغذ بنویسید: یکی «رمز مدیر» و یکی «رمز دیتابیس».</span></label>
+    <div class="who">
+        <label for="cp">نام کاربری سی‌پنل شما (اختیاری)</label>
+        <input id="cp" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="asva">
+        <span>اگر بنویسید، نام‌های این صفحه با نام شما پر می‌شوند. رمز این‌جا ننویسید.</span>
+    </div>
+</section>
+
+<section>
+    <h2>قدم ۱: هاست Node.js دارد؟</h2>
+    <label class="c"><input type="checkbox"><span>وارد سی‌پنل شوید و در کادر جستجوی بالا بنویسید <bdi>node</bdi>.</span></label>
+    <label class="c"><input type="checkbox"><span>روی <b>Setup Node.js App</b> بزنید تا مطمئن شوید باز می‌شود. فعلاً چیزی نسازید.</span></label>
+    <div class="stop"><b>پیدا نشد؟</b> بدون آن نصب ممکن نیست. این پیام را برای پشتیبانی هاست بفرستید و تا جواب نگرفته‌اید جلو نروید:
+        <p class="msg" id="ask">سلام. لطفاً امکان Setup Node.js App (Node.js Selector) را برای هاست من فعال کنید. نسخه ۲۲ لازم دارم.</p>
+        <button data-copy="ask">کپی پیام</button></div>
+</section>
+
+<section>
+    <h2>قدم ۲: قفل امنیتی آدرس</h2>
+    <label class="c"><input type="checkbox"><span>در مرورگر <bdi dir="ltr">https://studio.asvashop.com</bdi> را باز کنید. اگر خطای امنیتی نیامد، این قدم تمام است.</span></label>
+    <label class="c"><input type="checkbox"><span>اگر خطا آمد: در سی‌پنل <b>SSL/TLS Status</b> را باز کنید، همین آدرس را تیک بزنید و <b>Run AutoSSL</b> را بزنید. چند دقیقه بعد دوباره امتحان کنید.</span></label>
+    <div class="see">اگر زیردامنه <bdi>studio</bdi> هنوز ساخته نشده، اول در سی‌پنل از بخش <b>Domains</b> آن را با <b>Create A New Domain</b> بسازید.</div>
+</section>
+
+<section>
+    <h2>قدم ۳: ساخت دیتابیس</h2>
+    <p>دیتابیس جایی است که تیم‌ها و امتیازها ذخیره می‌شوند. در سی‌پنل <b>MySQL Databases</b> را باز کنید.</p>
+    <label class="c"><input type="checkbox"><span>در <b>Create New Database</b> بنویسید <bdi>simcamp</bdi> و <b>Create Database</b> را بزنید. بعد <b>Go Back</b>.</span></label>
+    <label class="c"><input type="checkbox"><span>پایین‌تر در <b>Add New User</b> نام کاربر را <bdi>simcamp</bdi> بگذارید، «رمز دیتابیس» را دو بار بنویسید و <b>Create User</b> را بزنید.</span></label>
+    <label class="c"><input type="checkbox"><span>در <b>Add User To Database</b> همان کاربر و همان دیتابیس را انتخاب کنید و <b>Add</b> را بزنید.</span></label>
+    <label class="c"><input type="checkbox"><span>در صفحه بعد <b>ALL PRIVILEGES</b> را تیک بزنید و <b>Make Changes</b> را بزنید.</span></label>
+    <label class="c"><input type="checkbox"><span>نام کامل دیتابیس و کاربر را یادداشت کنید. سی‌پنل نام شما را جلویش می‌گذارد، مثل <bdi class="db">asva_simcamp</bdi>.</span></label>
+</section>
+
+<section>
+    <h2>قدم ۴: بارگذاری برنامه</h2>
+    <p>در سی‌پنل <b>File Manager</b> را باز کنید.</p>
+    <label class="c"><input type="checkbox"><span>در ستون کناری، بالاترین پوشه را انتخاب کنید: <bdi dir="ltr">/home/<span class="cp">asva</span></bdi>. وارد <bdi>public_html</bdi> <b>نشوید</b>.</span></label>
+    <label class="c"><input type="checkbox"><span>با <b>+ Folder</b> پوشه‌ای به نام <bdi>simcamp</bdi> بسازید و با دوبار کلیک واردش شوید.</span></label>
+    <label class="c"><input type="checkbox"><span><b>Upload</b> را بزنید، فایل <bdi>sim-camp-node.zip</bdi> را انتخاب کنید و صبر کنید نوار سبز شود. بعد برگردید.</span></label>
+    <label class="c"><input type="checkbox"><span>روی فایل zip راست‌کلیک کنید، <b>Extract</b> و بعد <b>Extract File(s)</b> را بزنید. سپس <b>Reload</b>.</span></label>
+    <div class="see"><b>درست است اگر</b> داخل پوشه <bdi>simcamp</bdi> فایل <bdi>app.cjs</bdi> و پوشه‌های <bdi>public</bdi> و <bdi>vendor</bdi> را مستقیم ببینید.</div>
+</section>
+
+<section>
+    <h2>قدم ۵: روشن کردن برنامه</h2>
+    <p>دوباره <b>Setup Node.js App</b> را باز کنید و <b>Create Application</b> را بزنید. فرم را دقیقاً این‌طور پر کنید:</p>
+    <div class="form">
+        <div><span>Node.js version</span><output>22</output><i></i></div>
+        <div><span>Application mode</span><output>Production</output><i></i></div>
+        <div><span>Application root</span><output id="v1">simcamp</output><button data-copy="v1">کپی</button></div>
+        <div><span>Application URL (لیست دامنه)</span><output>studio.asvashop.com</output><i></i></div>
+        <div><span>Application URL (کادر کنارش)</span><output id="v2">simcamp</output><button data-copy="v2">کپی</button></div>
+        <div><span>Application startup file</span><output id="v3">app.cjs</output><button data-copy="v3">کپی</button></div>
+    </div>
+    <label class="c"><input type="checkbox"><span>فرم را پر کردم. شماره بعد از نقطه در نسخه Node.js مهم نیست؛ بالاترین ۲۲ را انتخاب کنید.</span></label>
+    <label class="c"><input type="checkbox"><span>دکمه <b>Create</b> را زدم و صفحه بدون خطا ذخیره شد.</span></label>
+    <div class="see">به دکمه <b>Run NPM Install</b> کاری نداشته باشید؛ این بسته به آن نیاز ندارد.</div>
+</section>
+
+<section>
+    <h2>قدم ۶: صفحه نصب</h2>
+    <label class="c"><input type="checkbox"><span>آدرس <bdi dir="ltr" id="v4">https://studio.asvashop.com/simcamp</bdi> را باز کنید. باید صفحه «نصب، قدم آخر» را ببینید.</span></label>
+    <label class="c"><input type="checkbox"><span>در File Manager وارد پوشه <bdi>simcamp</bdi> شوید و <b>Reload</b> بزنید. فایل تازه <bdi>setup-code.txt</bdi> را با راست‌کلیک و <b>View</b> باز کنید و عددش را در کادر «کد نصب» بنویسید.</span></label>
+    <label class="c"><input type="checkbox"><span>«رمز مدیر» را دو بار بنویسید.</span></label>
+    <label class="c"><input type="checkbox"><span>نام دیتابیس، نام کاربر (هر دو کامل، مثل <bdi class="db">asva_simcamp</bdi>) و «رمز دیتابیس» را بنویسید. به <bdi>localhost</bdi> دست نزنید.</span></label>
+    <label class="c"><input type="checkbox"><span><b>بررسی و نصب</b> را بزنید. اگر چیزی اشتباه باشد، همان‌جا می‌گوید کدام کادر را درست کنید.</span></label>
+    <div class="see"><b>درست است اگر</b> پیام سبز «نصب تمام شد» و دکمه «ورود به پنل مدیریت» بیاید.</div>
+</section>
+
+<section>
+    <h2>قدم ۷: امتحان کردن</h2>
+    <label class="c"><input type="checkbox"><span>با «رمز مدیر» وارد پنل مدیریت شوید.</span></label>
+    <label class="c"><input type="checkbox"><span>در «تنظیمات»، <b>ورود دومرحله‌ای</b> را روشن کنید.</span></label>
+    <label class="c"><input type="checkbox"><span>یک مسابقه آزمایشی با دو تیم و یک داور بسازید.</span></label>
+    <label class="c"><input type="checkbox"><span>تابلو را روی کامپیوتر و صفحه داور را روی گوشی باز کنید. با گوشی یک امتیاز بدهید؛ باید همان لحظه روی تابلو بیاید.</span></label>
+    <label class="c"><input type="checkbox"><span>همین کار را یک بار هم با آیفون امتحان کنید.</span></label>
+</section>
+
+<section>
+    <h2>قدم ۸: پشتیبان، فردا صبح</h2>
+    <p>اگر برنامه روشن باشد، شب‌ها خودش پشتیبان می‌گیرد و ۱۴ فایل آخر را نگه می‌دارد.</p>
+    <label class="c"><input type="checkbox"><span>یکی دو روز بعد در File Manager پوشه <bdi dir="ltr">simcamp/backups</bdi> را ببینید؛ باید فایلی با نام <bdi dir="ltr">sim-camp-backup</bdi> و تاریخ داخلش باشد.</span></label>
+    <label class="c"><input type="checkbox"><span>بعد از هر مسابقه مهم، از پنل مدیریت <b>پشتیبان کامل</b> بگیرید و روی کامپیوتر خودتان نگه دارید.</span></label>
+</section>
+
+<section>
+    <h2>اگر جایی گیر کردید</h2>
+    <details><summary>به جای صفحه نصب، خطای 503 یا صفحه Passenger می‌آید</summary><p>در Setup Node.js App مداد کنار برنامه را بزنید. Application root باید <bdi>simcamp</bdi> و startup file باید <bdi>app.cjs</bdi> باشد. Save و بعد <b>Restart</b> را بزنید. اگر باز هم نشد، فایل <bdi>stderr.log</bdi> در پوشه simcamp را برای پشتیبان برنامه بفرستید.</p></details>
+    <details><summary>صفحه «Index of» یا 404 می‌آید</summary><p>Application URL درست پر نشده. باید <bdi dir="ltr">studio.asvashop.com</bdi> از لیست انتخاب شده و در کادر کنارش <bdi>simcamp</bdi> نوشته شده باشد.</p></details>
+    <details><summary>می‌گوید کد نصب درست نیست</summary><p>بعد از ۱۰ بار اشتباه، کد عوض می‌شود. در File Manager اول Reload بزنید و فایل را دوباره باز کنید.</p></details>
+    <details><summary>می‌گوید نام کاربری یا رمز دیتابیس درست نیست</summary><p>نام را از لیست پایین صفحه MySQL Databases کپی کنید تا پیشوندش جا نیفتد. اگر باز هم نشد، همان‌جا روی <b>Change Password</b> بزنید و رمز تازه بگذارید.</p></details>
+    <details><summary>«ذخیره شد، ولی برنامه هنوز بالا نیامده»</summary><p>در Setup Node.js App دکمه <b>Restart</b> را بزنید و آدرس را دوباره باز کنید.</p></details>
+    <details><summary>می‌خواهم صفحه نصب دوباره باز شود</summary><p>در File Manager از <b>Settings</b> گزینه <b>Show Hidden Files</b> را روشن کنید، فایل <bdi dir="ltr">.env</bdi> را در پوشه simcamp به <bdi dir="ltr">.env-old</bdi> تغییر نام دهید و برنامه را Restart کنید. اطلاعات مسابقه‌ها در دیتابیس می‌ماند.</p></details>
+    <details><summary>رمز مدیر را فراموش کرده‌ام</summary><p>فایل <bdi dir="ltr">.env</bdi> را با Edit باز کنید (Show Hidden Files روشن باشد). رمز تازه را جلوی <bdi>SUPERADMIN_PASS=</bdi> بنویسید و خط <bdi>SUPERADMIN_PASS_RESET=1</bdi> را اضافه کنید. Save و Restart بزنید، وارد شوید، رمز را از پنل عوض کنید، بعد آن خط را پاک و دوباره Restart کنید.</p></details>
+</section>
+
+<section>
+    <h2>نصب نسخه تازه در آینده</h2>
+    <p>وسط مسابقه این کار را نکنید.</p>
+    <label class="c"><input type="checkbox"><span>از پنل مدیریت <b>پشتیبان کامل</b> بگیرید.</span></label>
+    <label class="c"><input type="checkbox"><span>فایل zip تازه را در همان پوشه <bdi>simcamp</bdi> آپلود و Extract کنید و اگر پرسید، جایگزینی را بپذیرید. تنظیمات و اطلاعات دست نمی‌خورند.</span></label>
+    <label class="c"><input type="checkbox"><span>در Setup Node.js App دکمه <b>Restart</b> را بزنید.</span></label>
+</section>
+</main>
+<footer class="w"><button id="clear">پاک کردن همه تیک‌ها</button></footer>
+<script>
+{
+    const boxes = [...document.querySelectorAll('.c input')], cp = document.getElementById('cp');
+    const main = boxes.slice(0, -3); // the last three belong to a later upgrade
+    const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('simcamp-install') || '{}'); } catch (e) { /* no storage */ }
+    boxes.forEach((b, i) => { b.id = 'c' + i; b.checked = !!(saved.done || {})[b.id]; });
+    cp.value = saved.cp || '';
+    const show = () => {
+        const n = main.filter(b => b.checked).length, user = cp.value.trim() || 'asva';
+        document.getElementById('fill').style.width = n / main.length * 100 + '%';
+        document.getElementById('count').textContent = n === main.length ? 'نصب کامل شد.' : `${fa(n)} از ${fa(main.length)} کار انجام شده`;
+        document.querySelectorAll('.cp').forEach(e => { e.textContent = user; });
+        document.querySelectorAll('.db').forEach(e => { e.textContent = user + '_simcamp'; });
+    };
+    const keep = () => {
+        show();
+        try { localStorage.setItem('simcamp-install', JSON.stringify({ cp: cp.value, done: Object.fromEntries(boxes.filter(b => b.checked).map(b => [b.id, 1])) })); } catch (e) { /* no storage */ }
+    };
+    boxes.forEach(b => { b.onchange = keep; });
+    cp.oninput = keep;
+    document.getElementById('clear').onclick = () => { boxes.forEach(b => { b.checked = false; }); keep(); scrollTo(0, 0); };
+    document.querySelectorAll('[data-copy]').forEach(b => {
+        const text = b.textContent;
+        b.onclick = async () => {
+            const from = document.getElementById(b.dataset.copy);
+            try { await navigator.clipboard.writeText(from.textContent); b.textContent = 'کپی شد'; } catch (e) {
+                getSelection().selectAllChildren(from);
+                b.textContent = 'انتخاب شد، Ctrl+C';
+            }
+            setTimeout(() => { b.textContent = text; }, 2000);
+        };
+    });
+    show();
+}
+</script>
+</body>
+</html>

@@ -6,3 +6,7 @@ data/
 .DS_Store
 backups/
 dist/
+setup-code.txt
+tmp/
+vendor/
+!public/vendor/

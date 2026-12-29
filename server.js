@@ -8,7 +8,7 @@ import { fileURLToPath } from 'url';
 
 import { store as rawStore, adapterName, ConflictError, ExistsError, NotFoundError } from './db/index.js';
 import { createCampRepo, TooLargeError, MEDIA_NAME_RE, MEDIA_TYPES, mediaNameFor, collectMediaNames, stableStringify } from './lib/campRepo.js';
-import { BACKUP_FORMAT, buildBackup, allCampIds } from './lib/backup.js';
+import { BACKUP_FORMAT, buildBackup, allCampIds, autoBackup } from './lib/backup.js';
 import { buildUndo, applyUndo, UNDO_KEEP } from './lib/undo.js';
 import {
     DEFAULT_POSITIVE_TAGS, DEFAULT_NEGATIVE_TAGS, DEFAULT_FIELD_JUDGING_VALUES, DEFAULT_LADDER, OVERRIDE_KEY,
@@ -2171,6 +2171,16 @@ if (process.env.NODE_ENV !== 'test') {
     const onListening = () => console.log(`Server running on port ${PORT}`);
     const server = typeof PORT === 'number' ? app.listen(PORT, '0.0.0.0', onListening) : app.listen(PORT, onListening);
     startup = startWithRetry();
+
+    // Nightly backup to ./backups (outside the public folder); AUTO_BACKUP=0 turns it off.
+    if (process.env.AUTO_BACKUP !== '0' && adapterName !== 'memory') {
+        const backup = () => {
+            if (ready) autoBackup(store, path.join(__dirname, 'backups'), envInt('AUTO_BACKUP_KEEP', 14))
+                .then(file => file && console.log(`Backup written: ${file}`), e => console.error('Automatic backup failed:', e.message));
+        };
+        setTimeout(backup, 60000).unref();
+        setInterval(backup, 20 * 60000).unref();
+    }
 
     // Graceful shutdown: stop accepting requests, close live boards (they reconnect), then exit.
     let stopping = false;

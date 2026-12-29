@@ -6,6 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { loadMysql } from './mysql.js';
 import { ConflictError, ExistsError, NotFoundError } from './errors.js';
 
 const envInt = (name, def) => { const v = parseInt(process.env[name], 10); return Number.isFinite(v) && v > 0 ? v : def; };
@@ -19,7 +20,7 @@ export const sqliteFile = () => path.resolve(path.dirname(fileURLToPath(import.m
 
 // ---- drivers: query(sql, params) -> rows, tx(fn(query)) ----
 async function mysqlDriver() {
-    const mysql = (await import('mysql2/promise')).default;
+    const mysql = await loadMysql();
     const pool = mysql.createPool({
         ...(process.env.DB_SOCKET ? { socketPath: process.env.DB_SOCKET } : { host: process.env.DB_HOST || 'localhost', port: envInt('DB_PORT', 3306) }),
         user: process.env.DB_USER, password: process.env.DB_PASSWORD || '', database: process.env.DB_NAME,
