@@ -3,27 +3,24 @@
 // online registration and the analysis room).
 import crypto from 'crypto';
 import {
-    isPlainObject, isValidId, num, round2, recomputeTeamScore, publicUser, displayName, teamBudget
+    OVERRIDE_KEY, isPlainObject, isValidId, num, round2, cleanStageScore, applyJudgesToStage, recomputeTeamScore, publicUser, displayName, teamBudget
 } from '../lib/campLogic.js';
 import {
     LIMITS, cleanDisplay, cleanFeatures, cleanSkills, cleanTagSkills, cleanNamedList, cleanRoles, cleanMembers,
     cleanSecretCards, cleanCriteria, cleanAssignments, cleanScoreCap, cleanChanceCards, cleanRounds,
-    cleanCalibrationCases, cleanBrand, cleanSchedule, cleanCertificate, effectiveFeatures, ensurePins, newPin, str, bool,
+    cleanCalibrationCases, cleanBrand, cleanSchedule, cleanCertificate, effectiveFeatures, ensurePins, newPin, newKey, str, bool,
     DRAW_DEFAULT_TITLE, defaultPotName, drawName, drawSeed, drawSeeds, drawCapacity, drawPlacements
 } from '../lib/features.js';
 import { applyUndo, UNDO_FORBIDDEN } from '../lib/undo.js';
+import { newMessage, MESSAGES_KEPT, pendingMarks, decideMark, withoutPending } from '../lib/crew.js';
 import { createRateLimiter } from '../lib/auth.js';
 
 const rid = prefix => prefix + '_' + crypto.randomBytes(5).toString('hex');
-const safeEqual = (a, b) => {
-    const x = Buffer.from(String(a)), y = Buffer.from(String(b));
-    return x.length === y.length && crypto.timingSafeEqual(x, y);
-};
 
 export function registerFeatureRoutes(app, ctx) {
     const {
         route, HttpError, requireId, mutateCamp, loadCamp, loadCampOr404, requireCampUser, requireAdmin, assertCampAccess,
-        MANAGER_ROLES, clientIp, notify, verifyClientKey
+        MANAGER_ROLES, clientIp, notify, verifyClientKey, safeEqual, hmac
     } = ctx;
     const features = camp => effectiveFeatures(camp.features);
     const need = (camp, key, label) => { if (!features(camp)[key]) throw new HttpError(409, `امکان «${label}» برای این مسابقه فعال نیست.`); };
@@ -105,6 +102,12 @@ export function registerFeatureRoutes(app, ctx) {
             });
             changes.stages = camp.stages;
         }
+        // Without the approval step nothing may stay invisible: what still waits counts from now on.
+        if (changes.features && !changes.features.approval && features(camp).approval) {
+            const waiting = pendingMarks(camp);
+            waiting.forEach(m => decideMark(camp, m, true, ''));
+            if (waiting.length) changes.teams = camp.teams;
+        }
         return changes;
     }
     ctx.applyAdvanced = applyAdvanced;
@@ -154,8 +157,10 @@ export function registerFeatureRoutes(app, ctx) {
                 }
                 case 'message': {
                     const text = str(b.text, LIMITS.text);
-                    const judgeMessage = text ? { text, at: now, by: displayName(user) } : null;
-                    return { changes: { judgeMessage }, payload: { judgeMessage } };
+                    if (!text) return { changes: { judgeMessage: null }, payload: { judgeMessage: null } };
+                    const m = newMessage(user, text, null);
+                    const judgeMessage = { text, at: m.at, by: displayName(user), id: m.id };
+                    return { changes: { judgeMessage, messages: pushCapped(camp.messages, m, MESSAGES_KEPT) }, payload: { judgeMessage } };
                 }
                 case 'freeze': {
                     if (!b.on) return { changes: { frozen: null }, payload: { frozen: null }, audit: { user, action: 'unfreeze', details: {} } };
@@ -228,9 +233,37 @@ export function registerFeatureRoutes(app, ctx) {
             const a = camp.appeals.find(x => x.id === b.appealId);
             if (!a) throw new HttpError(404, 'اعتراض یافت نشد.');
             if (!['accepted', 'rejected', 'open'].includes(b.status)) throw new HttpError(400, 'وضعیت نامعتبر است.');
-            Object.assign(a, { status: b.status, resolution: str(b.resolution, 1000), resolvedAt: Date.now(), resolvedBy: displayName(user) });
             const team = camp.teams.find(t => t.id === a.teamId);
-            return { changes: { appeals: camp.appeals }, audit: { user, action: 'appeal', details: { team: team ? team.name : '', status: b.status } } };
+            const details = { team: team ? team.name : '', status: b.status }, changes = { appeals: camp.appeals };
+            // An accepted appeal can correct the score in the same step.
+            const mark = cleanStageScore(b.stageValue), points = cleanStageScore(b.points);
+            if (b.status === 'accepted' && (mark !== undefined || points)) {
+                if (ctx.isLocked(camp)) throw new HttpError(403, 'مسابقه قفل است؛ برای اصلاح امتیاز اول قفل را باز کنید.');
+                if (!team) throw new HttpError(404, 'تیم یافت نشد.');
+                if (mark === null || points === null || points === '-') throw new HttpError(400, 'مقدار نمره نامعتبر است.');
+                if (mark !== undefined) {
+                    const stage = camp.stages.find(s => s.id === (b.stageId || a.stageId));
+                    if (!stage) throw new HttpError(404, 'مرحله یافت نشد.');
+                    if (camp.closedStages[stage.id]) throw new HttpError(409, 'این مرحله بسته شده است. برای تغییر ابتدا آن را بازگشایی کنید.');
+                    const now = Date.now(), dnf = mark === '-';
+                    team.judgeStageScores[stage.id] = { ...(team.judgeStageScores[stage.id] || {}), [OVERRIDE_KEY]: {
+                        judgeKey: OVERRIDE_KEY, judgeName: `${displayName(user)} (اصلاح دستی)`, judgeRole: user.role, judgePhoto: user.profilePic || '',
+                        score: mark, dnf, timestamp: now, firstAt: now, override: true
+                    } };
+                    if (camp.campType !== 'tiered') applyJudgesToStage(team, stage.id);
+                    details.stage = stage.name;
+                    details.changed = [{ team: team.name, value: mark }];
+                    a.correction = { stageId: stage.id, value: mark };
+                } else {
+                    team.scoreLogs.push(instantLog(user, points, 'نتیجه اعتراض', { appeal: a.id }));
+                    details.value = points;
+                    a.correction = { points };
+                }
+                recomputeTeamScore(team);
+                changes.teams = camp.teams;
+            }
+            Object.assign(a, { status: b.status, resolution: str(b.resolution, 1000), resolvedAt: Date.now(), resolvedBy: displayName(user) });
+            return { changes, audit: { user, action: 'appeal', details } };
         });
         res.json({ success: true });
     }));
@@ -628,7 +661,7 @@ export function registerFeatureRoutes(app, ctx) {
             need(camp, 'peerReview', 'ارزیابی هم‌تیمی');
             const open = b.open === null || b.open === '' || b.open === undefined ? null
                 : (b.open === 'general' || camp.stages.some(s => s.id === b.open) ? b.open : null);
-            return { changes: { peerReview: { open, at: Date.now() } }, audit: { user, action: 'peer', details: { open } } };
+            return { changes: { peerReview: { open, at: Date.now(), ...(bool(b.codes) ? { codes: true } : {}) } }, audit: { user, action: 'peer', details: { open } } };
         });
         res.json({ success: true });
     }));
@@ -669,6 +702,12 @@ export function registerFeatureRoutes(app, ctx) {
         return team;
     }
 
+    // A member's own four digits for the peer vote, so nobody votes in another's name. They follow from the
+    // team's code (a new team code gives new ones), so there is nothing to store.
+    const memberCode = (camp, team, memberId) => String(hmac(`member|${camp.id}|${team.id}|${memberId}|${team.pin}`).digest().readUInt32BE(0) % 9000 + 1000);
+    ctx.memberCode = memberCode;
+    const memberLimiter = createRateLimiter({ max: 8, windowMs: 5 * 60 * 1000 });
+
     function teamPrivateView(camp, team) {
         const f = features(camp);
         const myFeedback = new Set(team.records.filter(r => r.kind === 'feedback' && r.stageId === (camp.peerReview && camp.peerReview.open)).map(r => r.from));
@@ -682,8 +721,10 @@ export function registerFeatureRoutes(app, ctx) {
             peer: f.peerReview && camp.peerReview.open ? {
                 stageId: camp.peerReview.open,
                 stageName: (camp.stages.find(s => s.id === camp.peerReview.open) || {}).name || 'کل مسابقه',
-                skills: camp.skills, done: [...myFeedback]
-            } : null
+                skills: camp.skills, done: [...myFeedback], codes: !!camp.peerReview.codes
+            } : null,
+            appeals: f.appeals && f.teamAppeals ? camp.appeals.filter(a => a.teamId === team.id && a.by.role === 'team').slice(-20).reverse()
+                .map(a => ({ id: a.id, at: a.at, text: a.text, stageId: a.stageId, status: a.status, resolution: a.resolution || '' })) : null
         };
     }
 
@@ -695,7 +736,7 @@ export function registerFeatureRoutes(app, ctx) {
             const camp = await loadCampOr404(id);
             return res.json({ success: true, ...teamPrivateView(camp, teamAuth(camp, b, ip)) });
         }
-        const { view } = await mutateCamp(id, { allowLocked: b.op === 'feedback' }, camp => {
+        const { view } = await mutateCamp(id, { allowLocked: b.op === 'feedback' || b.op === 'appeal' }, camp => {
             const team = teamAuth(camp, b, ip);
             if (b.op === 'decide') {
                 need(camp, 'decisions', 'دور تصمیم‌گیری');
@@ -712,6 +753,12 @@ export function registerFeatureRoutes(app, ctx) {
                 if (!stageId) throw new HttpError(409, 'ارزیابی هم‌تیمی‌ها الان باز نیست.');
                 const members = new Map(team.members.map(m => [m.id, m]));
                 if (!members.has(b.from)) throw new HttpError(400, 'نام خودتان را از فهرست انتخاب کنید.');
+                if (camp.peerReview.codes) {
+                    const key = `member:${camp.id}:${team.id}:${b.from}`;
+                    if (!memberLimiter.check(key)) throw new HttpError(429, 'تلاش‌های ناموفق زیاد بود. چند دقیقه دیگر دوباره امتحان کنید.');
+                    if (!safeEqual(String(b.code || ''), memberCode(camp, team, b.from))) throw new HttpError(401, 'کد شخصی اشتباه است. کد ۴ رقمی خودتان را از برگه‌تان یا از سرپرست تیم بگیرید.');
+                    memberLimiter.refund(key);
+                }
                 const skillIds = new Set(camp.skills.map(s => s.id));
                 const ratings = {};
                 for (const [mid, map] of Object.entries(isPlainObject(b.ratings) ? b.ratings : {})) {
@@ -725,6 +772,19 @@ export function registerFeatureRoutes(app, ctx) {
                 team.records = team.records.filter(r => r.id !== recId);
                 team.records.push({ id: recId, kind: 'feedback', stageId, from: b.from, ratings, mvp: members.has(b.mvp) && b.mvp !== b.from ? b.mvp : null, createdAt: Date.now() });
                 return { changes: { teams: camp.teams }, view: teamPrivateView(camp, team) };
+            }
+            if (b.op === 'appeal') {
+                need(camp, 'appeals', 'اعتراض و بازبینی');
+                need(camp, 'teamAppeals', 'اعتراض از صفحه تیم');
+                const text = str(b.text, 1000);
+                if (!text) throw new HttpError(400, 'متن اعتراض را بنویسید.');
+                if (camp.appeals.filter(a => a.status === 'open' && a.teamId === team.id && a.by.role === 'team').length >= 3) throw new HttpError(429, 'سه اعتراض باز دارید. تا رسیدگی به آن‌ها صبر کنید.');
+                const appeal = {
+                    id: rid('ap'), at: Date.now(), by: { username: '', name: team.name, role: 'team' }, teamId: team.id,
+                    stageId: camp.stages.some(s => s.id === b.stageId) ? b.stageId : null, logId: null, text, status: 'open'
+                };
+                camp.appeals = pushCapped(camp.appeals, appeal, LIMITS.appeals);
+                return { changes: { appeals: camp.appeals }, view: teamPrivateView(camp, team) };
             }
             throw new HttpError(400, 'عملیات نامعتبر است.');
         });
@@ -758,7 +818,7 @@ export function registerFeatureRoutes(app, ctx) {
         const id = requireId(req.query.id, 'شناسه مسابقه');
         const b = req.body || {};
         if (!registerLimiter.check(`reg:${id}:${clientIp(req)}`)) throw new HttpError(429, 'تعداد ثبت‌نام‌ها از این دستگاه زیاد است. کمی بعد دوباره تلاش کنید.');
-        await mutateCamp(id, {}, camp => {
+        const { key } = await mutateCamp(id, {}, camp => {
             if (!features(camp).registration || !camp.registration.open) throw new HttpError(409, 'ثبت‌نام این مسابقه باز نیست.');
             const name = str(b.name, 100);
             if (!name) throw new HttpError(400, 'نام تیم را بنویسید.');
@@ -767,21 +827,35 @@ export function registerFeatureRoutes(app, ctx) {
             if (camp.registration.requests.length >= LIMITS.registrations) throw new HttpError(409, 'ظرفیت ثبت‌نام پر شده است.');
             const color = /^#[0-9a-fA-F]{6}$/.test(b.color || '') ? b.color : '';
             const members = (Array.isArray(b.members) ? b.members : []).map(m => str(m, 80)).filter(Boolean).slice(0, LIMITS.members);
-            const request = { id: rid('rq'), at: Date.now(), name, color, members, contact: str(b.contact, 120) };
-            return { changes: { registration: { ...camp.registration, requests: [...camp.registration.requests, request] } } };
+            const request = { id: rid('rq'), key: newKey(), at: Date.now(), name, color, members, contact: str(b.contact, 120) };
+            return { key: request.key, changes: { registration: { ...camp.registration, requests: [...camp.registration.requests, request] } } };
         });
-        res.json({ success: true, message: 'ثبت‌نام شما دریافت شد و پس از تأیید برگزارکننده در فهرست تیم‌ها قرار می‌گیرد.' });
+        res.json({ success: true, key, message: 'ثبت‌نام شما دریافت شد و پس از تأیید برگزارکننده در فهرست تیم‌ها قرار می‌گیرد.' });
+    }));
+
+    // What became of a registration; the key was given only to whoever sent the form.
+    app.get('/api/register/status', route(async (req, res) => {
+        const camp = await loadCampOr404(requireId(req.query.id, 'شناسه مسابقه'));
+        const key = String(req.query.key || '');
+        const mine = r => !!r.key && safeEqual(r.key, key);
+        const waiting = camp.registration.requests.find(mine), decided = camp.registration.decided.find(mine);
+        res.setHeader('Cache-Control', 'no-store');
+        if (waiting) return res.json({ success: true, status: 'waiting', name: waiting.name, at: waiting.at });
+        if (!decided) throw new HttpError(404, 'ثبت‌نامی با این لینک پیدا نشد.');
+        const team = decided.approved && camp.teams.find(t => t.id === decided.teamId);
+        res.json({ success: true, status: decided.approved ? 'approved' : 'rejected', name: decided.name, at: decided.at, reason: decided.reason || '', team: team ? { id: team.id, name: team.name, pin: team.pin } : null });
     }));
 
     app.post('/api/register/review', route(async (req, res) => {
         const id = requireId(req.query.id, 'شناسه مسابقه');
         const b = req.body || {};
-        await mutateCamp(id, { allowLocked: true }, camp => {
+        const { team } = await mutateCamp(id, { allowLocked: true }, camp => {
             const user = requireCampUser(req, camp, MANAGER_ROLES);
             const rq = camp.registration.requests.find(r => r.id === b.requestId);
             if (!rq) throw new HttpError(404, 'درخواست یافت نشد.');
             const registration = { ...camp.registration, requests: camp.registration.requests.filter(r => r.id !== rq.id) };
-            if (!b.approve) return { changes: { registration } };
+            const decide = extra => { registration.decided = pushCapped(camp.registration.decided, { key: rq.key || '', name: rq.name, at: Date.now(), contact: rq.contact, ...extra }, LIMITS.registrations); };
+            if (!b.approve) { decide({ approved: false, reason: str(b.reason, 300) }); return { changes: { registration } }; }
             const palette = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4', '#ec4899', '#84cc16'];
             const team = {
                 id: rid('t'), name: rq.name, color: rq.color || palette[camp.teams.length % palette.length],
@@ -789,9 +863,10 @@ export function registerFeatureRoutes(app, ctx) {
                 division: '', scoreLogs: [], records: [], stageScores: {}, judgeStageScores: {}, secretCards: [], score: 0
             };
             const teams = ensurePins([...camp.teams, team]);
-            return { changes: { registration, teams }, audit: { user, action: 'register_approve', details: { team: rq.name } } };
+            decide({ approved: true, teamId: team.id });
+            return { team, changes: { registration, teams }, audit: { user, action: 'register_approve', details: { team: rq.name } } };
         });
-        res.json({ success: true });
+        res.json({ success: true, team: team ? { id: team.id, name: team.name, pin: team.pin } : undefined });
     }));
 
     // -----------------------------------------------------------------------
@@ -811,11 +886,11 @@ export function registerFeatureRoutes(app, ctx) {
     }));
 
     function analysisData(camp) {
-        const { password, users, auditLog, deletedAt, clientKey, ownerId, notify: _n, registration, ...rest } = camp;
+        const { password, users, auditLog, deletedAt, clientKey, ownerId, notify: _n, registration, messages, linkSalt, ...rest } = camp;
         return {
             ...rest,
             teams: camp.teams.map(({ pin, secretCards, ...t }) => ({
-                ...t, budget: teamBudget(t),
+                ...t, budget: teamBudget(t), judgeStageScores: withoutPending(t.judgeStageScores),
                 scoreLogs: t.scoreLogs.map(l => (l && l.user ? { ...l, user: publicUser(l.user) } : l))
             })),
             users: camp.users.map(u => ({ username: u.username, name: displayName(u), role: u.role, profilePic: u.profilePic || '' })),

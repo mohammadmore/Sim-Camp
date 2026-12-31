@@ -23,6 +23,9 @@ import {
 import { notifyChannels, notifyHeading, standingsText } from './lib/notify.js';
 import { mergeForm } from './lib/merge.js';
 import { registerFeatureRoutes } from './routes/features.js';
+import { registerCrewRoutes } from './routes/crew.js';
+import { registerAdminRoutes } from './routes/admin.js';
+import { asPending, pendingMarks, withoutPending } from './lib/crew.js';
 import {
     hashPassword, isHashed, verifyPassword, randomPassword, randomSecret, createToken, verifyToken, createRateLimiter,
     verifyDecoy, newTotpSecret, verifyTotp
@@ -237,8 +240,9 @@ function parseCamp(raw) {
 function publicTeam(t, { showNotes = true, forPublic = false, fullNames = true } = {}) {
     const { pin, secretCards, records, ...rest } = t;
     if (forPublic) {
-        rest.judgeStageScores = Object.fromEntries(Object.entries(t.judgeStageScores).map(([sid, map]) => [sid, Object.fromEntries(
-            Object.entries(map).map(([k, e], i) => (k === OVERRIDE_KEY || !isPlainObject(e) ? [k === OVERRIDE_KEY ? k : 'j' + (i + 1), e] : ['j' + (i + 1), { ...e, judgeKey: 'j' + (i + 1), judgeName: e.judgeName === k ? '' : e.judgeName, recordedBy: undefined }])))]));
+        const marks = withoutPending(t.judgeStageScores);
+        rest.judgeStageScores = Object.fromEntries(Object.entries(marks).map(([sid, map]) => [sid, Object.fromEntries(
+            Object.entries(map).map(([k, e], i) => (k === OVERRIDE_KEY || !isPlainObject(e) ? [k === OVERRIDE_KEY ? k : 'j' + (i + 1), e] : ['j' + (i + 1), { ...e, judgeKey: 'j' + (i + 1), judgeName: e.judgeName === k ? '' : e.judgeName, recordedBy: undefined, approvedBy: undefined }])))]));
         if (!fullNames) rest.members = t.members.map(m => ({ ...m, name: shortName(m.name) }));
     }
     return {
@@ -281,7 +285,7 @@ function publicState(camp, view = 'public') {
     const member = view === 'member';
     const {
         password, users, auditLog, deletedAt, createdAt, clientKey, ownerId, notify, assignments, chanceCards, judgeMessage,
-        appeals, moments, decisions, rounds, registration, calibration, scoreCap, frozen, draw, lockedBy, ...rest
+        appeals, moments, decisions, rounds, registration, calibration, scoreCap, frozen, draw, lockedBy, messages, linkSalt, ...rest
     } = camp;
     const display = effectiveDisplay(camp.display);
     const masked = frozen && !member;
@@ -304,6 +308,8 @@ function publicState(camp, view = 'public') {
     if (masked) { out.closedStages = frozen.closedStages || {}; out.stageTieredResults = frozen.stageTieredResults || {}; }
     if (member) {
         out.judgeMessage = judgeMessage;
+        // The messages themselves are personal (GET /api/messages); this only tells that there is something new.
+        out.messagesAt = messages.reduce((n, m) => Math.max(n, m.at, ...m.replies.map(r => r.at)), 0);
         out.assignments = assignments;
         out.scoreCap = scoreCap;
         out.appeals = appeals;
@@ -386,7 +392,7 @@ function sendSplash(id, entry, log) {
     if (!sseClients.get(id)?.size) return;
     const camp = repo.campOf(entry);
     if (camp.frozen) return; // the standings are hidden at the moment
-    if (log.chance || log.round) return; // a chance card / decision has its own announcement on the board
+    if (log.chance || log.round || log.bulk) return; // a chance card / decision has its own announcement; points for many teams at once only move the table
     const team = camp.teams.find(t => t.id === log.teamId);
     if (!team) return;
     sendToClients(id, `event: splash\ndata: ${JSON.stringify({
@@ -741,7 +747,7 @@ function cleanNumberList(list, fallback) {
 
 // Users from the superadmin form. An empty password keeps the existing one.
 // New passwords are hashed in parallel on the thread pool.
-async function cleanUsers(users, existingUsers = []) {
+async function cleanUsers(users, existingUsers = [], bank = []) {
     if (!Array.isArray(users)) return [];
     const byName = new Map(existingUsers.map(u => [u.username, u]));
     const byId = new Map(existingUsers.filter(u => u.id).map(u => [u.id, u]));
@@ -755,6 +761,7 @@ async function cleanUsers(users, existingUsers = []) {
         let password;
         if (typeof u.password === 'string' && u.password !== '') password = await hashPassword(requireNewPassword(u.password, username));
         else if (prev && prev.password) password = prev.password;
+        else if (u.personId && bank.some(p => p.id === u.personId)) password = bank.find(p => p.id === u.personId).password; // chosen from the people list
         else throw new HttpError(400, `رمز عبور کاربر «${username}» الزامی است.`);
         return {
             id: isValidId(u.id) ? u.id : 'u_' + crypto.randomBytes(5).toString('hex'),
@@ -832,7 +839,7 @@ app.use((req, res, next) => {
 
 // Large bodies (images) only for the few routes that carry them, and only for signed-in users:
 // an anonymous request is rejected before its body is read.
-const LARGE_BODY_ROUTES = new Set(['/setup', '/api', '/api/settings', '/api/user/profile-pic', '/api/instant', '/api/advanced', '/superadmin/import', '/superadmin/settings']);
+const LARGE_BODY_ROUTES = new Set(['/setup', '/api', '/api/settings', '/api/user/profile-pic', '/api/instant', '/api/advanced', '/superadmin/import', '/superadmin/settings', '/superadmin/people']);
 const jsonSmall = express.json({ limit: BODY_LIMIT_SMALL });
 const jsonLarge = express.json({ limit: BODY_LIMIT_LARGE });
 const jsonImport = express.json({ limit: BODY_LIMIT_IMPORT });
@@ -920,6 +927,7 @@ app.post('/api/settings', route(async (req, res) => {
 // ---------------------------------------------------------------------------
 app.post('/superadmin/login', route(async (req, res) => {
     const password = req.body && req.body.password;
+    const fileProblem = await ctx.checkPasswordFile();
     const orgUser = req.body && typeof req.body.username === 'string' ? req.body.username.trim() : '';
     const succeeded = loginAttempt(req, orgUser ? 'org:' + orgUser.slice(0, 60) : 'sa');
     if (orgUser) {
@@ -932,7 +940,7 @@ app.post('/superadmin/login', route(async (req, res) => {
     // Changed on another server process?
     if (!ok && await refreshSuperadminHash()) ok = await verifyPassword(password, superadminHash);
     if (!ok) {
-        return res.json({ success: false, message: 'رمز عبور سوپرادمین اشتباه است!' });
+        return res.json({ success: false, message: fileProblem || 'رمز عبور سوپرادمین اشتباه است!' });
     }
     const totpSecret = await getSetting('superadmin_totp');
     if (totpSecret) {
@@ -1082,7 +1090,7 @@ app.post('/setup', route(async (req, res) => {
             const b = mergeForm(req.body, { ...stored, ...advancedStored(camp) }, ['teams', 'stages', 'users']);
             assertNoLostScores(req.body, camp, b.teams || []);
             const oldNames = new Map(camp.users.filter(u => u.id).map(u => [u.id, u.username]));
-            const users = await cleanUsers(b.users, camp.users);
+            const users = await cleanUsers(b.users, camp.users, await ctx.peopleFor(admin));
             const renames = new Map(users.filter(u => oldNames.has(u.id) && oldNames.get(u.id) !== u.username).map(u => [oldNames.get(u.id), u.username]));
             renameJudges(camp, renames);
             const advancedInput = advancedOf(b);
@@ -1110,7 +1118,7 @@ app.post('/setup', route(async (req, res) => {
         id, ...cleanBase({ ...b, timeScoring: b.timeScoring ?? 'rank' }),
         password: await hashPassword(requireNewPassword(b.password)),
         teams: mergeTeams([], teamDefs),
-        users: await cleanUsers(b.users, []),
+        users: await cleanUsers(b.users, [], await ctx.peopleFor(admin)),
         locked: 0,
         archived: false,
         closedStages: {},
@@ -1147,7 +1155,7 @@ app.get('/superadmin/id_available', route(async (req, res) => {
 // Camp login (operator / head referee / referee)
 // ---------------------------------------------------------------------------
 app.post('/login', route(async (req, res) => {
-    const { id, password, username, token } = req.body || {};
+    const { id, password, username, token, link } = req.body || {};
     const fail = msg => res.json({ success: false, message: msg || 'نام کاربری یا رمز عبور اشتباه است یا مسابقه یافت نشد!' });
     if (!isValidId(id)) return fail();
 
@@ -1159,6 +1167,16 @@ app.post('/login', route(async (req, res) => {
         let user;
         try { user = requireCampUser(req, camp); } catch (e) { return fail('نشست منقضی شده است. لطفاً دوباره وارد شوید.'); }
         return res.json({ success: true, token, ...publicState(camp, 'member'), user: publicUser(user) });
+    }
+
+    if (link) {
+        // Personal sign-in link (QR card): no typing; the address holds a code only this server can make.
+        const succeeded = loginAttempt(req, `link:${id}`);
+        const camp = await loadCamp(id);
+        const found = camp && ctx.userOfLink(camp, String(link));
+        if (!found) return fail('این کارت ورود دیگر معتبر نیست. از برگزارکننده کارت تازه بگیرید یا با نام کاربری و رمز وارد شوید.');
+        succeeded();
+        return res.json({ success: true, token: campTokenFor(camp, found.user.username, found.secret), ...publicState(camp, 'member'), user: publicUser(found.user) });
     }
 
     if (!username) return fail('نام کاربری الزامی است!');
@@ -1435,7 +1453,7 @@ app.post('/api/judge_stage_score', route(async (req, res) => {
     requireId(stageId, 'شناسه مرحله');
 
     const age = offlineAge(req.body);
-    const { camp, overridden } = await mutateCamp(id, {}, camp => {
+    const { camp, overridden, waiting } = await mutateCamp(id, {}, camp => {
         const user = requireCampUser(req, camp);
         const isManager = MANAGER_ROLES.includes(user.role);
         if (!camp.stages.some(s => s.id === stageId)) throw new HttpError(404, 'مرحله یافت نشد.');
@@ -1485,6 +1503,7 @@ app.post('/api/judge_stage_score', route(async (req, res) => {
             }
         }
         const overridden = [], behalf = [];
+        let waiting = 0;
         for (const team of camp.teams) {
             const value = dnfTeam === team.id ? '-' : cleanStageScore(scoreMap[team.id]);
             if (value === undefined) continue; // an empty field is not a zero
@@ -1500,14 +1519,16 @@ app.post('/api/judge_stage_score', route(async (req, res) => {
                 behalf.push({ team: team.name, value });
             } else if (map[OVERRIDE_KEY]) overridden.push(team.name);
             if (breakdowns[team.id]) entry.criteria = breakdowns[team.id];
-            team.judgeStageScores[stageId][judgeKey] = entry;
+            const wait = !isManager && features(camp).approval;
+            map[judgeKey] = wait ? asPending(entry, map[judgeKey]) : entry;
+            if (map[judgeKey].pending) waiting++;
             // Tiered mode: totals change only when the stage is closed.
             if (!isTiered) { applyJudgesToStage(team, stageId); recomputeTeamScore(team); }
         }
-        return { overridden, changes: { teams: camp.teams }, audit: behalf.length ? { user, action: 'judge_score_behalf', details: { stage: stageName(camp, stageId), judge: judgeKey, changed: behalf } } : undefined };
+        return { overridden, waiting, changes: { teams: camp.teams }, audit: behalf.length ? { user, action: 'judge_score_behalf', details: { stage: stageName(camp, stageId), judge: judgeKey, changed: behalf } } : undefined };
     });
     // Teams whose value a manager fixed by hand: this score is stored but does not change the result.
-    res.json({ success: true, overridden: overridden && overridden.length ? overridden : undefined, teams: publicState(camp, 'member').teams });
+    res.json({ success: true, overridden: overridden && overridden.length ? overridden : undefined, waiting: waiting || undefined, teams: publicState(camp, 'member').teams });
 }));
 
 // Operator / head referee manual correction of a stage value (score modal).
@@ -1602,6 +1623,8 @@ app.post('/api/stage/close_tiered', route(async (req, res) => {
             };
         }
 
+        const waiting = pendingMarks(camp).filter(m => m.stageId === stageId).length;
+        if (waiting) throw new HttpError(409, `${waiting} نمره این مرحله هنوز تأیید نشده است. اول آن‌ها را تأیید یا رد کنید.`);
         const ladder = parseLadder(customLadder !== undefined && customLadder !== null ? customLadder : camp.tieredPointsLadder);
         const cm = parseFloat(customMultiplier);
         if (Number.isFinite(cm) && cm > 0) stage.multiplier = cm;
@@ -1686,6 +1709,7 @@ app.post('/superadmin/camps/:id/purge', route(async (req, res) => {
         if (!d || !visibleTo(admin)(d.doc)) throw new HttpError(404, 'مسابقه یافت نشد.');
         if (!d.doc.deletedAt) throw new HttpError(400, 'فقط مسابقه‌های داخل سطل زباله را می‌توان برای همیشه حذف کرد.');
         await repo.purge(id);
+        await setSetting('presence:' + id, null);
     });
     res.json({ success: true });
 }));
@@ -1709,7 +1733,7 @@ async function cleanMedia() {
     const old = (await store.listMedia()).filter(m => m.createdAt < limit);
     if (!old.length) return 0;
     const used = new Set();
-    for (const key of ['systemLogo', 'templates', 'displayDefaults']) collectMediaNames(await getSetting(key), used);
+    for (const key of ['systemLogo', 'templates', 'displayDefaults', 'people']) collectMediaNames(await getSetting(key), used);
     for (const id of await allCampIds(store)) {
         const [d, logs] = await Promise.all([store.getCampDoc(id), store.getCampLogs(id)]);
         collectMediaNames([d && d.doc, logs], used);
@@ -1752,7 +1776,10 @@ app.get('/superadmin/backup', route(async (req, res) => {
 // taken is imported under a new link.
 app.post('/superadmin/import', route(async (req, res) => {
     const admin = await requireAdmin(req);
-    const b = req.body || {};
+    res.json({ success: true, ...await importBackup(req.body || {}, admin) });
+}));
+
+async function importBackup(b, admin) {
     const orgIds = new Set((await getOrganizers()).map(o => o.id));
     if (b.format !== BACKUP_FORMAT || !Array.isArray(b.camps)) throw new HttpError(400, 'این فایل، فایل پشتیبان سیم‌کمپ نیست.');
     // Images first, so the camps can refer to them.
@@ -1772,6 +1799,7 @@ app.post('/superadmin/import', route(async (req, res) => {
         delete camp.deletedAt;
         delete camp.rev;
         delete camp.clientKey; // report links are not carried over
+        delete camp.linkSalt;
         camp.ownerId = admin.super ? (orgIds.has(raw.ownerId) ? raw.ownerId : null) : admin.orgId;
         // Password hashes of the former PHP edition (bcrypt) cannot be checked here.
         const secrets = [camp.password, ...camp.users.map(u => u.password)].filter(Boolean);
@@ -1794,8 +1822,12 @@ app.post('/superadmin/import', route(async (req, res) => {
         await setSetting('systemLogo', stored);
         systemLogoCache = { value: stored, until: Date.now() + 30000 };
     }
-    res.json({ success: true, imported, media: mediaCount, foreignPasswords });
-}));
+    // The people list comes back only where there is none yet (a new installation).
+    if (admin.super && isPlainObject(b.settings) && Array.isArray(b.settings.people) && !(await getSetting('people'))) {
+        await setSetting('people', b.settings.people.filter(p => isPlainObject(p) && isValidId(p.id) && typeof p.username === 'string' && typeof p.password === 'string').map(p => ({ ...p, ownerId: orgIds.has(p.ownerId) ? p.ownerId : null })));
+    }
+    return { imported, media: mediaCount, foreignPasswords };
+}
 
 app.post('/superadmin/camps/:id/duplicate', route(async (req, res) => {
     const admin = await requireAdmin(req);
@@ -1821,7 +1853,7 @@ app.post('/superadmin/camps/:id/duplicate', route(async (req, res) => {
         notify: src.notify, certificate: src.certificate,
         rounds: src.rounds.map(r => ({ ...r, status: 'draft', revealed: false, applied: false })),
         calibration: { cases: src.calibration.cases.map(c => ({ ...c, open: false })), scores: {} },
-        registration: { open: false, requests: [] },
+        registration: { open: false, requests: [], decided: [] },
         ownerId: src.ownerId || null
     };
     await createCampUnique(newId, camp);
@@ -1923,7 +1955,7 @@ app.post('/api/scores/reset', route(async (req, res) => {
                 teams: camp.teams, closedStages: {}, stageTieredResults: {}, announcement: null,
                 // Everything that happened during the competition starts over too.
                 decisions: {}, rounds: camp.rounds.map(r => ({ ...r, status: 'draft', revealed: false, applied: false })),
-                appeals: [], moments: [], bracket: null, lastChance: null, frozen: null, ceremony: null, timer: null
+                appeals: [], moments: [], messages: [], judgeMessage: null, bracket: null, lastChance: null, frozen: null, ceremony: null, timer: null
             },
             audit: { user, action: 'scores_reset', details: {} }
         };
@@ -1954,6 +1986,8 @@ app.post('/api/finish', route(async (req, res) => {
     const id = requireId(req.query.id, 'شناسه مسابقه');
     const { camp } = await mutateCamp(id, {}, camp => {
         const user = requireCampUser(req, camp, MANAGER_ROLES);
+        const waiting = pendingMarks(camp).length;
+        if (waiting) throw new HttpError(409, `${waiting} نمره هنوز تأیید نشده است. اول آن‌ها را تأیید یا رد کنید.`);
         const changes = { locked: 1, lockedBy: 'finish' };
         if ((req.body || {}).announce) changes.announcement = { active: true, at: Date.now() };
         return { changes, audit: { user, action: 'finish', details: {} } };
@@ -2111,10 +2145,22 @@ app.get('/api/league', route(async (req, res) => {
 
 const ctx = {
     route, HttpError, requireId, mutateCamp, loadCamp, loadCampOr404, requireCampUser, requireAdmin, assertCampAccess,
-    MANAGER_ROLES, clientIp, verifyClientKey, isLocked,
+    MANAGER_ROLES, clientIp, verifyClientKey, isLocked, publicState, getSetting, setSetting, findCampUser, adminMutate, visibleTo, requireSuperadmin,
+    requireNewPassword, importBackup, loginAttempt, store, repo, fingerprint, envInt, ROLES,
+    boardsOpen: id => (sseClients.get(id) || { size: 0 }).size, openBoards: () => [...sseClients].map(([id, set]) => [id, set.size]).filter(([, n]) => n),
+    newKey, safeEqual: (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); },
+    hmac: text => crypto.createHmac('sha256', SESSION_SECRET).update(text),
+    backupDir: process.env.BACKUP_DIR || path.join(__dirname, 'backups'), appDir: process.env.APP_DATA_DIR || __dirname,
+    setSuperadminPassword: async pw => {
+        superadminHash = await hashPassword(pw);
+        await setSetting('superadmin_password_custom', superadminHash);
+        await setSetting('superadmin_totp', null);
+    },
     notify: (camp, event, text) => notifyChannels(camp, event, text || standingsText(camp))
 };
 registerFeatureRoutes(app, ctx);
+registerCrewRoutes(app, ctx);
+registerAdminRoutes(app, ctx);
 
 // Body parser errors (too large / invalid JSON) as JSON instead of an HTML error page.
 app.use((err, req, res, next) => {
@@ -2175,7 +2221,7 @@ if (process.env.NODE_ENV !== 'test') {
     // Nightly backup to ./backups (outside the public folder); AUTO_BACKUP=0 turns it off.
     if (process.env.AUTO_BACKUP !== '0' && adapterName !== 'memory') {
         const backup = () => {
-            if (ready) autoBackup(store, path.join(__dirname, 'backups'), envInt('AUTO_BACKUP_KEEP', 14))
+            if (ready) autoBackup(store, ctx.backupDir, envInt('AUTO_BACKUP_KEEP', 14))
                 .then(file => file && console.log(`Backup written: ${file}`), e => console.error('Automatic backup failed:', e.message));
         };
         setTimeout(backup, 60000).unref();
