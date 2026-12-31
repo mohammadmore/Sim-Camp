@@ -118,4 +118,22 @@
         location.href = `${e.submitter && e.submitter.value === 'board' ? 'board' : 'operator'}.html?id=${encodeURIComponent(id)}`;
     };
     $('camp').oninput = () => { $('campErr').textContent = ''; };
+
+    // ---- Camps whose organizer chose to be listed here; nothing is shown while there is none ----
+    fetch('api/public_camps').then(r => (r.ok ? r.json() : null)).then(d => {
+        if (!d || !d.camps.length) return;
+        d.camps.forEach(c => {
+            const id = encodeURIComponent(c.id), li = document.createElement('li');
+            li.innerHTML = '<div><b></b><span></span></div><p class="cta"><a class="btn"></a></p>';
+            li.querySelector('b').textContent = c.title;
+            li.querySelector('b').translate = false;
+            li.querySelector('span').textContent = [c.orgName, `${num(c.teams)} تیم`, c.finished ? 'پایان یافته' : ''].filter(Boolean).join('، ');
+            const go = li.querySelector('a');
+            go.href = `live.html?id=${id}`;
+            go.textContent = c.finished ? 'دیدن نتایج' : 'جدول زنده';
+            if (c.register) go.insertAdjacentHTML('afterend', `<a class="btn line" href="register.html?id=${id}">ثبت‌نام تیم</a>`);
+            $('campList').append(li);
+        });
+        $('camps').hidden = false;
+    }).catch(() => {});
 })();

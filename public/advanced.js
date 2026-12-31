@@ -97,7 +97,7 @@
              <p class="manage-note">برای دیدن مهارت‌های تازه در فهرست بالا، ابتدا ذخیره کنید.</p>`);
 
         const cert = cfg.certificate || {};
-        html += section('certificate', 'طراحی تقدیرنامه', 'در متن می‌توانید از <code>{team}</code>، <code>{rank}</code>، <code>{score}</code> و <code>{title}</code> استفاده کنید. تقدیرنامه‌ها از صفحه «نتایج و تقدیرنامه» چاپ می‌شوند.',
+        html += section('certificate', 'طراحی تقدیرنامه', 'در متن می‌توانید از <code>{team}</code>، <code>{rank}</code>، <code>{score}</code>، <code>{title}</code> و (در برگ تک‌تک اعضا) <code>{member}</code> استفاده کنید. تقدیرنامه‌ها از صفحه «نتایج و تقدیرنامه» چاپ می‌شوند.',
             `<label class="adv-label">عنوان</label><input type="text" class="adv-cert-heading" value="${attr(cert.heading || '')}" placeholder="تقدیرنامه">
              <label class="adv-label">متن</label><textarea class="adv-cert-body" rows="3" placeholder="بدین‌وسیله از تیم {team} برای کسب رتبه {rank} در {title} قدردانی می‌شود.">${esc(cert.body || '')}</textarea>
              <div class="adv-row"><input type="text" class="adv-cert-signer" value="${attr(cert.signer || '')}" placeholder="نام امضاکننده"><input type="text" class="adv-cert-role" value="${attr(cert.signerRole || '')}" placeholder="سمت"></div>

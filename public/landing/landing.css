@@ -133,6 +133,14 @@ section { padding-block: clamp(56px, 7vw, 104px); }
 .board p { padding: 0 24px 20px; max-width: 48em; }
 
 /* Way in */
+.camps[hidden] { display: none; }
+.camps ul { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 12px; }
+.camps li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 24px; background: linear-gradient(100deg, #0c2a2b, #101c3d 45%, #2f0f33); border: 1px solid #3c4a75; border-radius: 10px; }
+.camps li > div { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.camps li b { display: block; font-size: clamp(19px, 1.7vw, 23px); font-weight: 800; }
+.camps li span { color: var(--soft); }
+.camps .cta { margin: 0; }
+
 .enter .duo { grid-template-columns: 1fr 1fr; }
 .gate { display: grid; gap: 10px; padding: clamp(24px, 3vw, 40px); }
 .gate label { font-weight: 700; }

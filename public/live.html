@@ -6,12 +6,13 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=23">
+    <link rel="stylesheet" href="style.css?v=24">
     <title>جدول زنده</title>
     <script src="i18n.js" data-scope="public"></script>
     <script src="common.js"></script>
     <script src="icons.js"></script>
     <script src="features.js"></script>
+    <script src="share-image.js"></script>
     <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light');</script>
 </head>
 <body class="pub-page">
@@ -23,6 +24,56 @@
         let state = null, etag = null;
         const L = s => Feat.t(s, state && state.uiLang);
         Feat.syncClock();
+        // The team this phone follows, the open tab and the chosen stage.
+        const FOLLOW = 'follow_' + campId;
+        let mine = null, tab = 'table', stageId = null, lastScore = null;
+        try { mine = localStorage.getItem(FOLLOW); } catch (e) { /* ignore */ }
+        if (/^#(stages|schedule)$/.test(location.hash)) tab = location.hash.slice(1);
+
+        function openTab(t) { tab = t; history.replaceState(null, '', t === 'table' ? location.pathname + location.search : '#' + t); render(); }
+        function follow(id) {
+            mine = mine === id ? null : id;
+            lastScore = null;
+            try { if (mine) localStorage.setItem(FOLLOW, mine); else localStorage.removeItem(FOLLOW); } catch (e) { /* ignore */ }
+            render();
+        }
+        function shareLink() {
+            const url = appUrl('live.html?id=' + encodeURIComponent(campId)), title = state.title || '';
+            if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title, url }).catch(() => {});
+            else copyText(url);
+        }
+
+        // Result of one stage. Time stages that give points by rank also show the time itself.
+        function stageTable(s, N, teams) {
+            const played = s.stages.filter(st => s.teams.some(t => t.stageScores && t.stageScores[st.id] !== undefined));
+            if (!played.length) return '<div class="empty-state">هنوز نتیجه مرحله‌ای ثبت نشده است.</div>';
+            const st = played.find(x => x.id === stageId) || played[played.length - 1];
+            const time = /^time/.test(st.unit || ''), asc = time && (st.timeOrder || (st.unit === 'time_desc' ? 'desc' : 'asc')) === 'asc';
+            const raw = time && s.campType !== 'tiered' && s.timeScoring !== 'rank';
+            const clock = t => { const e = Object.values((t.judgeStageScores || {})[st.id] || {}).map(x => parseFloat(x && typeof x === 'object' ? x.score : x)).find(Number.isFinite); return time && !raw && e !== undefined ? `<small>${N(e)} ثانیه</small>` : ''; };
+            const val = t => (t.stageScores || {})[st.id], num = t => parseFloat(val(t));
+            const list = teams.filter(t => val(t) !== undefined).sort((a, b) => {
+                const x = num(a), y = num(b);
+                if (!Number.isFinite(x) || !Number.isFinite(y)) return Number.isFinite(y) - Number.isFinite(x);
+                return raw && asc ? x - y : y - x;
+            });
+            return `<div class="pub-chips" role="group" aria-label="مراحل">${played.map(x => `<button type="button" aria-pressed="${x === st}" onclick="stageId = ${jsArg(x.id)}; render()">${esc(x.name)}</button>`).join('')}</div>
+                <ol class="pub-list">${list.map(t => `<li class="${t.id === mine ? 'mine' : ''}" style="--team:${safeColor(t.color, '#3b82f6')}"><a href="team.html?id=${encodeURIComponent(campId)}&team=${encodeURIComponent(t.id)}">
+                    <span class="pub-name">${esc(t.name)} ${clock(t)}</span><span class="pub-score">${Number.isFinite(num(t)) ? N(num(t)) + (raw ? ' <small>ثانیه</small>' : '') : '<small>عدم اتمام</small>'}</span></a></li>`).join('')}</ol>`;
+        }
+
+        function mineCard(s, N, ranks, started) {
+            const t = s.teams.find(x => x.id === mine);
+            if (!t) return '';
+            const next = Feat.nextTurn(s.turns, t.id), st = next && s.stages.find(x => x.id === next.stageId);
+            const up = lastScore !== null && t.score !== lastScore ? t.score - lastScore : 0;
+            lastScore = t.score;
+            return `<section class="pub-card pub-mine ${up ? 'changed' : ''}" style="--team:${safeColor(t.color, '#3b82f6')}">
+                <div class="pub-mine-head"><b>${esc(t.name)}</b><button type="button" class="pub-link" onclick="follow(${jsArg(t.id)})">دنبال نکردن</button></div>
+                <div class="pub-stats">${Feat.shown(s, 'ranks') && started ? `<div><b>${N(ranks[t.id])}</b><span>${esc(L('رتبه'))}</span></div>` : ''}<div><b>${N(t.score)}</b><span>${esc(L('امتیاز'))}</span></div>
+                ${up ? `<div><b dir="ltr">${up > 0 ? '+' : '−'}${N(Math.abs(up))}</b><span>تغییر تازه</span></div>` : ''}</div>
+                ${next ? `<p class="pub-muted">${Feat.turnState(next, Feat.now()) === 'now' ? 'الان نوبت این تیم است' : 'نوبت بعدی'}: <b>${esc([Feat.turnTime(next.at), st && st.name, next.place].filter(Boolean).join('، '))}</b></p>` : ''}</section>`;
+        }
 
         function load() {
             return fetch(`/api?action=poll&id=${encodeURIComponent(campId)}`).then(r => {
@@ -52,16 +103,25 @@
             if (active) top += `<span class="pub-pill">▶ ${esc(active.name)}</span>`;
             if (s.timer && Feat.shown(s, 'timer')) top += `<span class="pub-pill" id="liveTimer"><i data-lucide="timer"></i> <b dir="ltr">${Feat.fmtClock(Feat.timerRemaining(s.timer), s.numLang)}</b></span>`;
             if (s.frozen) top += `<span class="pub-pill dark"><i data-lucide="eye-off"></i> ${esc(L('جدول مخفی است'))}</span>`;
+            const turns = s.turns || [], stages = s.stages || [];
+            const tabs = [['table', 'جدول'], ...(stages.length ? [['stages', 'نتیجه مراحل']] : []), ...(turns.length ? [['schedule', 'برنامه']] : [])];
+            const open = tabs.some(t => t[0] === tab) ? tab : 'table';
             root.innerHTML = `<header class="pub-head">${s.logo ? `<img src="${esc(safeUrl(s.logo))}" alt="">` : ''}<div><div class="pub-kicker">${esc(s.orgName || '')}</div><h1>${esc(s.title || '')}</h1></div></header>
                 ${top ? `<div class="pub-tops">${top}</div>` : ''}
                 ${s.ticker && Feat.shown(s, 'ticker') ? `<div class="pub-ticker"><i data-lucide="megaphone"></i> ${esc(s.ticker.text)}</div>` : ''}
-                <ol class="pub-list">${teams.map(t => `<li style="--team:${safeColor(t.color, '#3b82f6')}">
+                ${mineCard(s, N, ranks, started)}
+                ${tabs.length > 1 ? `<div class="pub-tabs" role="group" aria-label="بخش‌های صفحه">${tabs.map(([k, l]) => `<button type="button" aria-pressed="${k === open}" onclick="openTab('${k}')">${l}</button>`).join('')}</div>` : ''}
+                ${open === 'stages' ? stageTable(s, N, teams) : open === 'schedule' ? `<section class="pub-card">${Feat.turnsHtml(s, turns, mine)}</section>` : `
+                <ol class="pub-list">${teams.map(t => `<li class="${t.id === mine ? 'mine' : ''}" style="--team:${safeColor(t.color, '#3b82f6')}">
                     <a href="team.html?id=${encodeURIComponent(campId)}&team=${encodeURIComponent(t.id)}">
                     ${showRanks ? `<span class="pub-rank">${started ? N(ranks[t.id]) : '–'}</span>` : ''}
                     <span class="pub-name">${esc(t.name)} ${Feat.shown(s, 'badges') ? (badges[t.id] || []).map(b => `<span title="${esc(b.label)}">${b.icon}</span>`).join('') : ''}
                         ${Feat.on(s, 'budget') && Feat.shown(s, 'budget') ? `<small><i data-lucide="coins"></i> ${N(t.budget || 0)}</small>` : ''}</span>
-                    <span class="pub-score">${N(t.score)}</span></a></li>`).join('')}</ol>
-                <p class="pub-foot"><a href="board.html?id=${encodeURIComponent(campId)}">تابلوی کامل</a></p>`;
+                    <span class="pub-score">${N(t.score)}</span></a><button type="button" class="pub-follow" aria-pressed="${t.id === mine}" aria-label="دنبال کردن ${esc(t.name)}" title="دنبال کردن" onclick="follow(${jsArg(t.id)})"><i data-lucide="star"></i></button></li>`).join('')}</ol>
+                ${mine ? '' : '<p class="pub-muted pub-center">ستاره کنار تیم خودتان را بزنید تا رتبه و نوبتش همیشه بالای صفحه باشد.</p>'}`}
+                <p class="pub-foot"><button type="button" onclick="shareLink()"><i data-lucide="share-2"></i> فرستادن برای دیگران</button>
+                    ${showRanks && started ? '<button type="button" onclick="ShareImage.share(state)"><i data-lucide="image"></i> تصویر نتایج</button>' : ''}
+                    <a href="board.html?id=${encodeURIComponent(campId)}">تابلوی کامل</a></p>`;
         }
         setInterval(() => { const el = document.getElementById('liveTimer'); if (el && state && state.timer) el.querySelector('b').textContent = Feat.fmtClock(Feat.timerRemaining(state.timer), state.numLang); }, 500);
         if (!campId) root.innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="link-2-off"></i></span>لینک نامعتبر است.</div>';

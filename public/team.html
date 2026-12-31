@@ -6,7 +6,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=23">
+    <link rel="stylesheet" href="style.css?v=24">
     <title>صفحه تیم</title>
     <script src="i18n.js" data-scope="public"></script>
     <script>window.AUTH_STORAGE_KEY = 'team_page';</script>
@@ -22,10 +22,11 @@
         const qs = new URLSearchParams(location.search);
         const campId = qs.get('id'), teamId = qs.get('team');
         const root = document.getElementById('root');
-        let state = null, etag = null, pinView = null;
+        let state = null, etag = null, pinView = null, turnsOpen = false;
         let pin = '';
         try { pin = sessionStorage.getItem('pin_' + campId + '_' + teamId) || ''; } catch (e) { /* ignore */ }
         const L = s => Feat.t(s, state && state.uiLang);
+        Feat.syncClock();
         const N = v => fmtNum(v, state ? state.numLang : 'fa');
 
         function load() {
@@ -47,7 +48,7 @@
         // Do not redraw under the user's fingers while they type the code or fill in the vote.
         let renderLater = false;
         document.addEventListener('focusout', () => setTimeout(() => { if (renderLater && !busy()) { renderLater = false; render(); } }, 50));
-        const busy = () => document.activeElement && document.activeElement.closest && document.activeElement.closest('#pinCard');
+        const busy = () => (document.activeElement && document.activeElement.closest && document.activeElement.closest('#pinCard')) || (document.getElementById('apText') || { value: '' }).value.trim() || [...document.querySelectorAll('.pub-peer select, #peerCode')].some(s => s.value);
 
         function render(force) {
             if (busy() && !force) { renderLater = true; return; }
@@ -76,6 +77,13 @@
                     </div>
                     ${state.frozen ? `<div class="pub-note"><i data-lucide="eye-off"></i> ${esc(L('جدول مخفی است'))}</div>` : ''}
                 </div></header>`;
+            const turns = (state.turns || []).filter(t => t.teamIds.includes(team.id)), next = Feat.nextTurn(turns);
+            if (next) {
+                const st = (state.stages || []).find(s => s.id === next.stageId), now = Feat.turnState(next, Feat.now()) === 'now';
+                html += `<section class="pub-card pub-next ${now ? 'now' : ''}"><h2><i data-lucide="calendar-clock"></i> ${now ? 'الان نوبت شماست' : 'نوبت بعدی شما'}</h2>
+                    <p><b>${esc(Feat.turnTime(next.at))}</b>${st ? `<span>${esc(st.name)}</span>` : ''}${next.place ? `<span><i data-lucide="map-pin"></i> ${esc(next.place)}</span>` : ''}</p>
+                    ${turns.length > 1 ? `<details ${turnsOpen ? 'open' : ''} ontoggle="turnsOpen = this.open"><summary>همه نوبت‌های تیم</summary>${Feat.turnsHtml(state, turns)}</details>` : ''}</section>`;
+            }
             if (badges.length && Feat.shown(state, 'badges')) html += `<section class="pub-card"><h2>${esc(L('نشان‌ها'))}</h2><div class="pub-badges">${badges.map(b => `<span class="pub-badge">${b.icon} ${esc(b.label)}</span>`).join('')}</div></section>`;
             if ((team.members || []).length) {
                 html += `<section class="pub-card"><h2>${esc(L('اعضای تیم'))}</h2><div class="pub-members">${team.members.map(m => `
@@ -106,9 +114,9 @@
                         ${l.photo ? `<img src="${esc(safeUrl(l.photo))}" alt="" loading="lazy">` : ''}</div>`;
                 }).join('')}</div></section>`;
             }
-            const needsPin = ['decisions', 'secretCards', 'peerReview'].some(k => Feat.on(state, k));
+            const needsPin = ['decisions', 'secretCards', 'peerReview'].some(k => Feat.on(state, k)) || (Feat.on(state, 'appeals') && Feat.on(state, 'teamAppeals'));
             if (needsPin) html += `<section class="pub-card" id="pinCard">${pinView ? privateHtml() : `<h2><i data-lucide="lock-keyhole"></i> ${esc(L('کد تیم'))}</h2>
-                <p class="pub-muted">برای انتخاب تاکتیک، دیدن کارت‌های محرمانه و رأی به هم‌تیمی‌ها، کد شش‌رقمی تیم را از داور یا اپراتور بگیرید.</p>
+                <p class="pub-muted">برای کارهای ویژه تیم (${[['secretCards', 'کارت محرمانه'], ['decisions', 'انتخاب تاکتیک'], ['peerReview', 'رأی به هم‌تیمی‌ها'], ['teamAppeals', 'ثبت اعتراض']].filter(([k]) => Feat.on(state, k)).map(x => x[1]).join('، ')}) کد شش‌رقمی تیم را از داور یا اپراتور بگیرید.</p>
                 <div class="pub-row"><input id="pinInput" inputmode="numeric" maxlength="6" dir="ltr" placeholder="••••••" value="${esc(pin)}"><button type="button" onclick="unlock()">${esc(L('ورود'))}</button></div>`}</section>`;
             html += `<p class="pub-foot"><a href="board.html?id=${encodeURIComponent(campId)}">جدول زنده</a><a href="live.html?id=${encodeURIComponent(campId)}">همه تیم‌ها</a></p>`;
             root.innerHTML = html;
@@ -125,9 +133,18 @@
                 const members = v.team.members || [];
                 h += `<h2><i data-lucide="handshake"></i> رأی هم‌تیمی‌ها — ${esc(v.peer.stageName)}</h2>${members.length ? `
                     <label class="pub-muted">من:</label><select id="peerFrom">${members.map(m => `<option value="${esc(m.id)}" ${v.peer.done.includes(m.id) ? 'disabled' : ''}>${esc(m.name)}${v.peer.done.includes(m.id) ? ' (ثبت شد)' : ''}</option>`).join('')}</select>
+                    ${v.peer.codes ? '<label class="pub-muted" for="peerCode">کد شخصی چهاررقمی من:</label><input id="peerCode" inputmode="numeric" maxlength="4" dir="ltr" autocomplete="off">' : ''}
                     <div class="pub-peer">${members.map(m => `<div class="pub-peer-row"><b>${esc(m.name)}</b>${v.peer.skills.map(s => `<label>${esc(s.name)}<select data-m="${esc(m.id)}" data-s="${esc(s.id)}"><option value="">—</option>${[1, 2, 3, 4, 5].map(n => `<option>${n}</option>`).join('')}</select></label>`).join('')}</div>`).join('')}</div>
                     <label class="pub-muted">بهترین بازیکن تیم (به جز خودتان):</label><select id="peerMvp"><option value="">—</option>${members.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select>
                     <div class="pub-row"><button type="button" onclick="sendPeer()">${esc(L('ارسال'))}</button></div>` : '<p class="pub-muted">اعضای تیم هنوز ثبت نشده‌اند.</p>'}`;
+            }
+            if (v.appeals) {
+                const label = { open: 'در حال بررسی', accepted: 'پذیرفته شد', rejected: 'رد شد' };
+                h += `<h2><i data-lucide="gavel"></i> ثبت اعتراض</h2>
+                    <label for="apStage">مرحله</label><select id="apStage"><option value="">کل مسابقه</option>${(state && state.stages || []).map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>
+                    <label for="apText">چه چیزی اشتباه است؟</label><textarea id="apText" rows="3" maxlength="1000" placeholder="مثلاً زمان ما ۴۲ ثانیه بود ولی ۵۲ ثبت شده است."></textarea>
+                    <div class="pub-row"><button type="button" onclick="sendAppeal()">ارسال اعتراض</button></div>
+                    ${v.appeals.map(a => `<div class="pub-round pub-appeal ${esc(a.status)}"><div><b>${esc(label[a.status] || label.open)}</b> <small>${esc(new Date(a.at).toLocaleString(I18N.locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}</small></div><p>${esc(a.text)}</p>${a.resolution ? `<p><b>پاسخ:</b> ${esc(a.resolution)}</p>` : ''}</div>`).join('')}`;
             }
             if (!h) h = '<p class="pub-muted">فعلاً موردی برای تیم شما باز نیست. این صفحه خودکار به‌روز می‌شود.</p>';
             return h + `<p><button type="button" class="pub-link" onclick="lockPin()">خروج از حالت کد تیم</button></p>`;
@@ -143,14 +160,21 @@
         }
         function lockPin() { pinView = null; pin = ''; try { sessionStorage.removeItem('pin_' + campId + '_' + teamId); } catch (e) { /* ignore */ } render(true); }
         function decide(roundId, optionId) { teamPost({ op: 'decide', roundId, optionId }).then(v => { pinView = v; render(true); }).catch(e => uiAlert(e.message)); }
+        function sendAppeal() {
+            const text = document.getElementById('apText').value.trim();
+            if (!text) return document.getElementById('apText').focus();
+            teamPost({ op: 'appeal', text, stageId: document.getElementById('apStage').value || null })
+                .then(v => { pinView = v; render(true); showToast('اعتراض شما ثبت شد. پاسخ همین‌جا نمایش داده می‌شود.', 'success'); }).catch(e => uiAlert(e.message));
+        }
         function sendPeer() {
             const ratings = {};
             document.querySelectorAll('.pub-peer select').forEach(s => { if (s.value) { ratings[s.dataset.m] = ratings[s.dataset.m] || {}; ratings[s.dataset.m][s.dataset.s] = parseInt(s.value, 10); } });
-            teamPost({ op: 'feedback', from: document.getElementById('peerFrom').value, ratings, mvp: document.getElementById('peerMvp').value || null })
+            const code = document.getElementById('peerCode');
+            teamPost({ op: 'feedback', code: code ? toEnDigits(code.value.trim()) : undefined, from: document.getElementById('peerFrom').value, ratings, mvp: document.getElementById('peerMvp').value || null })
                 .then(v => { pinView = v; render(true); uiAlert('رأی شما ثبت شد. ممنون!'); }).catch(e => uiAlert(e.message));
         }
         // The PIN view refreshes with the page (open rounds, peer review window).
-        function refreshPrivate() { if (pinView && pin) teamPost({ op: 'view' }).then(v => { pinView = v; if (!document.activeElement || !document.activeElement.closest('#pinCard')) render(); }).catch(() => {}); }
+        function refreshPrivate() { if (pinView && pin) teamPost({ op: 'view' }).then(v => { pinView = v; if (state) render(); }).catch(() => {}); }
 
         if (!campId || !teamId) root.innerHTML = '<div class="empty-state"><span class="empty-icon"><i data-lucide="link-2-off"></i></span>لینک نامعتبر است.</div>';
         else {

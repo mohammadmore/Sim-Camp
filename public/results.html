@@ -10,6 +10,7 @@
     <script src="common.js"></script>
     <script src="icons.js"></script>
     <script src="features.js"></script>
+    <script src="share-image.js"></script>
     <style>
         @import url('vendor/vazirmatn/Vazirmatn-font-face.css');
         :root { --ink: #0f172a; --muted: #475569; --line: #cbd5e1; --accent: #1d4ed8; }
@@ -49,6 +50,9 @@
         .cert-rank { font-size: 26px; font-weight: 800; color: var(--accent); }
         .cert-sign { display: flex; justify-content: space-around; gap: 8mm; width: 100%; margin-top: 10mm; font-size: 15px; color: var(--muted); }
         .cert-sign div { border-top: 1px solid var(--muted); padding-top: 4px; flex: 0 1 60mm; min-width: 0; }
+        .note { max-width: 210mm; margin: 12px auto 0; padding: 10px 16px; background: #fef3c7; border-radius: 8px; font-size: 14px; }
+        .note[hidden], .toolbar [hidden] { display: none; }
+        .cert-of { font-size: 22px; font-weight: 700; margin: 0; }
         .empty { text-align: center; padding: 60px 16px; font-size: 18px; }
         .cert-inner.custom-bg { background-size: cover; background-position: center; }
         .div-title { margin: 18px 0 6px 0; font-size: 17px; }
@@ -68,7 +72,7 @@
         .cert { page: cert; }
         @media print {
             body { background: #fff; }
-            .toolbar { display: none; }
+            .toolbar, .note { display: none; }
             .page { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
             .cert { width: auto; height: 188mm; margin: 0; padding: 0; box-shadow: none; break-before: page; page-break-before: always; }
             .tbl-scroll { overflow: visible; }
@@ -107,13 +111,28 @@
                 <option value="none">بدون تقدیرنامه</option>
             </select>
         </label>
+        <label>هر برگ برای:
+            <select id="certFor" onchange="render()" aria-label="هر برگ برای"><option value="team">کل تیم</option><option value="member">تک‌تک اعضا</option></select>
+        </label>
+        <button type="button" id="shareImg" hidden onclick="ShareImage.share(state)"><i data-lucide="image"></i> تصویر نتایج</button>
         <button type="button" onclick="window.print()"><i data-lucide="printer"></i> چاپ / ذخیره PDF</button>
     </div>
+    <p id="certNote" class="note" hidden></p>
     <main id="root"><div class="empty">در حال بارگذاری نتایج…</div></main>
 
     <script>
         const campId = new URLSearchParams(location.search).get('id');
         let state = null;
+        let fullNames = null; // member id → whole name, for whoever is signed in to the operator panel
+        async function loadFullNames() {
+            let token = '';
+            try { token = sessionStorage.getItem('camp_token_' + campId) || localStorage.getItem('camp_token_' + campId) || ''; } catch (e) { /* ignore */ }
+            if (!token || Feat.on(state, 'fullNames')) return;
+            const d = await fetch('/api?action=poll&id=' + campId, { headers: { 'X-Auth-Token': token }, cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+            if (!d || d.messagesAt === undefined) return;
+            fullNames = Object.fromEntries(d.teams.flatMap(t => (t.members || []).map(m => [m.id, m.name])));
+            render();
+        }
         const N = (n) => fmtNum(n, (state && state.numLang) || 'fa');
         const rankWord = r => ({ 1: 'اول', 2: 'دوم', 3: 'سوم', 4: 'چهارم', 5: 'پنجم', 6: 'ششم', 7: 'هفتم', 8: 'هشتم', 9: 'نهم', 10: 'دهم' }[r] || N(r));
 
@@ -175,20 +194,31 @@
             const certTeams = scope === 'none' ? [] : teams.filter(t => scope === 'all' || ranks[t.id] <= 3);
             // Certificate design from the advanced settings (heading, text with {team} {rank} {score} {title}, signer, colour, background).
             const cd = state.certificate || {};
-            const certs = certTeams.map(t => {
-                const body = cd.body ? esc(cd.body).replace(/\{team\}/g, esc(t.name)).replace(/\{rank\}/g, rankWord(ranks[t.id])).replace(/\{score\}/g, N(t.score)).replace(/\{title\}/g, esc(state.title || '')) : '';
+            const each = document.getElementById('certFor').value === 'member';
+            const note = document.getElementById('certNote'), empty = certTeams.filter(t => !(t.members || []).length);
+            note.hidden = !each || !certTeams.length || (!empty.length && (fullNames || Feat.on(state, 'fullNames')));
+            if (!note.hidden) note.textContent = [
+                fullNames || Feat.on(state, 'fullNames') ? '' : 'اینجا نام اعضا کوتاه نوشته شده است. برای نام کامل، این صفحه را از داخل پنل اپراتور (مدیریت مسابقه، لینک‌ها و چاپ) باز کنید.',
+                empty.length ? `اعضای این تیم‌ها وارد نشده است: ${empty.map(t => t.name).join('، ')}` : ''].filter(Boolean).join(' ');
+            const sheets = each ? certTeams.flatMap(t => (t.members || []).map(m => [t, (fullNames && fullNames[m.id]) || m.name])) : certTeams.map(t => [t, '']);
+            const certs = sheets.map(([t, member]) => {
+                const body = cd.body ? esc(cd.body).replace(/\{member\}/g, esc(member || t.name)).replace(/\{team\}/g, esc(t.name)).replace(/\{rank\}/g, rankWord(ranks[t.id])).replace(/\{score\}/g, N(t.score)).replace(/\{title\}/g, esc(state.title || '')) : '';
                 const color = cd.color ? safeColor(cd.color, '#a16207') : '';
                 const bg = cd.background ? ` style="background-image: url(${esc(JSON.stringify(safeUrl(cd.background)))}); ${color ? 'border-color:' + color : ''}"` : (color ? ` style="border-color:${color}"` : '');
                 return `
                 <section class="cert"><div class="cert-inner ${cd.background ? 'custom-bg' : ''}"${bg}>
                     ${cd.showLogo === false ? '' : logo}
                     <p class="cert-title"${color ? ` style="color:${color}"` : ''}>${esc(cd.heading || 'تقدیرنامه')}</p>
-                    ${body ? `<div class="cert-text">${body}</div><p class="cert-team">${esc(t.name)}</p>` : `
+                    ${body ? `<div class="cert-text">${body}</div><p class="cert-team">${esc(member || t.name)}</p>${member ? `<p class="cert-of">${esc(t.name)}</p>` : ''}` : member ? `
+                    <div class="cert-text">بدین‌وسیله از تلاش ارزشمند</div>
+                    <p class="cert-team">${esc(member)}</p>
+                    <div class="cert-rank">عضو تیم «${esc(t.name)}» با کسب رتبه ${rankWord(ranks[t.id])}</div>
+                    <div class="cert-text">در «${esc(state.title || '')}»${state.orgName ? ' — ' + esc(state.orgName) : ''} قدردانی می‌شود.</div>` : `
                     <div class="cert-text">بدین‌وسیله از تلاش ارزشمند اعضای</div>
                     <p class="cert-team">${esc(t.name)}</p>
                     <div class="cert-rank">کسب رتبه ${rankWord(ranks[t.id])} با ${N(t.score)} امتیاز</div>
                     <div class="cert-text">در «${esc(state.title || '')}»${state.orgName ? ' — ' + esc(state.orgName) : ''} قدردانی می‌شود.</div>`}
-                    ${(t.members || []).length ? `<div class="muted">${esc(t.members.map(m => m.name).join('، '))}</div>` : ''}
+                    ${!member && (t.members || []).length ? `<div class="muted">${esc(t.members.map(m => m.name).join('، '))}</div>` : ''}
                     <div class="muted">${esc(today)}</div>
                     <div class="cert-sign">${cd.signer ? `<div>${esc(cd.signer)}${cd.signerRole ? '<br>' + esc(cd.signerRole) : ''}</div>` : '<div>امضای برگزارکننده</div><div>امضای سرداور</div>'}</div>
                 </div></section>`;
@@ -201,7 +231,7 @@
         } else {
             fetch('/api?action=poll&id=' + campId)
                 .then(r => r.ok ? r.json() : Promise.reject(r.status))
-                .then(data => { state = data; I18N.campLang(data.uiLang, data); document.title = `نتایج ${data.title || ''}`; render(); })
+                .then(data => { state = data; I18N.campLang(data.uiLang, data); document.title = `نتایج ${data.title || ''}`; document.getElementById('shareImg').hidden = !(data.teams || []).length || !Feat.shown(data, 'ranks'); render(); loadFullNames(); })
                 .catch(() => { document.getElementById('root').innerHTML = '<div class="empty">مسابقه پیدا نشد یا ارتباط با سرور برقرار نیست.</div>'; });
         }
     </script>

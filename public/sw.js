@@ -1,20 +1,21 @@
 // Service worker: keeps the app shell available offline. API calls are never cached.
-const CACHE = 'simcamp-shell-v12';
+const CACHE = 'simcamp-shell-v13';
 const MEDIA_CACHE = 'simcamp-media-v1';
 const SHELL = [
-    './', 'operator.html', 'board.html', 'superadmin.html', 'results.html', 'team.html', 'live.html', 'analysis.html',
-    'style.css?v=23', 'i18n.js', 'lang/en.js', 'lang/ar.js', 'common.js', 'icons.js', 'features.js', 'advanced.js', 'operator-features.js', 'draw-console.js', 'draw-board.js', 'tooltip.js', 'validateRealTime.js?v=5',
+    './', 'operator.html', 'board.html', 'superadmin.html', 'results.html', 'team.html', 'live.html', 'register.html', 'analysis.html',
+    'style.css?v=24', 'i18n.js', 'lang/en.js', 'lang/ar.js', 'common.js', 'icons.js', 'features.js', 'cards.js', 'share-image.js', 'advanced.js', 'operator-features.js', 'draw-console.js', 'draw-board.js', 'tooltip.js', 'validateRealTime.js?v=5',
     // operator.html
     'operator/boot.js', 'operator/dashboard.js', 'operator/field-config.js', 'operator/field-score.js', 'operator/field-stages.js',
     'operator/field-teams.js', 'operator/help.js', 'operator/helpers.js', 'operator/judges-table.js', 'operator/manage.js',
     'operator/operator.css', 'operator/profile.js', 'operator/ranking.js', 'operator/session.js', 'operator/settings-media.js',
     'operator/settings.js', 'operator/snapshot.js', 'operator/stage-scores.js', 'operator/state.js', 'operator/team-logs.js',
     'operator/theme.js',
+    'operator/crew-tools.js', 'operator/desk.js', 'operator/inbox.js', 'operator/referee.js', 'operator/turns.js',
     // superadmin.html
     'superadmin-page/backups.js', 'superadmin-page/boot.js', 'superadmin-page/camps.js', 'superadmin-page/excel-import.js', 'superadmin-page/form-link.js',
     'superadmin-page/form-media.js', 'superadmin-page/form-rows.js', 'superadmin-page/form-tags.js', 'superadmin-page/form.js', 'superadmin-page/global-settings.js',
     'superadmin-page/help.js', 'superadmin-page/helpers.js', 'superadmin-page/session.js', 'superadmin-page/state.js', 'superadmin-page/superadmin.css',
-    'superadmin-page/theme.js',
+    'superadmin-page/theme.js', 'superadmin-page/people.js', 'superadmin-page/wizard.js',
     // board.html
     'board/board.css', 'board/boot.js', 'board/ceremony.js', 'board/effects.js', 'board/helpers.js',
     'board/info-bar.js', 'board/live.js', 'board/panels.js', 'board/screen.js', 'board/splash.js',

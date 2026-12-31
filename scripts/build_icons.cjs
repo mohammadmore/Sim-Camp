@@ -14,7 +14,7 @@ const icons = box.exports.icons;
 const pascal = n => n.split('-').map(p => p[0].toUpperCase() + p.slice(1)).join('');
 
 // Pages without the full Lucide library, and the shared scripts they load.
-const FILES = ['index.html', 'landing/landing.js', 'live.html', 'team.html', 'league.html', 'register.html', 'widget.html', 'results.html', 'features.js', 'common.js'];
+const FILES = ['index.html', 'landing/landing.js', 'live.html', 'team.html', 'league.html', 'register.html', 'widget.html', 'results.html', 'features.js', 'common.js', 'share-image.js'];
 const names = new Set();
 for (const f of FILES) for (const m of fs.readFileSync(path.join(PUBLIC, f), 'utf8').matchAll(/data-lucide="([a-z0-9-]+)"/g)) names.add(m[1]);
 ['wifi', 'wifi-off'].forEach(n => names.add(n)); // chosen at run time (landing/landing.js)

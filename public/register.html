@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <meta name="theme-color" content="#312e81">
-    <link rel="stylesheet" href="style.css?v=23">
+    <link rel="stylesheet" href="style.css?v=24">
     <title>ثبت‌نام تیم</title>
     <script src="i18n.js" data-scope="public"></script>
     <script src="common.js"></script>
@@ -16,7 +16,7 @@
 <body class="pub-page">
     <main class="pub-wrap">
         <header class="pub-head"><img id="logo" alt="" style="display:none"><div><div class="pub-kicker" id="org"></div><h1 id="title">ثبت‌نام تیم</h1></div></header>
-        <form id="form" class="pub-card" onsubmit="event.preventDefault(); send();">
+        <form id="form" class="pub-card" onsubmit="event.preventDefault(); sendForm();">
             <h2 id="hForm">ثبت‌نام تیم</h2>
             <label for="name" id="lName">نام تیم</label>
             <input id="name" required maxlength="100" autocomplete="off">
@@ -32,7 +32,12 @@
     </main>
     <script>
         const campId = new URLSearchParams(location.search).get('id');
-        let lang = 'fa';
+        // Registrations sent from this phone: their keys open the result again.
+        const SAVED = 'reg_' + campId;
+        const saved = () => { try { return JSON.parse(localStorage.getItem(SAVED)) || []; } catch (e) { return []; } };
+        const form = document.getElementById('form'), blank = form.innerHTML;
+        let lang = 'fa', regClosed = false, timer = 0;
+        const key = () => (/^#t=([A-Za-z0-9_-]+)$/.exec(location.hash) || [])[1];
         fetch(`/api?action=poll&id=${encodeURIComponent(campId || '')}`).then(jsonOrThrow).then(s => {
             lang = s.uiLang || 'fa';
             I18N.campLang(s.uiLang, s);
@@ -41,17 +46,49 @@
             document.getElementById('title').textContent = s.title || '';
             if (s.logo) { const l = document.getElementById('logo'); l.src = s.logo; l.style.display = ''; }
             const T = t => Feat.t(t, lang);
-            document.getElementById('hForm').textContent = T('ثبت‌نام تیم');
-            document.getElementById('lName').textContent = T('نام تیم');
-            document.getElementById('lMembers').textContent = T('اعضا (هر نفر در یک خط)');
-            document.getElementById('lContact').textContent = T('راه ارتباطی (اختیاری)');
-            document.getElementById('send').textContent = T('ارسال');
+            // Not there while the result of a registration is shown instead of the form.
+            Object.entries({ hForm: 'ثبت‌نام تیم', lName: 'نام تیم', lMembers: 'اعضا (هر نفر در یک خط)', lContact: 'راه ارتباطی (اختیاری)', send: 'ارسال' })
+                .forEach(([k, t]) => { const el = document.getElementById(k); if (el) el.textContent = T(t); });
             if (!s.features || !s.features.registration || !s.registration || !s.registration.open) {
-                document.getElementById('form').innerHTML = '<p class="pub-muted">ثبت‌نام این مسابقه در حال حاضر باز نیست.</p>';
+                regClosed = true;
+                if (!key()) form.innerHTML = '<p class="pub-muted">ثبت‌نام این مسابقه در حال حاضر باز نیست.</p>';
             }
+            if (!key()) showSaved();
         }).catch(e => { document.getElementById('form').innerHTML = `<p class="pub-muted">${esc(Feat.t(e.status === 404 || e.status === 400 ? 'مسابقه‌ای با این لینک پیدا نشد.' : 'خطا در برقراری ارتباط با سرور', lang))}</p>`; });
 
-        function send() {
+        // Earlier registrations of this phone, under the form.
+        function showSaved() {
+            const list = saved();
+            if (list.length) form.insertAdjacentHTML('beforeend', `<h2>ثبت‌نام‌های قبلی شما</h2>${list.map(x => `<a class="pub-round" href="#t=${esc(x.key)}">${esc(x.name)}</a>`).join('')}`);
+        }
+
+        // The result page of one registration; looks again by itself until it is decided.
+        function showStatus() {
+            clearTimeout(timer);
+            const k = key();
+            if (!k) { form.innerHTML = regClosed ? '<p class="pub-muted">ثبت‌نام این مسابقه در حال حاضر باز نیست.</p>' : blank; showSaved(); return; }
+            fetch(`/api/register/status?id=${encodeURIComponent(campId)}&key=${encodeURIComponent(k)}`).then(jsonOrThrow).then(r => {
+                if (key() !== k) return;
+                const again = regClosed ? '' : '<a class="manage-link-btn" href="#">ثبت‌نام تیم دیگر</a>';
+                if (r.status === 'waiting') {
+                    form.innerHTML = `<h2><i data-lucide="hourglass"></i> «${esc(r.name)}» در انتظار تأیید است</h2><p>برگزارکننده ثبت‌نام را بررسی می‌کند و نتیجه همین‌جا نمایش داده می‌شود. این لینک را نگه دارید.</p>
+                        <div class="pub-row"><button type="button" onclick="copyText(location.href)">کپی لینک این صفحه</button>${again}</div>`;
+                    timer = setTimeout(showStatus, 20000);
+                } else if (r.status === 'approved') {
+                    form.innerHTML = `<h2><i data-lucide="circle-check"></i> «${esc(r.name)}» ثبت شد</h2>` + (r.team ? `<p>صفحه تیم شما رتبه، نوبت‌ها و کارهای تیم را نشان می‌دهد. کد تیم را فقط به هم‌تیمی‌ها بدهید.</p>
+                        <p class="pub-code">کد تیم: <b dir="ltr">${esc(r.team.pin)}</b></p><div class="pub-row"><a class="pub-btn" href="team.html?id=${encodeURIComponent(campId)}&team=${encodeURIComponent(r.team.id)}">صفحه تیم</a>${again}</div>` : '<p>این تیم دیگر در مسابقه نیست. از برگزارکننده بپرسید.</p>');
+                } else {
+                    form.innerHTML = `<h2><i data-lucide="circle-x"></i> «${esc(r.name)}» پذیرفته نشد</h2>${r.reason ? `<p><b>دلیل:</b> ${esc(r.reason)}</p>` : '<p>برای دلیل آن با برگزارکننده تماس بگیرید.</p>'}<div class="pub-row">${again}</div>`;
+                }
+            }).catch(e => {
+                if (e.status === 404) form.innerHTML = `<p>${esc(e.message)}</p>`;
+                else timer = setTimeout(showStatus, 20000);
+            });
+        }
+        window.addEventListener('hashchange', showStatus);
+        if (key()) showStatus();
+
+        function sendForm() {
             const btn = document.getElementById('send');
             btn.disabled = true;
             fetch(`/api/register?id=${encodeURIComponent(campId)}`, {
@@ -62,7 +99,8 @@
                     contact: document.getElementById('contact').value.trim()
                 })
             }).then(jsonOrThrow).then(r => {
-                document.getElementById('form').innerHTML = `<h2><i data-lucide="circle-check"></i></h2><p>${esc(r.message)}</p>`;
+                try { localStorage.setItem(SAVED, JSON.stringify([...saved(), { key: r.key, name: document.getElementById('name').value.trim() }].slice(-20))); } catch (e) { /* ignore */ }
+                location.hash = 't=' + r.key;
             }).catch(e => { document.getElementById('msg').textContent = e.message; btn.disabled = false; });
         }
     </script>
