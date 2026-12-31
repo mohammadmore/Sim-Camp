@@ -103,6 +103,8 @@ function renderCampsGrid() {
                             <button type="button" class="camp-menu-btn" onclick="toggleCampMenu(this)" aria-haspopup="menu" aria-expanded="false" aria-label="کارهای بیشتر" title="کارهای بیشتر"><i data-lucide="ellipsis"></i></button>
                             <div class="menu-pop" role="menu">
                                 ${item(isLocked ? 'lock-open' : 'lock', isLocked ? 'باز کردن قفل' : 'قفل کردن', `toggleLock('${camp.id}', ${!isLocked})`, isLocked ? 'باز کردن قفل و امکان ثبت امتیاز' : 'قفل کردن ثبت امتیاز')}
+                                ${item('clipboard-check', 'بررسی آمادگی', `openCampReady('${camp.id}')`, 'چه چیزی پیش از شروع مسابقه کم است؟')}
+                                ${item('contact', 'کارت‌های ورود', `openCampCards('${camp.id}')`, 'کارت QR هر داور و تیم برای چاپ یا فرستادن')}
                                 ${item('copy', 'تکثیر', `duplicateCamp('${camp.id}')`, 'ساخت دوره جدید با همین تیم‌ها، مراحل و کاربران')}
                                 ${SAF.cardExtras(camp)}
                                 ${item('download', 'خروجی', `exportCamp('${camp.id}')`, 'دانلود فایل پشتیبان همین مسابقه (با امتیازها و تصاویر)')}
@@ -199,6 +201,26 @@ function toggleLock(id, lockStatus) {
     .catch(e => window.showToast('تغییر قفل انجام نشد: ' + e.message, 'error'));
 }
 
+// Personal sign-in cards of a camp (operators included).
+function openCampCards(id) {
+    fetch(`/superadmin/camps/${encodeURIComponent(id)}/links`).then(jsonOrThrow).then(d => Cards.open(d, {
+        campId: id, renew: () => fetch(`/superadmin/camps/${encodeURIComponent(id)}/links/renew`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(jsonOrThrow).then(() => openCampCards(id))
+    })).catch(e => showToast(e.message, 'error'));
+}
+
+function openCampReady(id) {
+    fetch(`/superadmin/camps/${encodeURIComponent(id)}/ready`).then(jsonOrThrow).then(d => {
+        const op = 'پنل اپراتور';
+        Help.show(`آمادگی «${campById(id).title || ''}»`, Cards.checksHtml(d.checks, { settings: 'ویرایش', board: 'باز کردن تابلو', advanced: 'ویرایش', judges: op, registrations: op, review: op, appeals: op, reset: op }), { ok: 'بستن' });
+        document.querySelectorAll('#helpModal [data-go]').forEach(b => b.onclick = () => {
+            const go = b.dataset.go;
+            if (go === 'settings' || go === 'advanced') { document.getElementById('helpModal').style.display = 'none'; openSetupMode(id); }
+            else window.open(`${go === 'board' ? 'board' : 'operator'}.html?id=${encodeURIComponent(id)}`, '_blank', 'noopener');
+        });
+        refreshIcons();
+    }).catch(e => showToast(e.message, 'error'));
+}
+
 function openCampLinks(id) {
     const camp = campById(id);
     const op = appUrl('operator.html?id=' + id);
@@ -218,6 +240,7 @@ function openCampLinks(id) {
                     <div class="link-qr">${qrSvg(url, 4)}</div>
                 </div>`;
     Help.show(`لینک‌های «${camp.title || ''}»`,
+        `<div class="manage-row"><button type="button" class="btn-primary" onclick="openCampCards('${esc(id)}')"><i data-lucide="contact"></i> کارت ورود شخصی برای هر داور</button></div>` +
         block('ورود اپراتور و داوران', op, 'این لینک را به اپراتور و داورها بدهید؛ با نام کاربری و رمز خود وارد می‌شوند.') +
         block('تابلوی زنده', board, 'برای نمایش روی تلویزیون یا پروژکتور؛ نیاز به ورود ندارد.') +
         block('نتایج و تقدیرنامه (چاپ)', results, 'جدول نتایج و تقدیرنامه‌ها برای چاپ یا ذخیره PDF.') + SAF.linksExtra(id), { ok: false });

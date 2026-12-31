@@ -65,3 +65,17 @@ function superadminLogout() {
     hideModal('dashboardSection');
     setTimeout(() => { showModal('loginSection', 'block'); }, 280);
 }
+
+// The way back in without the password: whoever can reach the files of the app owns it.
+function showForgotPassword() {
+    Help.show('رمز را فراموش کرده‌اید؟', `
+        <p><b>برگزارکننده هستید؟</b> از سوپرادمین بخواهید در «برگزارکننده‌ها» برای شما رمز تازه بگذارد.</p>
+        <p><b>سوپرادمین هستید؟</b> با دسترسی به هاست، رمز تازه می‌گذارید:</p>
+        <ol>
+            <li>وارد cPanel شوید و «File Manager» را باز کنید.</li>
+            <li>به پوشه برنامه بروید؛ همان پوشه‌ای که فایل server.js در آن است.</li>
+            <li>دکمه «File» را بزنید و فایلی با این نام بسازید: <b><bdi dir="ltr">reset-password.txt</bdi></b></li>
+            <li>روی فایل «Edit» را بزنید، فقط رمز تازه (حداقل ۶ کاراکتر) را در خط اول بنویسید و ذخیره کنید.</li>
+            <li>به همین صفحه برگردید و با رمز تازه وارد شوید. فایل خودش پاک می‌شود و ورود دومرحله‌ای هم خاموش می‌شود.</li>
+        </ol>`, { ok: 'بستن' });
+}

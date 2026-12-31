@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=23">
+    <link rel="stylesheet" href="style.css?v=24">
     <link rel="stylesheet" href="superadmin-page/superadmin.css">
     <title>پنل سوپرادمین - سیمولیشن کمپ</title>
     <script src="i18n.js" data-scope="panel"></script>
@@ -22,6 +22,7 @@
     <script src="vendor/xlsx-0.18.5.full.min.js"></script>
     <script src="vendor/qrcode-generator-1.4.4.js"></script>
     <script src="features.js"></script>
+    <script src="cards.js"></script>
     <script src="advanced.js"></script>
     <script src="superadmin-features.js"></script>
 </head>
@@ -37,6 +38,7 @@
         <div id="saCodeRow" style="display: none;"><input type="text" id="saCode" placeholder="کد ۶ رقمی برنامه احراز هویت" class="settings-input" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" onkeydown="if(event.key === 'Enter') superadminLogin()"></div>
         <button type="button" onclick="superadminLogin()" class="login-btn btn-primary" title="ورود به پنل مدیریت">ورود</button>
         <p id="saErrorMsg" role="alert" style="color: var(--error-color); display: none;"></p>
+        <button type="button" onclick="showForgotPassword()" class="org-login-link">رمز را فراموش کرده‌اید؟</button>
         <button type="button" onclick="SAF.toggleOrgLogin()" class="org-login-link">ورود به‌عنوان برگزارکننده</button>
     </div>
 
@@ -52,6 +54,9 @@
                 <i data-lucide="file-spreadsheet"></i> <span class="btn-text">ورود اکسل</span>
             </button>
 
+            <button type="button" onclick="People.open()" class="main-action-btn quiet" title="داورها و اپراتورهایی که در چند مسابقه کار می‌کنند">
+                <i data-lucide="contact"></i> <span class="btn-text">بانک داورها</span>
+            </button>
             <button type="button" onclick="SAF.openLeagues()" class="main-action-btn quiet super-only" title="جدول چند مسابقه (لیگ)">
                 <i data-lucide="trophy"></i> <span class="btn-text">لیگ‌ها</span>
             </button>
@@ -194,6 +199,7 @@
                         <button type="button" class="close-btn" onclick="backToDashboard()" title="بستن">&times;</button>
                     </div>
                 </div>
+                <nav class="setup-jump wizard-nav" id="wizardNav" aria-label="گام‌های ساخت مسابقه" hidden></nav>
                 <nav class="setup-jump" aria-label="بخش‌های فرم">
                     <a href="#orgName" onclick="jumpTo(event, 'orgName')">اطلاعات کلی</a>
                     <a href="#teamsList" onclick="jumpTo(event, 'teamsList')">تیم‌ها</a>
@@ -203,6 +209,7 @@
             </div>
         
         <input type="hidden" id="editCampId">
+        <p id="wizardHint" class="manage-note"></p>
 
         <section class="form-group" id="grpInfo"><h3>مشخصات و لوگو</h3>
         <label>نام سازمان برگزارکننده:</label>
@@ -258,6 +265,7 @@
         <div id="usersSectionWrapper" style="display: none;">
             <label>کاربران رویداد:</label>
             <div id="usersList" class="dynamic-list"></div>
+            <button type="button" onclick="People.pick()" class="icon-btn add-dynamic-btn people-pick"><i data-lucide="contact"></i> انتخاب از بانک داورها</button>
             <button onclick="addUser()" class="icon-btn add-dynamic-btn" style="width: 100%; margin-bottom: 20px; color:var(--blue-color);" title="افزودن کاربر جدید">+ افزودن کاربر جدید</button>
         </div>
         </section>
@@ -304,10 +312,16 @@
         </section>
 
         <div id="safFormExtras"></div>
+        <div id="wizardBar" class="wizard-bar" hidden>
+            <button type="button" id="wzBack" onclick="Wizard.back()">قبلی</button>
+            <button type="button" class="wizard-all" onclick="Wizard.stop()">همه بخش‌ها در یک صفحه</button>
+            <button type="button" id="wzNext" class="btn-primary" onclick="Wizard.next()">بعدی</button>
+        </div>
         <button type="button" id="saveCampBtn" class="btn-primary" onclick="createCamp()" title="ذخیره تنظیمات و ایجاد رویداد">ذخیره و ایجاد لینک</button>
         
         <div id="result" style="margin-top: 20px; color: var(--text-color); font-weight: bold; display: none; text-align: center;">
-            لینک اپراتور: <br>
+            مسابقه آماده است. قدم بعدی:
+            <div class="manage-row" style="justify-content: center; margin: 12px 0;"><button type="button" class="btn-primary" id="resultCards"><i data-lucide="qr-code"></i> کارت‌های ورود داورها و تیم‌ها</button><button type="button" id="resultLinks">لینک‌ها و QR</button><button type="button" id="resultReady">بررسی آمادگی</button></div>
             <a id="operatorLink" title="ورود به پنل اپراتور این رویداد در تب جدید"  href="#" target="_blank" style="color: var(--text-color); text-decoration: underline;"></a>
         </div>
     </div>
@@ -334,6 +348,8 @@
     <script src="superadmin-page/backups.js"></script>
     <script src="superadmin-page/excel-import.js"></script>
     <script src="superadmin-page/form.js"></script>
+    <script src="superadmin-page/wizard.js"></script>
+    <script src="superadmin-page/people.js"></script>
     <script src="superadmin-page/form-link.js"></script>
     <script src="superadmin-page/form-tags.js"></script>
     <script src="superadmin-page/form-rows.js"></script>

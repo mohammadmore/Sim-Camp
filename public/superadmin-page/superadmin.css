@@ -24,7 +24,7 @@
 }
 
 /* Camp cards: main actions in a 2-column grid, rarely used ones as a smaller row underneath */
-.camp-card { border-radius: var(--radius-lg); text-align: right; }
+.camp-card { border-radius: var(--radius-lg); text-align: start; }
 .camp-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .camp-card-head h3 { margin: 0 0 8px 0; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
 .camp-card-org { font-size: 14px; opacity: 0.8; display: flex; align-items: center; gap: 5px; }
@@ -51,7 +51,7 @@
 #setupModal { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 1200; overflow-y: auto; padding: 25px 12px; box-sizing: border-box; align-items: center; justify-content: center; }
 #setupSection {
     --pad: 28px; padding: var(--pad); width: 95%; max-width: 650px; max-height: 88vh; max-height: 92dvh; overflow-y: auto;
-    position: relative; border-radius: var(--radius-lg); box-sizing: border-box; margin: auto; text-align: right;
+    position: relative; border-radius: var(--radius-lg); box-sizing: border-box; margin: auto; text-align: start;
 }
 #setupSection .setup-sticky-head {
     top: calc(-1 * var(--pad)); margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 16px; padding: 14px var(--pad) 10px;
@@ -138,7 +138,7 @@
 .tag-manage-box .icon-btn { white-space: nowrap; font-size: 14px; border-radius: var(--radius-sm); }
 
 /* Dialogs opened from the dashboard */
-.sa-dialog { padding: 28px; width: 90%; max-width: 760px; max-height: 90vh; max-height: 90dvh; overflow-y: auto; text-align: right; position: relative; box-sizing: border-box; border-radius: var(--radius-lg); }
+.sa-dialog { padding: 28px; width: 90%; max-width: 760px; max-height: 90vh; max-height: 90dvh; overflow-y: auto; text-align: start; position: relative; box-sizing: border-box; border-radius: var(--radius-lg); }
 .sa-dialog > h3 { margin-top: 0; display: flex; align-items: center; gap: 10px; padding-inline-end: 44px; }
 .sa-section { margin-top: 18px; padding: 16px; border-radius: var(--radius-md); background: var(--input-bg); border: 1px solid var(--glass-border); display: flex; flex-direction: column; gap: 10px; }
 .sa-section h4 { margin: 0; display: flex; align-items: center; gap: 8px; }
@@ -192,3 +192,30 @@
 }
 #clientKeyOut:empty { display: none; }
 #clientKeyOut { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+
+/* ---- New camp step by step; people list ---- */
+.setup-jump[hidden], .setup-save-top[hidden], #saveCampBtn[hidden], .wizard-bar[hidden] { display: none; }
+.wizard-nav { display: flex; gap: 4px; }
+.wizard-nav button { display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px; background: none; border: 0; border-bottom: 3px solid var(--glass-border); border-radius: 0; box-shadow: none; font-size: 14px; color: var(--text-color); justify-content: center; opacity: 1; }
+.wizard-nav b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--input-bg); border: 1px solid var(--glass-border); font-size: 13px; flex: none; }
+.wizard-nav .on { border-color: var(--primary); font-weight: 700; }
+.wizard-nav .on b, .wizard-nav .done b { background: var(--primary); color: var(--on-primary); }
+@media (max-width: 600px) { .wizard-nav button:not(.on) span { display: none; } .wizard-nav button { flex: 0 1 auto; } .wizard-nav .on { flex: 1; } }
+#wizardHint { display: none; margin: 14px 0; font-size: 15px; }
+#setupSection[data-step] #wizardHint { display: block; }
+#setupSection[data-step] > .form-group, #setupSection[data-step] > #safFormExtras { display: none; }
+#setupSection[data-step="info"] > #grpInfo, #setupSection[data-step="info"] > #grpType, #setupSection[data-step="teams"] > #grpTeams, #setupSection[data-step="stages"] > #grpStages,
+#setupSection[data-step="info"] > #safFormExtras, #setupSection[data-step="users"] > #grpType, #setupSection[data-step="more"] > #grpField, #setupSection[data-step="more"] > #safFormExtras { display: block; }
+#setupSection[data-step="info"] #usersSectionWrapper, #setupSection[data-step="info"] #safFormExtras > :not(.saf-template-row), #setupSection[data-step="more"] .saf-template-row, #setupSection[data-step="users"] #grpType > :not(#usersSectionWrapper) { display: none !important; }
+.wizard-bar { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; margin-inline: calc(-1 * var(--pad)); padding: 10px var(--pad); position: sticky; bottom: calc(-1 * var(--pad)); z-index: 5; background: var(--sticky-bg); }
+.wizard-bar button { min-height: 48px; padding: 0 26px; border-radius: var(--radius-md); font-size: 16px; font-weight: 700; }
+.wizard-bar [hidden] { display: none; }
+.wizard-bar .wizard-all { margin-inline: auto; background: none; border: 0; box-shadow: none; padding: 0 8px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.people-pick { width: 100%; margin-bottom: 8px; }
+.people-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; padding: 14px; margin: 12px 0; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--input-bg); }
+.people-form .settings-input { margin: 0; }
+.people-form .manage-row, .people-form .manage-note { grid-column: 1 / -1; }
+.people-pic { width: 40px; height: 40px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-weight: 700; }
+label.card-row { cursor: pointer; }
+
+#helpModal .manage-row > button:not(.btn-primary):not(.btn-danger), #result .manage-row > button:not(.btn-primary), .card-row > button { border: 1px solid var(--glass-border); }
