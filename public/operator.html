@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="style.css?v=23">
+    <link rel="stylesheet" href="style.css?v=24">
     <title>پنل اپراتور</title>
     <script src="i18n.js" data-scope="panel"></script>
     <script src="vendor/lucide-1.61.0.min.js"></script>
@@ -39,6 +39,7 @@
         <label class="login-keep"><input type="checkbox" id="opKeep"> روی این دستگاه وارد بمانم</label>
         <button type="submit" id="loginBtn" class="btn-primary" style="padding: 12px 20px; width: 100%; font-size: 16px;" title="ورود به پنل اپراتور">ورود</button>
         </form>
+        <p class="login-card-hint"><i data-lucide="qr-code"></i> کارت ورود دارید؟ فقط QR آن را با دوربین گوشی اسکن کنید.</p>
         <p id="errorMsg" role="alert" style="color: var(--error-color); display: none; margin-top: 15px;"></p>
     </div>
 
@@ -65,6 +66,8 @@
             <i data-lucide="lock"></i> <span>این مسابقه به پایان رسیده یا توسط سوپرادمین قفل شده است و امکان تغییر امتیاز یا تنظیمات وجود ندارد. (پایان مسابقه از «تاریخچه تغییرات» و قفل سوپرادمین از پنل او باز می‌شود.)</span>
         </div>
 
+        <section id="opDesk" class="op-desk-strip glass" aria-label="میز سرداور" hidden></section>
+
         <div class="op-grid">
             <section class="op-main glass op-pane" data-pane="score" aria-label="جدول امتیاز">
                 <div class="op-bar">
@@ -83,6 +86,7 @@
 
             <aside class="op-side">
                 <section id="opControlStrip" class="op-card glass op-pane" data-pane="live" style="display: none;" aria-label="میز کنترل"></section>
+                <section id="opPreview" class="op-card glass op-pane" data-pane="live" aria-label="تابلو الان"></section>
                 <section class="op-card glass op-pane" data-pane="log">
                     <h2>آخرین امتیازها</h2>
                     <div id="opRecent"></div>
@@ -370,6 +374,8 @@
         </div>
 
         <div id="fjInfoStrip" class="fj-info-strip" style="display: none;" aria-live="polite"></div>
+        <div id="fjPractice" class="fj-practice" hidden><i data-lucide="graduation-cap"></i> <span>حالت تمرین: هیچ امتیازی ثبت نمی‌شود.</span> <button type="button" onclick="RefDesk.stopPractice()">پایان تمرین</button></div>
+        <div id="fjTools" class="fj-tools" role="toolbar" aria-label="ابزارهای داور"></div>
 
         <div class="fj-teams-grid" id="fjTeamsContainer">
             <!-- Glass Orbs injected here -->
@@ -603,6 +609,12 @@
     <script src="draw-console.js"></script>
     <script src="tooltip.js"></script>
     <script src="validateRealTime.js?v=5"></script>
+    <script src="cards.js"></script>
+    <script src="operator/inbox.js"></script>
+    <script src="operator/referee.js"></script>
+    <script src="operator/desk.js"></script>
+    <script src="operator/crew-tools.js"></script>
+    <script src="operator/turns.js"></script>
     <script src="operator/boot.js"></script>
 </body>
 </html>

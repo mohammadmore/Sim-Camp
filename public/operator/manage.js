@@ -8,6 +8,7 @@ const AUDIT_LABELS = {
     advanced: 'تنظیمات پیشرفته', freeze: 'مخفی کردن جدول', unfreeze: 'نمایش دوباره جدول', ceremony: 'شروع مراسم جوایز',
     appeal: 'رسیدگی به اعتراض', chance: 'کارت شانس', budget: 'تغییر بودجه', round: 'دور تصمیم‌گیری', bracket: 'جدول حذفی',
     peer: 'رأی هم‌تیمی‌ها', undo: 'برگرداندن تغییر', register_approve: 'تأیید ثبت‌نام تیم',
+    links_renew: 'باطل کردن کارت‌های ورود', score_bulk: 'امتیاز گروهی به چند تیم', mark_approve: 'تأیید نمره داورها', mark_reject: 'رد نمره داورها', turns: 'برنامه نوبت‌ها',
     score_cancel: 'لغو امتیاز ثبت‌شده', judge_score_behalf: 'ثبت نمره به جای داور', admin_lock: 'قفل مسابقه (سوپرادمین)', admin_unlock: 'باز کردن قفل (سوپرادمین)',
     admin_archive: 'آرشیو مسابقه', admin_unarchive: 'خروج از آرشیو', admin_report_link: 'لینک گزارش سازمان', admin_delete: 'انتقال به سطل زباله',
     admin_restore: 'بازگرداندن از سطل زباله', admin_setup: 'ویرایش مسابقه در پنل سوپرادمین'
@@ -89,7 +90,7 @@ function renderManageBoard() {
                     <div class="manage-row" style="flex-direction: column; align-items: stretch;">
                         <button type="button" onclick="copyText(${jsArg(boardUrl)})">کپی لینک تابلو</button>
                         <button type="button" onclick="copyText(${jsArg(appUrl('operator.html?id=' + campId))})">کپی لینک ورود داوران</button>
-                        <a class="manage-link-btn" href="${esc(resultsUrl)}" target="_blank" rel="noopener"><i data-lucide="printer"></i> چاپ / PDF نتایج و تقدیرنامه‌ها</a>
+                        <a class="manage-link-btn" href="${esc(resultsUrl)}" target="_blank" rel="opener"><i data-lucide="printer"></i> چاپ / PDF نتایج و تقدیرنامه‌ها</a>
                     </div>
                 </div>
             </section>`;
@@ -131,6 +132,7 @@ function renderManageUsers() {
                     ${u.canReset ? `<button type="button" onclick="resetUserPassword(${jsArg(u.username)}, ${jsArg(displayUserName(u))})">تغییر رمز</button>` : '<span class="manage-note">—</span>'}
                 </div>`).join('');
         pane.innerHTML = `
+                <section class="manage-section"><h3>کارت‌های ورود</h3><p class="manage-note">هر داور با اسکن کارت خودش، بدون نام کاربری و رمز وارد می‌شود. کارت‌ها را چاپ کنید یا لینک هر نفر را بفرستید.</p><button type="button" class="manage-primary" onclick="OPF.tool('cards')"><i data-lucide="qr-code"></i> دیدن و چاپ کارت‌ها</button></section>
                 <p class="manage-note">${currentUser.role === 'operator' ? 'اپراتور می‌تواند رمز سرداوران و داوران را تغییر دهد.' : 'سرداور می‌تواند رمز داوران را تغییر دهد.'} برای افزودن یا حذف کاربر به سوپرادمین مراجعه کنید.</p>
                 ${rows || '<p class="manage-note">کاربری تعریف نشده است.</p>'}
                 <section class="manage-section"><h3>رمز عبور خودم</h3><button type="button" onclick="changeMyPassword()">تغییر رمز عبور من</button></section>`;
@@ -170,6 +172,8 @@ function auditText(e) {
     if (Array.isArray(d.removedTeams) && d.removedTeams.length) parts.push('تیم حذف‌شده: ' + d.removedTeams.join('، '));
     if (d.activeStage !== undefined) parts.push(d.activeStage ? 'مرحله جاری: ' + d.activeStage : 'حذف مرحله جاری');
     if (d.announcement) parts.push(d.announcement === 'show' ? 'نمایش نتایج' : 'پنهان کردن نتایج');
+    if (d.value !== undefined) parts.push('امتیاز ' + fmtNum(d.value, currentNumLang));
+    if (d.count !== undefined) parts.push(fmtNum(d.count, currentNumLang) + ' مورد');
     if (d.multiplier) parts.push('ضریب ' + fmtNum(d.multiplier, currentNumLang));
     if (d.card) parts.push('کارت «' + d.card + '»');
     if (d.round) parts.push('دور «' + d.round + '»');

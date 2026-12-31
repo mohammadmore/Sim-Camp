@@ -472,6 +472,7 @@ window.OfflineQueue = (function () {
     return {
         init(storageKey) { key = storageKey; ConnectionStatus.setPending(load().length); ConnectionStatus.setFailed(failed().length); flush(); },
         size() { return load().length; },
+        items() { return load(); },
         // Sends now; when the server cannot be reached the request is stored and retried later.
         async send(url, body, label) {
             const item = { qid: 'q' + Date.now() + Math.random().toString(36).slice(2, 7), url, body, label };

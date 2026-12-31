@@ -46,7 +46,7 @@ function connectStream() {
     if (stopped) return;
     if (typeof EventSource !== 'function') { startPolling(); return; }
     let got = false;
-    const es = stream = new EventSource(appPath('/api?action=stream&id=' + campId));
+    const es = stream = new EventSource(appPath('/api?action=stream&id=' + campId + (previewOnly ? '&preview=1' : '')));
     const giveUp = () => {
         clearTimeout(streamTimer);
         es.close();

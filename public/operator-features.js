@@ -5,6 +5,7 @@
 (function () {
     const O = {};
     O.state = null;
+    try { O.groups = JSON.parse(localStorage.getItem('op_groups')) || {}; } catch (e) { O.groups = {}; }
     let pending = {};          // extras for the next instant score (player, note, photo)
     let managerCfg = null;     // /api/manage (managers only)
 
@@ -24,6 +25,10 @@
         O.state = data;
         renderJudgeStrip();
         renderControlStrip();
+        Inbox.onState(data);
+        Desk.onState(data);
+        RefDesk.renderTools();
+        CrewTools.preview();
         if (window.DRAW && data !== prev) DRAW.onState(data);
         // Assignment changes re-draw the referee grids.
         if (prev && JSON.stringify(prev.assignments || {}) !== JSON.stringify(data.assignments || {})) {
@@ -73,7 +78,9 @@
             : `<span class="fj-chip done"><i data-lucide="circle-check"></i> ${esc(rem.stage.name)}: همه تیم‌ها را داوری کرده‌اید</span>`);
         const cases = Feat.on(s, 'calibration') ? ((s.calibration || {}).cases || []) : [];
         if (cases.length) parts.push(`<button type="button" class="fj-chip action" onclick="OPF.openCalibration()"><i data-lucide="target"></i> کارگاه هماهنگی (${N(cases.length)})</button>`);
-        const msg = s.judgeMessage;
+        const turn = !isManager() && Feat.nextTurn(currentTurns());
+        if (turn) parts.push(`<button type="button" class="fj-chip" onclick="RefDesk.turns()"><i data-lucide="calendar-clock"></i> ${Feat.turnState(turn, Feat.now()) === 'now' ? 'الان' : esc(Feat.turnTime(turn.at))}: <b>${esc(turn.teamIds.map(teamName).join('، ') || 'همه تیم‌ها')}</b>${turn.place ? ` <span>${esc(turn.place)}</span>` : ''}</button>`);
+        const msg = s.judgeMessage && !s.judgeMessage.id ? s.judgeMessage : null; // newer messages come as a card (inbox.js)
         let dismissed = null;
         try { dismissed = sessionStorage.getItem('jm_seen_' + campId); } catch (e) { /* ignore */ }
         if (msg && Feat.shown(s, 'judgeMessages') && String(msg.at) !== dismissed) {
@@ -111,6 +118,7 @@
     O.takeScoreExtras = function () { const p = pending; pending = {}; return p; };
 
     O.fileAppeal = async function (teamId) {
+        if (RefDesk.practising) return toast('در حالت تمرین اعتراض فرستاده نمی‌شود.', 'error');
         const text = await uiPrompt(`متن اعتراض درباره «${teamName(teamId)}» (برای سرداور/اپراتور ارسال می‌شود):`);
         if (!text || !text.trim()) return;
         api('appeal', { teamId, stageId: O.state.activeStageId || null, text: text.trim() }).then(() => toast('اعتراض ثبت شد و روی تابلو «در حال بررسی» نمایش داده می‌شود.')).catch(fail);
@@ -234,24 +242,45 @@
         const openAppeals = (s.varOpen || []).length;
         const regs = s.registration && s.registration.open && managerCfg ? (managerCfg.registration.requests || []).length : 0;
         const btn = (tool, icon, label, extra) => `<button type="button" class="ctl-btn ${extra || ''}" onclick="OPF.tool('${tool}')">${icon} <span>${label}</span></button>`;
+        const unread = Inbox.count(), badge = n => (n ? ` <b class="ctl-badge">${N(n)}</b>` : '');
+        const waiting = (s.teams || []).reduce((n, t) => n + Object.values(t.judgeStageScores || {}).reduce((k, m) => k + Object.values(m || {}).filter(e => e && e.pending).length, 0), 0);
         let html = '<h2>کنترل زنده</h2>';
         if (s.timer) html += `<div class="ctl-timer"><button type="button" class="ctl-clock" onclick="OPF.tool('timer')" title="تایمر مرحله" dir="ltr"></button><span>${esc(s.timer.label || '')}</span>
             <div class="ctl-timer-row"><button type="button" onclick="OPF.timer('${s.timer.running ? 'pause' : 'resume'}')">${s.timer.running ? '<i data-lucide="pause"></i> توقف' : '<i data-lucide="play"></i> ادامه'}</button><button type="button" onclick="OPF.timer('add', 1)">+۱ دقیقه</button></div></div>`;
-        else html += btn('timer', '<i data-lucide="timer"></i>', 'تایمر مرحله');
-        html += btn('ticker', '<i data-lucide="megaphone"></i>', 'نوار خبری', s.ticker ? 'active' : '');
-        html += btn('message', '<i data-lucide="message-square"></i>', 'پیام به داورها', s.judgeMessage ? 'active' : '');
-        html += btn('moment', '<i data-lucide="star"></i>', 'لحظه کلیدی');
-        html += btn('judges', '<i data-lucide="users"></i>', 'وضعیت داورها');
-        html += btn('freeze', '<i data-lucide="eye-off"></i>', s.frozen ? 'جدول مخفی است' : 'جدول مخفی', s.frozen ? 'active warn' : '');
-        html += btn('ceremony', '<i data-lucide="trophy"></i>', 'مراسم جوایز', s.ceremony ? 'active' : '');
-        if (f('appeals')) html += btn('appeals', '<i data-lucide="scale"></i>', 'اعتراض‌ها' + (openAppeals ? ` <b class="ctl-badge">${N(openAppeals)}</b>` : ''), openAppeals ? 'warn' : '');
-        if (f('chanceCards')) html += btn('chance', '<i data-lucide="gift"></i>', 'کارت شانس');
-        if (f('budget')) html += btn('budget', '<i data-lucide="coins"></i>', 'بودجه');
-        if (f('decisions')) html += btn('rounds', '<i data-lucide="vote"></i>', 'تصمیم‌گیری');
-        if (f('bracket')) html += btn('bracket', '<i data-lucide="flag"></i>', 'جدول حذفی');
-        if (f('peerReview')) html += btn('peer', '<i data-lucide="handshake"></i>', 'رأی هم‌تیمی', s.peerReview && s.peerReview.open ? 'active' : '');
-        if (f('draw')) html += btn('draw', '<i data-lucide="dices"></i>', 'قرعه‌کشی', s.draw && s.draw.live ? 'active' : '');
-        if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+        // Groups: what is used all the time stays in sight, the rest opens with a tap (and stays open).
+        const group = (key, title, items, open) => {
+            const list = items.filter(Boolean);
+            if (!list.length) return '';
+            const kept = O.groups[key] === undefined ? open : O.groups[key];
+            return `<details class="ctl-group" data-group="${key}" ${kept ? 'open' : ''}><summary>${title}</summary><div class="ctl-grid">${list.join('')}</div></details>`;
+        };
+        html += group('board', 'تابلو و زمان', [
+            s.timer ? '' : btn('timer', '<i data-lucide="timer"></i>', 'تایمر مرحله'),
+            btn('freeze', '<i data-lucide="eye-off"></i>', s.frozen ? 'جدول مخفی است' : 'جدول مخفی', s.frozen ? 'active warn' : ''),
+            btn('ticker', '<i data-lucide="megaphone"></i>', 'نوار خبری', s.ticker ? 'active' : ''),
+            btn('ceremony', '<i data-lucide="trophy"></i>', 'مراسم جوایز', s.ceremony ? 'active' : '')], true);
+        html += group('refs', 'داورها', [
+            btn('message', '<i data-lucide="message-square"></i>', 'پیام‌ها' + badge(unread), unread ? 'warn' : ''),
+            btn('judges', '<i data-lucide="users"></i>', 'وضعیت داورها'),
+            btn('review', '<i data-lucide="stamp"></i>', 'بررسی نمره‌ها' + badge(waiting), waiting ? 'warn' : ''),
+            f('appeals') && btn('appeals', '<i data-lucide="scale"></i>', 'اعتراض‌ها' + badge(openAppeals), openAppeals ? 'warn' : ''),
+            btn('cards', '<i data-lucide="qr-code"></i>', 'کارت‌های ورود')], true);
+        html += group('teams', 'تیم‌ها', [
+            btn('bulk', '<i data-lucide="list-plus"></i>', 'امتیاز به چند تیم'),
+            btn('turns', '<i data-lucide="calendar-clock"></i>', 'برنامه نوبت‌ها', (s.turns || []).length ? 'active' : ''),
+            f('chanceCards') && btn('chance', '<i data-lucide="gift"></i>', 'کارت شانس'),
+            f('budget') && btn('budget', '<i data-lucide="coins"></i>', 'بودجه'),
+            f('decisions') && btn('rounds', '<i data-lucide="vote"></i>', 'تصمیم‌گیری')], true);
+        html += group('more', 'بیشتر', [
+            btn('ready', '<i data-lucide="clipboard-check"></i>', 'بررسی آمادگی'),
+            btn('moment', '<i data-lucide="star"></i>', 'لحظه کلیدی'),
+            f('bracket') && btn('bracket', '<i data-lucide="flag"></i>', 'جدول حذفی'),
+            f('peerReview') && btn('peer', '<i data-lucide="handshake"></i>', 'رأی هم‌تیمی', s.peerReview && s.peerReview.open ? 'active' : ''),
+            f('draw') && btn('draw', '<i data-lucide="dices"></i>', 'قرعه‌کشی', s.draw && s.draw.live ? 'active' : '')], false);
+        if (el.dataset.html !== html) {
+            el.innerHTML = html; el.dataset.html = html;
+            el.querySelectorAll('.ctl-group').forEach(g => { g.ontoggle = () => { O.groups[g.dataset.group] = g.open; try { localStorage.setItem('op_groups', JSON.stringify(O.groups)); } catch (e) { /* this visit only */ } }; });
+        }
         const clock = el.querySelector('.ctl-clock');
         if (clock) clock.textContent = Feat.fmtClock(Feat.timerRemaining(s.timer), lang());
         el.style.display = '';
@@ -261,10 +290,21 @@
             badge.hidden = !regs; badge.textContent = N(regs);
         });
     }
+    // New registrations show on the button without opening it first.
+    let regsAt = 0;
+    setInterval(() => {
+        const reg = O.state && Feat.on(O.state, 'registration') && O.state.registration;
+        if (!reg || !reg.open || !isManager() || document.hidden || Date.now() - regsAt < 60000) return;
+        regsAt = Date.now();
+        loadManage().then(renderControlStrip).catch(() => {});
+    }, 5000);
     O.timer = (op, minutes) => api('live', { action: 'timer', op, minutes }).then(r => { O.state.timer = r.timer; renderControlStrip(); }).catch(fail);
     setInterval(() => { if (O.state && O.state.timer && isManager()) renderControlStrip(); }, 1000);
 
-    const TOOLS = {};
+    const TOOLS = {
+        bulk: () => CrewTools.bulk(), ready: () => CrewTools.ready(), cards: () => CrewTools.cards(),
+        turns: () => TurnsTool.open(), review: () => Desk.review(), message: to => Inbox.open(to)
+    };
     O.tool = function (name) { TOOLS[name](); };
 
     TOOLS.timer = function () {
@@ -300,7 +340,6 @@
         m.querySelector('#ttClear').onclick = () => send('');
     }
     TOOLS.ticker = () => textTool('نوار خبری تابلو', 'ticker', O.state.ticker && O.state.ticker.text, 'متن به‌صورت نوار متحرک پایین تابلوی زنده نمایش داده می‌شود.');
-    TOOLS.message = () => textTool('پیام به داورها', 'message', O.state.judgeMessage && O.state.judgeMessage.text, 'بالای صفحه همه داورها نمایش داده می‌شود (روی تابلو دیده نمی‌شود).');
 
     TOOLS.moment = function () {
         const s = O.state;
@@ -337,8 +376,21 @@
         loadManage().then(cfg => {
             const refs = cfg.users.filter(u => u.role !== 'operator');
             const stageOpts = (s.stages || []).map(st => `<option value="${esc(st.id)}" ${st.id === s.activeStageId ? 'selected' : ''}>${esc(st.name)}</option>`).join('');
-            const m = toolModal('وضعیت داورها', `<div class="manage-row"><select id="jsStage">${stageOpts}</select></div><div id="jsTable"></div>
-                <p class="manage-note">✓ یعنی داور برای آن تیم نمره ثبت کرده است. ستون آخر تعداد امتیازهای لحظه‌ای هر داور در ۳۰ دقیقه اخیر است.</p>`);
+            const m = toolModal('وضعیت داورها', `<section class="manage-section"><h3>چه کسی وصل است؟</h3><div id="jsPeople"></div></section>
+                <section class="manage-section"><h3>نمره‌های مرحله</h3><div class="manage-row"><select id="jsStage" aria-label="مرحله">${stageOpts}</select></div><div id="jsTable"></div>
+                <p class="manage-note">✓ یعنی داور برای آن تیم نمره ثبت کرده است (… یعنی منتظر تأیید). ستون آخر تعداد امتیازهای لحظه‌ای هر داور در ۳۰ دقیقه اخیر است.</p></section>`);
+            const ago = at => { const min = Math.max(1, Math.round((Feat.now() - at) / 60000)); return min < 60 ? `${N(min)} دقیقه پیش` : (min < 1440 ? `${N(Math.round(min / 60))} ساعت پیش` : `${N(Math.round(min / 1440))} روز پیش`); };
+            const drawPeople = () => {
+                const el = m.querySelector('#jsPeople');
+                if (!el || m.style.display === 'none') return window.removeEventListener('presence-changed', drawPeople);
+                const list = Desk.people().filter(p => p.username !== myName());
+                el.innerHTML = list.map(p => `<div class="rec-row"><span class="on-dot ${p.online ? 'on' : ''}"></span><div><b>${esc(p.name)}</b><small>${p.online ? 'وصل است' : (p.at ? `قطع؛ آخرین بار ${ago(p.at)}` : 'هنوز وارد نشده')}${p.online && p.queued ? `، ${N(p.queued)} امتیاز در صف ارسال` : ''}</small></div>
+                    ${p.battery ? `<span class="batt ${p.battery <= 20 ? 'low' : ''}" title="باتری گوشی"><i data-lucide="${p.battery <= 20 ? 'battery-low' : 'battery-medium'}"></i> ${N(p.battery)}٪</span>` : ''}
+                    <button type="button" data-msg="${esc(p.username)}">پیام</button></div>`).join('') || '<p class="manage-note">داوری تعریف نشده است.</p>';
+                el.querySelectorAll('[data-msg]').forEach(b => b.onclick = () => Inbox.open(b.dataset.msg));
+            };
+            window.addEventListener('presence-changed', drawPeople);
+            Desk.loadPeople();
             const draw = () => {
                 const sid = m.querySelector('#jsStage').value;
                 const since = Feat.now() - 30 * 60000;
@@ -348,7 +400,7 @@
                     return `<tr><th class="wrap-name">${esc(u.name)}</th>${(s.teams || []).map(t => {
                         const mine = a && a.teams.length && !a.teams.includes(t.id);
                         const done = ((t.judgeStageScores || {})[sid] || {})[u.username];
-                        return `<td class="${done ? 'ok' : (mine ? 'na' : 'wait')}">${done ? '✓' : (mine ? '' : '—')}</td>`;
+                        return `<td class="${done ? (done.pending ? 'wait' : 'ok') : (mine ? 'na' : 'wait')}">${done ? (done.pending ? '…' : '✓') : (mine ? '' : '—')}</td>`;
                     }).join('')}<td>${N(recent(u.username))}</td></tr>`;
                 }).join('')}</tbody></table></div>`;
             };
@@ -359,16 +411,33 @@
 
     TOOLS.appeals = function () {
         loadManage().then(cfg => {
-            const list = [...cfg.appeals].reverse();
+            const s = O.state, list = [...cfg.appeals].reverse();
+            const stageOf = a => (s.stages || []).find(x => x.id === a.stageId);
+            const marksOf = a => {
+                const t = (s.teams || []).find(x => x.id === a.teamId), st = stageOf(a);
+                if (!t || !st) return '';
+                const all = sortedJudgeEntries(t, st.id);
+                return all.length ? `<p class="manage-note">نمره‌های «${esc(st.name)}»: ${all.map(e => `${esc(e.judgeName || e.judgeKey)}: <b>${e.dnf || e.score === '-' ? '−' : N(e.score)}</b>`).join('، ')}</p>` : '';
+            };
             const m = toolModal('اعتراض‌ها (VAR)', list.map(a => `
                 <section class="manage-section appeal ${a.status}"><div class="manage-row" style="justify-content:space-between"><b>${esc(teamName(a.teamId))}</b>
                 <span class="manage-badge">${{ open: 'در حال بررسی', accepted: 'پذیرفته شد', rejected: 'رد شد' }[a.status]}</span></div>
-                <p>${esc(a.text)}</p><p class="manage-note">ثبت: ${esc(a.by.name)}، ${esc(new Date(a.at).toLocaleTimeString(I18N.locale))}${a.resolution ? '، پاسخ: ' + esc(a.resolution) : ''}</p>
-                ${a.status === 'open' ? `<div class="manage-row"><input type="text" class="ap-res" placeholder="توضیح (اختیاری)"><button type="button" class="manage-primary" data-ap="${esc(a.id)}" data-st="accepted">پذیرفتن</button><button type="button" class="manage-danger" data-ap="${esc(a.id)}" data-st="rejected">رد</button></div>` : ''}
+                <p>${esc(a.text)}</p><p class="manage-note">ثبت: ${esc(a.by.name)}، ${esc(new Date(a.at).toLocaleTimeString(I18N.locale))}${a.resolution ? '، پاسخ: ' + esc(a.resolution) : ''}${a.correction ? `، اصلاح: ${a.correction.points !== undefined ? N(a.correction.points) + ' امتیاز' : 'نمره ' + (a.correction.value === '-' ? '−' : N(a.correction.value))}` : ''}</p>
+                ${a.status === 'open' ? `${marksOf(a)}<div class="appeal-fix"><select class="ap-stage" aria-label="چه چیزی اصلاح شود؟"><option value="">امتیاز عوض نشود</option><option value="@points">امتیاز لحظه‌ای بده / کم کن</option>${(s.stages || []).filter(x => !(s.closedStages || {})[x.id]).map(x => `<option value="${esc(x.id)}">نمره درست «${esc(x.name)}»</option>`).join('')}</select>
+                    <input type="text" inputmode="text" class="ap-val" placeholder="مقدار" hidden></div>
+                    <div class="manage-row"><input type="text" class="ap-res" placeholder="توضیح برای تیم و داور (اختیاری)"><button type="button" class="manage-primary" data-ap="${esc(a.id)}" data-st="accepted">پذیرفتن</button><button type="button" class="manage-danger" data-ap="${esc(a.id)}" data-st="rejected">رد</button></div>` : ''}
                 </section>`).join('') || '<p class="manage-note">اعتراضی ثبت نشده است.</p>');
+            m.querySelectorAll('.ap-stage').forEach(sel => sel.onchange = () => { const v = sel.nextElementSibling; v.hidden = !sel.value; v.placeholder = sel.value === '@points' ? 'مثلاً ۱۰ یا -۵' : 'نمره درست'; if (sel.value) v.focus(); });
             m.querySelectorAll('[data-ap]').forEach(b => b.onclick = () => {
-                const res = b.closest('section').querySelector('.ap-res').value;
-                api('appeal/resolve', { appealId: b.dataset.ap, status: b.dataset.st, resolution: res }).then(() => { toast('ثبت شد. در صورت نیاز، نمره را از «تاریخچه» یا «اصلاح دستی» درست کنید.'); TOOLS.appeals(); }).catch(fail);
+                const box = b.closest('section'), what = box.querySelector('.ap-stage').value, raw = box.querySelector('.ap-val').value.trim();
+                const body = { appealId: b.dataset.ap, status: b.dataset.st, resolution: box.querySelector('.ap-res').value };
+                if (body.status === 'accepted' && what) {
+                    const v = what === '@points' ? parseFloat(toEnDigits(raw).replace('−', '-')) : (raw === '-' ? '-' : parseScoreInput(raw));
+                    if (v !== '-' && !isFinite(v)) return toast('مقدار درست را بنویسید.', 'error');
+                    if (what === '@points') body.points = v; else { body.stageId = what; body.stageValue = v; }
+                }
+                b.disabled = true;
+                api('appeal/resolve', body).then(() => { toast(what && body.status === 'accepted' ? 'پذیرفته شد و امتیاز اصلاح شد.' : 'ثبت شد.'); TOOLS.appeals(); }).catch(e => { b.disabled = false; fail(e); });
             });
         }).catch(fail);
     };
@@ -454,14 +523,29 @@
         const m = toolModal('رأی هم‌تیمی‌ها و خودارزیابی', `<p class="manage-note">بازیکن‌ها در صفحه تیم (با کد تیم) به مهارت‌های خودشان و هم‌تیمی‌ها از ۱ تا ۵ امتیاز می‌دهند و بهترین بازیکن تیم را انتخاب می‌کنند. نتیجه در کارنامه‌ها دیده می‌شود.</p>
             <div class="manage-row"><select id="prStage"><option value="general">کل مسابقه</option>${(s.stages || []).map(st => `<option value="${esc(st.id)}" ${open === st.id ? 'selected' : ''}>${esc(st.name)}</option>`).join('')}</select>
             <button type="button" class="manage-primary" id="prOpen">باز کردن رأی‌گیری</button>${open ? '<button type="button" class="manage-danger" id="prClose">بستن</button>' : ''}</div>
+            <label class="adv-check"><input type="checkbox" id="prCodes" ${!open || (s.peerReview && s.peerReview.codes) ? 'checked' : ''}> هر عضو با کد شخصی خودش رأی بدهد</label>
+            <p class="manage-note">بدون کد شخصی، هر کسی که کد تیم را دارد می‌تواند به نام دیگران رأی بدهد. کدها را از «کارت‌های ورود ← چاپ کد شخصی اعضا» بین اعضا پخش کنید.</p>
+            <div class="manage-row"><button type="button" id="prCards"><i data-lucide="printer"></i> چاپ کدهای شخصی</button></div>
             ${open ? '<p class="manage-note">رأی‌گیری الان باز است.</p>' : ''}`);
-        m.querySelector('#prOpen').onclick = () => api('peer', { open: m.querySelector('#prStage').value }).then(() => { toast('رأی‌گیری باز شد.'); m.style.display = 'none'; }).catch(fail);
+        m.querySelector('#prCards').onclick = () => TOOLS.cards();
+        m.querySelector('#prOpen').onclick = () => api('peer', { open: m.querySelector('#prStage').value, codes: m.querySelector('#prCodes').checked }).then(() => { toast('رأی‌گیری باز شد.'); m.style.display = 'none'; }).catch(fail);
         const c = m.querySelector('#prClose');
         if (c) c.onclick = () => api('peer', { open: null }).then(() => { toast('رأی‌گیری بسته شد.'); m.style.display = 'none'; }).catch(fail);
     };
 
     // Live team draw: full console in draw-console.js.
     TOOLS.draw = () => window.DRAW ? DRAW.open() : toast('بخش قرعه‌کشی بارگذاری نشده است.', 'error');
+
+    // After approval: the message for the team, ready to send.
+    function welcome(team, contact) {
+        const url = appUrl(`team.html?id=${encodeURIComponent(campId)}&team=${encodeURIComponent(team.id)}`);
+        const text = `${I18N.t(`ثبت‌نام تیم «${team.name}» در «${O.state.title}» تأیید شد.`)}\n${I18N.t(`کد تیم: ${team.pin}`)}\n${url}`;
+        const m = toolModal('تیم اضافه شد', `<p>این پیام را برای تیم «${esc(team.name)}» بفرستید. اگر صفحه پیگیری ثبت‌نام را باز کنند، همین لینک و کد را آنجا هم می‌بینند.</p>${contact ? `<p dir="ltr"><b>${esc(contact)}</b></p>` : ''}
+            <textarea class="settings-input" rows="4" readonly>${esc(text)}</textarea>
+            <div class="manage-row"><button type="button" class="manage-primary" id="wcCopy"><i data-lucide="copy"></i> کپی پیام</button>${/^[+\d۰-۹\s-]{7,}$/.test(contact || '') ? `<a class="manage-link-btn" href="sms:${esc(toEnDigits(contact).replace(/[^+\d]/g, ''))}?body=${encodeURIComponent(text)}">پیامک</a>` : ''}<button type="button" id="wcBack">درخواست‌های دیگر</button></div>`);
+        m.querySelector('#wcCopy').onclick = () => copyText(text);
+        m.querySelector('#wcBack').onclick = TOOLS.registrations;
+    }
 
     TOOLS.registrations = function () {
         loadManage().then(cfg => {
@@ -470,7 +554,13 @@
                 ${r.members.length ? `<p class="manage-note">اعضا: ${esc(r.members.join('، '))}</p>` : ''}${r.contact ? `<p class="manage-note">تماس: <span dir="ltr">${esc(r.contact)}</span></p>` : ''}
                 <div class="manage-row"><button type="button" class="manage-primary" data-rq="${esc(r.id)}" data-ok="1">تأیید و افزودن تیم</button><button type="button" class="manage-danger" data-rq="${esc(r.id)}">رد</button></div></section>`).join('')
                 || `<p class="manage-note">درخواستی وجود ندارد. ${cfg.registration.open ? '' : 'فرم ثبت‌نام بسته است (تنظیمات پیشرفته ← ثبت‌نام آنلاین).'}</p>`);
-            m.querySelectorAll('[data-rq]').forEach(b => b.onclick = () => api('register/review', { requestId: b.dataset.rq, approve: !!b.dataset.ok }).then(() => { toast(b.dataset.ok ? 'تیم اضافه شد.' : 'رد شد.'); TOOLS.registrations(); }).catch(fail));
+            m.querySelectorAll('[data-rq]').forEach(b => b.onclick = async () => {
+                const rq = reqs.find(r => r.id === b.dataset.rq), ok = !!b.dataset.ok;
+                let reason = '';
+                if (!ok) { reason = await uiPrompt(`دلیل رد «${rq.name}» (در صفحه پیگیری دیده می‌شود، اختیاری):`); if (reason === null) return; }
+                b.disabled = true;
+                api('register/review', { requestId: rq.id, approve: ok, reason }).then(r => { managerCfg.registration.requests = reqs.filter(x => x.id !== rq.id); if (ok) welcome(r.team, rq.contact); else { toast('رد شد.'); TOOLS.registrations(); } }).catch(e => { b.disabled = false; fail(e); });
+            });
         }).catch(fail);
     };
 

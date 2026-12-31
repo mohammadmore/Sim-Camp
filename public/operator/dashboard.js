@@ -14,8 +14,7 @@ function setOpPane(name) {
 function stageHasScore(team, stageId) {
     const v = team.stageScores && team.stageScores[stageId];
     if (v !== undefined && v !== null && v !== '') return true;
-    const judges = team.judgeStageScores && team.judgeStageScores[stageId];
-    return !!judges && Object.keys(judges).length > 0;
+    return sortedJudgeEntries(team, stageId).length > 0;
 }
 
 function renderStagesButtons() {

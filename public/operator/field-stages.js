@@ -309,7 +309,10 @@ function renderStagesJudgingView() {
         }
 
         let badgeHtml = '';
-        if (fjDrafts[draftKey(team.id)] && waiting) {
+        const awaiting = judgeEntry && judgeEntry.pending;
+        if (awaiting && !waiting) {
+            badgeHtml = `<span class="fj-stage-badge pending" id="stage_badge_${team.id}"><i data-lucide="hourglass" style="width: 13px; height: 13px;"></i> منتظر تأیید: ${isEntryDnf ? '−' : esc(faN(currentScore))}</span>`;
+        } else if (fjDrafts[draftKey(team.id)] && waiting) {
             badgeHtml = `<span class="fj-stage-badge pending" id="stage_badge_${team.id}"><i data-lucide="hourglass" style="width: 13px; height: 13px;"></i> در صف ارسال</span>`;
         } else if (isScored) {
             if (isEntryDnf) {
@@ -423,7 +426,7 @@ setInterval(() => { currentTeams.forEach(t => { const sw = stopwatches[draftKey(
 // The phone must not go to sleep while a time is being taken.
 let judgeWakeLock = null;
 function keepAwake() {
-    const running = Object.values(stopwatches).some(s => s.startedAt);
+    const running = RefDesk.awake || Object.values(stopwatches).some(s => s.startedAt);
     if (running && !judgeWakeLock && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { judgeWakeLock = l; l.addEventListener('release', () => { judgeWakeLock = null; }); }, () => {});
     else if (!running && judgeWakeLock) judgeWakeLock.release();
 }
@@ -509,6 +512,7 @@ function saveSingleTeamStageScore(teamId) {
     .then(res => {
         if (res.success) {
             if (warnOverridden(res)) { /* told */ }
+            else if (res.waiting) window.showToast('نمره ثبت شد و منتظر تأیید سرداور است.', 'success');
             else if (window.showToast) window.showToast(res.queued ? "اینترنت قطع است؛ نمره در صف ارسال قرار گرفت." : (isDnf ? "ثبت عدم اتمام مرحله (-)" : "امتیاز با موفقیت ثبت شد"), res.queued ? "error" : "success");
             settleDraft(teamId, res.queued);
             afterStageSave(res);
@@ -565,6 +569,7 @@ function saveAllStagesScores() {
         }
         if (res.success) {
             if (warnOverridden(res)) { /* told */ }
+            else if (res.waiting) window.showToast('نمره‌ها ثبت شدند و منتظر تأیید سرداور هستند.', 'success');
             else if (window.showToast) window.showToast(res.queued ? "اینترنت قطع است؛ نمرات در صف ارسال قرار گرفتند." : "تمام امتیازات مرحله با موفقیت ثبت شدند", res.queued ? "error" : "success");
             sent.forEach(id => settleDraft(id, res.queued));
             afterStageSave(res);

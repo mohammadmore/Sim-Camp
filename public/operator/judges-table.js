@@ -78,10 +78,10 @@ function renderJudgesBreakdownTable() {
     // 2. Discover all unique judges who participated
     const judgesMap = {};
     currentTeams.forEach(team => {
-        if (team.judgeStageScores) {
-            for (const sId in team.judgeStageScores) {
+        if (acceptedMarks(team)) {
+            for (const sId in acceptedMarks(team)) {
                 if (currentBreakdownStageFilter !== 'all' && sId !== currentBreakdownStageFilter) continue;
-                const jObj = team.judgeStageScores[sId];
+                const jObj = acceptedMarks(team)[sId];
                 if (jObj && typeof jObj === 'object') {
                     for (const jk in jObj) {
                         const entry = jObj[jk];
@@ -175,17 +175,17 @@ function renderJudgesBreakdownTable() {
             judgesList.forEach(j => {
                 let score = 0;
                 let has = false;
-                if (team.judgeStageScores) {
+                if (acceptedMarks(team)) {
                     if (currentBreakdownStageFilter === 'all') {
-                        for (const sId in team.judgeStageScores) {
-                            if (team.judgeStageScores[sId] && team.judgeStageScores[sId][j.key]) {
-                                score += (parseInt(team.judgeStageScores[sId][j.key].score) || 0);
+                        for (const sId in acceptedMarks(team)) {
+                            if (acceptedMarks(team)[sId] && acceptedMarks(team)[sId][j.key]) {
+                                score += (parseInt(acceptedMarks(team)[sId][j.key].score) || 0);
                                 has = true;
                             }
                         }
                     } else {
-                        if (team.judgeStageScores[currentBreakdownStageFilter] && team.judgeStageScores[currentBreakdownStageFilter][j.key]) {
-                            score = parseInt(team.judgeStageScores[currentBreakdownStageFilter][j.key].score) || 0;
+                        if (acceptedMarks(team)[currentBreakdownStageFilter] && acceptedMarks(team)[currentBreakdownStageFilter][j.key]) {
+                            score = parseInt(acceptedMarks(team)[currentBreakdownStageFilter][j.key].score) || 0;
                             has = true;
                         }
                     }
@@ -220,7 +220,7 @@ function exportJudgesBreakdownToCsv() {
     let csv = '\uFEFF' + I18N.t('شناسه,نام تیم,مرحله,داور,امتیاز داور,مجموع داوران این مرحله,امتیاز کل تیم') + '\n';
     currentTeams.forEach(team => {
         (currentStages || []).forEach(stage => {
-            const jMap = (team.judgeStageScores && team.judgeStageScores[stage.id]) ? team.judgeStageScores[stage.id] : {};
+            const jMap = (acceptedMarks(team) && acceptedMarks(team)[stage.id]) ? acceptedMarks(team)[stage.id] : {};
             const jKeys = Object.keys(jMap);
             let sSum = team.stageScores ? scoreNum(team.stageScores[stage.id]) : 0;
             if (jKeys.length === 0) {

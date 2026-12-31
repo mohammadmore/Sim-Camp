@@ -2,10 +2,20 @@
 
 // Judge entries of one team/stage, oldest first (rule 1: the first recorded time counts).
 function sortedJudgeEntries(team, stageId) {
-    const map = (team.judgeStageScores && team.judgeStageScores[stageId]) || {};
+    const all = (team.judgeStageScores && team.judgeStageScores[stageId]) || {}, map = {};
+    // A changed mark that waits for approval: the approved one before it counts.
+    Object.keys(all).forEach(k => { map[k] = all[k] && all[k].pending && all[k].prev ? all[k].prev : all[k]; });
     return Object.keys(map)
+        .filter(k => !(map[k] && map[k].pending)) // waits for approval: does not count yet
         .map(k => (map[k] && typeof map[k] === 'object') ? Object.assign({ judgeKey: k }, map[k]) : { judgeKey: k, score: map[k], timestamp: 0 })
         .sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+}
+
+// The same map without marks that wait for approval.
+function acceptedMarks(team) {
+    const out = {};
+    Object.keys(team.judgeStageScores || {}).forEach(sid => { out[sid] = Object.fromEntries(sortedJudgeEntries(team, sid).map(e => [e.judgeKey, e])); });
+    return out;
 }
 
 // A manual correction by the operator / head referee replaces the judges' values.

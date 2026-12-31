@@ -54,7 +54,7 @@ function openLogsModal(teamId) {
             
             let stageJudgesStr = '';
             if (log.type === 'stage' && team.judgeStageScores && team.judgeStageScores[log.stageId]) {
-                const jEntries = Object.values(team.judgeStageScores[log.stageId]);
+                const jEntries = sortedJudgeEntries(team, log.stageId);
                 if (jEntries.length > 0) {
                     stageJudgesStr = '<div style="font-size: 13px; opacity: 0.9; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 5px;">';
                     jEntries.forEach(je => {

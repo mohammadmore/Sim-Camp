@@ -113,3 +113,6 @@ body.board-page .cer-name { overflow-wrap: anywhere; }
 body.board-page .chance-effect { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 body.board-page .ch-pill { padding: 2px 14px; border-radius: 999px; background: rgba(180, 83, 9, 0.12); }
 body.board-page .ch-teams { flex-basis: 100%; font-size: 0.7em; font-weight: 700; color: #78350f; }
+
+/* The small board inside the operator panel */
+.board-preview .board-controls, .board-preview .conn-status, .board-preview .theme-toggle, .board-preview .lang-picker, .board-preview .sound-hint { display: none !important; }

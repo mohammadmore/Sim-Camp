@@ -32,7 +32,7 @@ function login(opts) {
     const err = document.getElementById('errorMsg');
     
     if (loginBusy) return;
-    if (!restore && !(username && password)) {
+    if (!restore && !(opts && opts.link) && !(username && password)) {
         showLoginError(username ? 'رمز عبور را وارد کنید.' : 'نام کاربری را وارد کنید.');
         document.getElementById(username ? 'opPassword' : 'opUsername').focus();
         return;
@@ -43,14 +43,14 @@ function login(opts) {
     fetch('/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(restore ? { id: campId, token: Auth.get() } : { id: campId, password: password, username: username })
+        body: JSON.stringify(opts && opts.link ? { id: campId, link: opts.link } : restore ? { id: campId, token: Auth.get() } : { id: campId, password: password, username: username })
     })
     .then(res => res.json())
     .then(data => {
         setLoginBusy(false);
         if (data.success) {
             try {
-                if (data.token) Auth.set(data.token, restore ? undefined : document.getElementById('opKeep').checked);
+                if (data.token) Auth.set(data.token, restore ? undefined : (opts && opts.link) || document.getElementById('opKeep').checked ? true : false);
                 if (!window._connMounted) {
                     window._connMounted = true;
                     ConnectionStatus.mount();
@@ -94,6 +94,7 @@ function login(opts) {
                 });
 
                 document.getElementById('loginSection').style.display = 'none';
+                RefDesk.start();
 
                 if (currentUser && currentUser.role === 'referee') {
                     document.getElementById('operatorSection').style.display = 'none';
@@ -115,6 +116,7 @@ function login(opts) {
             // The server is starting or busy: the session may still be good.
             if (restore && data.error) return retryRestore();
             if (restore) Auth.clear();
+            if (opts && opts.link && !data.error) data.message = 'این کارت ورود دیگر معتبر نیست (شاید رمز شما تغییر کرده است). با نام کاربری و رمز وارد شوید یا کارت تازه بگیرید.';
             if (err) {
                 err.innerText = data.message || "نام کاربری یا رمز عبور اشتباه است یا مسابقه یافت نشد!";
                 err.style.display = 'block';

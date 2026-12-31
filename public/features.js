@@ -35,6 +35,9 @@
         calibration: ['کارگاه هماهنگی داورها', 'داورها قبل از مسابقه به نمونه‌ها نمره می‌دهند.'],
         registration: ['ثبت‌نام آنلاین تیم‌ها', 'فرم عمومی ثبت‌نام؛ تیم پس از تأیید اضافه می‌شود.'],
         draw: ['قرعه‌کشی تیم‌ها', 'تقسیم شرکت‌کننده‌ها بین تیم‌ها با مراسم زنده روی تابلو.'],
+        approval: ['تأیید نمره داورها', 'نمره مرحله تا وقتی سرداور یا اپراتور تأیید نکند، در نتیجه و روی تابلو نمی‌آید.'],
+        teamAppeals: ['اعتراض از صفحه تیم', 'تیم‌ها با کد تیم خودشان اعتراض می‌فرستند و پاسخ را همان‌جا می‌بینند (همراه «اعتراض و بازبینی»).'],
+        listed: ['نمایش در صفحه اول سایت', 'نام و لینک این مسابقه در فهرست «مسابقه‌های در حال اجرا» دیده می‌شود.'],
         fullNames: ['نام کامل بازیکن‌ها در صفحه‌های عمومی', 'خاموش: فقط نام و حرف اول نام خانوادگی دیده می‌شود. اگر شرکت‌کننده‌ها کودک هستند خاموش بماند.']
     };
 
@@ -167,7 +170,7 @@
             F.instantLogs(t).forEach(l => events.push([l.createdAt || l.timestamp || 0, num(l.value)]));
             const stageVals = t.stageScores || {};
             Object.keys(stageVals).forEach(sid => {
-                const entries = Object.values((t.judgeStageScores || {})[sid] || {});
+                const entries = Object.values((t.judgeStageScores || {})[sid] || {}).filter(e => e && !e.pending);
                 const at = entries.reduce((m, e) => Math.max(m, (e && e.timestamp) || 0), 0)
                     || (((state.stageTieredResults || {})[sid] || {}).closedAt) || 0;
                 events.push([at, num(stageVals[sid])]);
@@ -177,6 +180,48 @@
             const pts = events.filter(e => e[0]).map(([x, v]) => { sum += v; return [x, Math.round(sum * 100) / 100]; });
             return { id: t.id, name: t.name, color: t.color || '#3b82f6', points: pts };
         });
+    };
+
+    // Stages where the marks of two or more referees for one team are far apart (waiting marks do not count).
+    F.disagreements = function (state) {
+        const out = [];
+        (state.teams || []).forEach(t => Object.entries(t.judgeStageScores || {}).forEach(([sid, map]) => {
+            const stage = (state.stages || []).find(s => s.id === sid);
+            if (!stage || (map || {}).__override__) return;
+            const marks = Object.entries(map || {}).filter(([, e]) => e && !e.pending && !e.dnf && isFinite(parseFloat(e.score)))
+                .map(([key, e]) => ({ key, name: e.judgeName || key, value: parseFloat(e.score) }));
+            if (marks.length < 2) return;
+            const vals = marks.map(m => m.value), mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+            const spread = Math.max(...vals) - Math.min(...vals);
+            if (spread > 0 && spread / Math.max(Math.abs(mean), 1) >= 0.2) out.push({ team: t, stage, marks, spread, mean });
+        }));
+        return out;
+    };
+
+    // ---- Turn plan: which teams are where, and when --------------------------------------------
+    const turnEnd = t => t.at + (t.durationMin || 30) * 60000;
+    F.turnState = (t, now) => (now >= turnEnd(t) ? 'past' : now >= t.at ? 'now' : 'next');
+    // The turn that runs now, or the next one (of one team when teamId is given).
+    F.nextTurn = function (turns, teamId) {
+        const now = F.now();
+        return (turns || []).filter(t => (!teamId || t.teamIds.includes(teamId)) && turnEnd(t) > now).sort((a, b) => a.at - b.at)[0] || null;
+    };
+    F.turnTime = function (at) {
+        const d = new Date(at), time = d.toLocaleTimeString(window.I18N.locale, { hour: '2-digit', minute: '2-digit' });
+        return d.toDateString() === new Date(F.now()).toDateString() ? time : `${d.toLocaleDateString(window.I18N.locale, { weekday: 'long', day: 'numeric', month: 'long' })}، ${time}`;
+    };
+    F.turnsHtml = function (state, turns, mineId) {
+        const now = F.now(), day = at => new Date(at).toDateString();
+        const name = (list, id) => ((list || []).find(x => x.id === id) || {}).name || '';
+        let last = '';
+        return `<ol class="turns">${(turns || []).map(t => {
+            const head = day(t.at) !== last && (last || day(t.at) !== day(now)) ? `<li class="turn-day">${esc(new Date(t.at).toLocaleDateString(window.I18N.locale, { weekday: 'long', day: 'numeric', month: 'long' }))}</li>` : '';
+            last = day(t.at);
+            const st = F.turnState(t, now);
+            return `${head}<li class="turn ${st} ${mineId && t.teamIds.includes(mineId) ? 'mine' : ''}"><time>${esc(new Date(t.at).toLocaleTimeString(window.I18N.locale, { hour: '2-digit', minute: '2-digit' }))}</time>
+                <div><b>${esc(t.teamIds.map(id => name(state.teams, id)).filter(Boolean).join('، ') || 'همه تیم‌ها')}</b><small>${esc([name(state.stages, t.stageId), t.place].filter(Boolean).join('، '))}</small></div>
+                ${st === 'now' ? '<span class="turn-badge">الان</span>' : ''}</li>`;
+        }).join('')}</ol>`;
     };
 
     // ---- SVG charts ------------------------------------------------------------------------------

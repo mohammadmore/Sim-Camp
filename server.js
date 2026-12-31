@@ -336,6 +336,7 @@ function adminState(camp) {
 }
 
 const sseClients = new Map(); // Map<campId, Set<Response>>
+const screensOf = set => (set ? [...set].filter(r => !r.previewOnly).length : 0);
 const sseByIp = new Map();    // Map<ip, open connections>
 
 function sendToClients(id, payload) {
@@ -1271,6 +1272,7 @@ app.get('/api', route(async (req, res) => {
         res.flushHeaders();
         if (!sseClients.has(id)) sseClients.set(id, new Set());
         const clients = sseClients.get(id);
+        res.previewOnly = req.query.preview === '1'; // the small board inside the operator panel
         clients.add(res);
         if (!lastSent.has(id)) lastSent.set(id, boardParts(entry));
         // The comment fills proxy buffers, so the first event is not held back.
@@ -2147,7 +2149,7 @@ const ctx = {
     route, HttpError, requireId, mutateCamp, loadCamp, loadCampOr404, requireCampUser, requireAdmin, assertCampAccess,
     MANAGER_ROLES, clientIp, verifyClientKey, isLocked, publicState, getSetting, setSetting, findCampUser, adminMutate, visibleTo, requireSuperadmin,
     requireNewPassword, importBackup, loginAttempt, store, repo, fingerprint, envInt, ROLES,
-    boardsOpen: id => (sseClients.get(id) || { size: 0 }).size, openBoards: () => [...sseClients].map(([id, set]) => [id, set.size]).filter(([, n]) => n),
+    boardsOpen: id => screensOf(sseClients.get(id)), openBoards: () => [...sseClients].map(([id, set]) => [id, screensOf(set)]).filter(([, n]) => n),
     newKey, safeEqual: (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); },
     hmac: text => crypto.createHmac('sha256', SESSION_SECRET).update(text),
     backupDir: process.env.BACKUP_DIR || path.join(__dirname, 'backups'), appDir: process.env.APP_DATA_DIR || __dirname,

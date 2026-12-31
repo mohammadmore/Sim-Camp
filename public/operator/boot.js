@@ -59,6 +59,8 @@ setInterval(() => {
     .then(data => {
     ConnectionStatus.ok();
     if (!data) return;
+    Inbox.onState(data);
+    if (RefDesk.practising) return; // a referee is trying things out: what the server has is shown again afterwards
     isLocked = data.locked;
     currentTeams = data.teams;
     currentNumLang = data.numLang || 'fa';
@@ -120,6 +122,13 @@ BackNav.handler = () => {
 };
 
 // Auto-restore login on page refresh (with the session token, never the password)
+// A personal QR card (#k=…) signs in at once; the code leaves the address bar immediately.
+const cardLink = (/^#k=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(window.location.hash) || [])[1];
+if (cardLink) history.replaceState(null, '', window.location.pathname + window.location.search);
 setTimeout(() => {
-    if (campId && Auth.get()) login({ restore: true });
+    if (!campId) return;
+    if (cardLink) login({ link: cardLink });
+    else if (Auth.get()) login({ restore: true });
 }, 150);
+// A card scanned while the page is already open (same address, new hash).
+window.addEventListener('hashchange', () => { if (/^#k=/.test(window.location.hash)) window.location.reload(); });

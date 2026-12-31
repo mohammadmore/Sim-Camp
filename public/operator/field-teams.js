@@ -284,6 +284,7 @@ function closeFieldJudging() {
         // Regular referee stays in field judging
         return;
     }
+    if (RefDesk.practising) RefDesk.stopPractice();
     document.getElementById("fieldJudgingModal").style.display = "none";
 }
 

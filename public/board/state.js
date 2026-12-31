@@ -8,6 +8,13 @@ const board = document.getElementById('board');
 let previousScores = {};
 let previousRanks = {};
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+// The small board inside the operator panel: silent, without buttons.
+const previewOnly = urlParams.get('preview') === '1';
+if (previewOnly) {
+    audioCtx.resume = () => Promise.resolve();
+    audioCtx.suspend().catch(() => {});
+    document.documentElement.classList.add('board-preview');
+}
 
 // State and Splash Management
 let latestState = null;
